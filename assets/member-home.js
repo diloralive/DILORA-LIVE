@@ -59,12 +59,14 @@ async function loadFeed(target='#feed-list', ownOnly=false){
     const postLikes=likeRows.filter(row=>row.post_id===post.id);
     const postComments=commentRows.filter(row=>row.post_id===post.id);
     const liked=postLikes.some(row=>row.user_id===currentUser.id);
+    const postUrl='https://sofiqul10a-hash.github.io/DILORA-LIVE/member-home.html#post-'+encodeURIComponent(post.id);
+    const whatsappShareUrl='https://wa.me/?text='+encodeURIComponent((post.content||'See this post on DILORA LIVE')+' '+postUrl);
     const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="metadata" src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
     }).join('');
-    return '<article class="feed-post" data-post="'+post.id+'"><div class="post-author"><div class="profile-avatar small">'+escapeHTML(initials(author.full_name))+'</div><div class="post-author-info"><b>'+escapeHTML(author.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(author.username||'member')+' · '+new Date(post.created_at).toLocaleString()+'</small></div>'+(post.user_id!==currentUser.id?'<button class="follow-button '+(followingIds.has(post.user_id)?'following':'')+'" data-follow="'+post.user_id+'">'+(followingIds.has(post.user_id)?'Following':'Follow')+'</button>':'')+'</div>'+(post.content?'<p class="post-copy">'+escapeHTML(post.content).replace(/\n/g,'<br>')+'</p>':'')+media+'<div class="post-actions"><button class="post-action '+(liked?'is-liked':'')+'" data-like="'+post.id+'">'+(liked?'♥':'♡')+' <span>'+postLikes.length+'</span> Like</button><span class="post-action-static">▢ '+postComments.length+' Comments</span><button class="post-action" data-share="'+post.id+'">↗ Share</button></div><p class="inline-status share-status" aria-live="polite"></p><div class="post-comments">'+commentsMarkup+'</div><form class="comment-form" data-comment="'+post.id+'"><input name="comment" maxlength="1000" placeholder="Write a comment…" required><button type="submit">Send</button></form></article>';
+    return '<article class="feed-post" data-post="'+post.id+'"><div class="post-author"><div class="profile-avatar small">'+escapeHTML(initials(author.full_name))+'</div><div class="post-author-info"><b>'+escapeHTML(author.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(author.username||'member')+' · '+new Date(post.created_at).toLocaleString()+'</small></div>'+(post.user_id!==currentUser.id?'<button class="follow-button '+(followingIds.has(post.user_id)?'following':'')+'" data-follow="'+post.user_id+'">'+(followingIds.has(post.user_id)?'Following':'Follow')+'</button>':'')+'</div>'+(post.content?'<p class="post-copy">'+escapeHTML(post.content).replace(/\n/g,'<br>')+'</p>':'')+media+'<div class="post-actions"><button class="post-action '+(liked?'is-liked':'')+'" data-like="'+post.id+'">'+(liked?'♥':'♡')+' <span>'+postLikes.length+'</span> Like</button><span class="post-action-static">▢ '+postComments.length+' Comments</span><a class="post-action" href="'+whatsappShareUrl+'" target="_blank" rel="noopener noreferrer">↗ Share</a></div><div class="post-comments">'+commentsMarkup+'</div><form class="comment-form" data-comment="'+post.id+'"><input name="comment" maxlength="1000" placeholder="Write a comment…" required><button type="submit">Send</button></form></article>';
   }).join('');
 }
 async function publishPost(event){
@@ -97,7 +99,6 @@ async function publishPost(event){
 async function handleFeedClick(event){
   const likeButton=event.target.closest('[data-like]');
   const followButton=event.target.closest('[data-follow]');
-  const shareButton=event.target.closest('[data-share]');
   if(likeButton){
     const postId=likeButton.dataset.like;
     const existing=likeButton.classList.contains('is-liked');
@@ -109,38 +110,6 @@ async function handleFeedClick(event){
     const id=followButton.dataset.follow;followButton.disabled=true;
     const result=followingIds.has(id)?await supabase.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',id):await supabase.from('follows').insert({follower_id:currentUser.id,following_id:id});
     if(result.error) message(status,result.error.message,true);else{await loadFollowing();await loadFeed();if(!$('#view-discover').hidden) runCreatorSearch($('#discover-search-input').value);}
-  }
-}
-function handleShareClick(event){
-  const button=event.target.closest?.('[data-share]');
-  if(!button)return;
-  event.preventDefault();
-  event.stopPropagation();
-  const postId=button.dataset.share;
-  const card=button.closest('.feed-post');
-  const statusLine=card?.querySelector('.share-status')||status;
-  const text=(card?.querySelector('.post-copy')?.innerText||'See this post on DILORA LIVE').trim();
-  const postUrl=new URL('member-home.html',location.href);
-  postUrl.hash='post-'+postId;
-  const shareText=text+' '+postUrl.href;
-  const original=button.textContent;
-  button.disabled=true;
-  button.textContent='Opening…';
-  message(statusLine,'Opening share options…');
-  const restore=()=>{button.disabled=false;button.textContent=original;};
-  if(typeof navigator.share==='function'){
-    navigator.share({title:'DILORA LIVE',text,url:postUrl.href})
-      .then(()=>message(statusLine,'Share completed.'))
-      .catch(error=>{
-        if(error?.name==='AbortError'){message(statusLine,'Share cancelled.');return;}
-        message(statusLine,'Could not open Android share menu. Opening WhatsApp…',true);
-        location.href='https://wa.me/?text='+encodeURIComponent(shareText);
-      })
-      .finally(restore);
-  }else{
-    message(statusLine,'Opening WhatsApp to share this post…');
-    location.href='https://wa.me/?text='+encodeURIComponent(shareText);
-    restore();
   }
 }
 async function handleComment(event){
@@ -261,7 +230,6 @@ async function init(){
     if(selectedFile){const url=URL.createObjectURL(selectedFile);const element=document.createElement(selectedFile.type.startsWith('video/')?'video':'img');element.src=url;if(element.tagName==='VIDEO')element.controls=true;preview.append(element);}
   });
   $('#feed-list').addEventListener('click',handleFeedClick);$('#my-posts').addEventListener('click',handleFeedClick);$('#creator-results').addEventListener('click',handleFeedClick);
-  $('#feed-list').addEventListener('click',handleShareClick,true);$('#my-posts').addEventListener('click',handleShareClick,true);
   $('#feed-list').addEventListener('submit',handleComment);$('#my-posts').addEventListener('submit',handleComment);
   $('#creator-search').addEventListener('keydown',event=>{if(event.key==='Enter'){showView('discover');$('#discover-search-input').value=event.target.value;runCreatorSearch(event.target.value);}});
   $('#discover-search-button').addEventListener('click',()=>runCreatorSearch($('#discover-search-input').value));
