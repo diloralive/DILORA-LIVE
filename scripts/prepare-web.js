@@ -35,3 +35,5 @@ for (const dir of ['assets']) {
 }
 
 console.log('DILORA LIVE web files copied to www/.');
+
+// Android APK workflow trigger after SDK package argument fix.
