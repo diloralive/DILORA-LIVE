@@ -110,39 +110,37 @@ async function handleFeedClick(event){
     const result=followingIds.has(id)?await supabase.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',id):await supabase.from('follows').insert({follower_id:currentUser.id,following_id:id});
     if(result.error) message(status,result.error.message,true);else{await loadFollowing();await loadFeed();if(!$('#view-discover').hidden) runCreatorSearch($('#discover-search-input').value);}
   }
-  if(shareButton){
-    const post=postsCache.find(item=>item.id===shareButton.dataset.share);
-    const postCard=shareButton.closest('.feed-post');
-    const shareStatus=postCard?.querySelector('.share-status')||status;
-    if(!post){message(shareStatus,'Post link is not available. Refresh the feed and try again.',true);return;}
-    const url=location.origin+location.pathname+'#post-'+post.id;
-    const shareData={title:'DILORA LIVE',text:post.content||'See this post on DILORA LIVE',url};
-    const copyLink=async()=>{
-      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);return;}
-      const field=document.createElement('textarea');
-      field.value=url;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';
-      document.body.appendChild(field);field.select();
-      const copied=document.execCommand('copy');field.remove();
-      if(!copied)throw new Error('Your browser could not copy the post link.');
-    };
-    shareButton.disabled=true;
-    try{
-      if(navigator.share){
-        await navigator.share(shareData);
-        message(shareStatus,'Share menu opened. Choose WhatsApp or another app.');
-      }else{
-        await copyLink();
-        message(shareStatus,'Post link copied. Paste it into WhatsApp or another app.');
-      }
-    }catch(error){
-      if(error.name==='AbortError') return;
-      try{
-        await copyLink();
-        message(shareStatus,'Direct share was unavailable, so the post link was copied. Paste it into WhatsApp.');
-      }catch(copyError){
-        message(shareStatus,'Share failed: '+(copyError.message||'Please try again.'),true);
-      }
-    }finally{shareButton.disabled=false;}
+}
+function handleShareClick(event){
+  const button=event.target.closest?.('[data-share]');
+  if(!button)return;
+  event.preventDefault();
+  event.stopPropagation();
+  const postId=button.dataset.share;
+  const card=button.closest('.feed-post');
+  const statusLine=card?.querySelector('.share-status')||status;
+  const text=(card?.querySelector('.post-copy')?.innerText||'See this post on DILORA LIVE').trim();
+  const postUrl=new URL('member-home.html',location.href);
+  postUrl.hash='post-'+postId;
+  const shareText=text+' '+postUrl.href;
+  const original=button.textContent;
+  button.disabled=true;
+  button.textContent='Opening…';
+  message(statusLine,'Opening share options…');
+  const restore=()=>{button.disabled=false;button.textContent=original;};
+  if(typeof navigator.share==='function'){
+    navigator.share({title:'DILORA LIVE',text,url:postUrl.href})
+      .then(()=>message(statusLine,'Share completed.'))
+      .catch(error=>{
+        if(error?.name==='AbortError'){message(statusLine,'Share cancelled.');return;}
+        message(statusLine,'Could not open Android share menu. Opening WhatsApp…',true);
+        location.href='https://wa.me/?text='+encodeURIComponent(shareText);
+      })
+      .finally(restore);
+  }else{
+    message(statusLine,'Opening WhatsApp to share this post…');
+    location.href='https://wa.me/?text='+encodeURIComponent(shareText);
+    restore();
   }
 }
 async function handleComment(event){
@@ -263,6 +261,7 @@ async function init(){
     if(selectedFile){const url=URL.createObjectURL(selectedFile);const element=document.createElement(selectedFile.type.startsWith('video/')?'video':'img');element.src=url;if(element.tagName==='VIDEO')element.controls=true;preview.append(element);}
   });
   $('#feed-list').addEventListener('click',handleFeedClick);$('#my-posts').addEventListener('click',handleFeedClick);$('#creator-results').addEventListener('click',handleFeedClick);
+  $('#feed-list').addEventListener('click',handleShareClick,true);$('#my-posts').addEventListener('click',handleShareClick,true);
   $('#feed-list').addEventListener('submit',handleComment);$('#my-posts').addEventListener('submit',handleComment);
   $('#creator-search').addEventListener('keydown',event=>{if(event.key==='Enter'){showView('discover');$('#discover-search-input').value=event.target.value;runCreatorSearch(event.target.value);}});
   $('#discover-search-button').addEventListener('click',()=>runCreatorSearch($('#discover-search-input').value));
