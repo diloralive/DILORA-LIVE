@@ -2,17 +2,56 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100b24">
-<title>DILORA LIVE | Member Home</title>
+<title>DILORA LIVE | Your Community</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/styles.css">
-<script type="module" src="assets/member-home.js?v=2"></script>
+<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=3"></script>
 </head>
-<body class="auth-page">
-<a class="brand" href="index.html"><img class="brand-logo" src="assets/dilora-logo.svg" alt="DILORA LIVE logo"><span class="brand-name">DILORA <b>LIVE</b></span></a>
-<main class="auth-wrap"><section class="auth-card member-card">
-<div class="eyebrow">DILORA LIVE MEMBER</div><h1>Welcome, <span id="member-display-name">Member</span></h1>
-<p id="member-email">Loading your account…</p><div class="member-username-box"><span class="member-username-label">YOUR DILORA USERNAME</span><strong id="member-username">@Loading…</strong></div>
-<p>Your account is connected. The social feed and creator features will be added in the next development stages.</p>
-<button class="button" id="member-logout" type="button">Log out</button>
-<p class="form-note" id="member-status" aria-live="polite"></p>
-</section></main>
+<body class="social-page">
+<header class="social-header">
+  <a class="brand" href="index.html"><img class="brand-logo" src="assets/dilora-logo.svg" alt="DILORA LIVE"><span class="brand-name">DILORA <b>LIVE</b></span></a>
+  <div class="social-search"><span>⌕</span><input id="creator-search" type="search" placeholder="Search creators or usernames" aria-label="Search creators"></div>
+  <div class="social-head-actions"><span id="header-username" class="header-username">@member</span><button id="member-logout" class="logout-button" type="button">Log out</button></div>
+</header>
+<main class="social-layout">
+  <aside class="social-sidebar">
+    <div class="sidebar-profile"><div class="profile-avatar" id="sidebar-avatar">D</div><strong id="sidebar-name">Welcome</strong><small id="sidebar-handle">@member</small></div>
+    <nav class="social-nav" aria-label="Member navigation">
+      <button class="social-nav-item active" data-view="feed">⌂ <span>Home Feed</span></button>
+      <button class="social-nav-item" data-view="discover">⌕ <span>Discover Creators</span></button>
+      <button class="social-nav-item" data-view="profile">♡ <span>My Profile</span></button>
+    </nav>
+    <div class="sidebar-note"><b>Your people. Your moments.</b><p>Share something good with your community today.</p></div>
+  </aside>
+  <section class="social-content">
+    <div class="social-welcome"><div><div class="eyebrow">DILORA LIVE MEMBER</div><h1>Welcome, <span id="member-display-name">Member</span></h1><p id="member-email">Loading your account…</p></div><div class="username-chip"><small>YOUR USERNAME</small><strong id="member-username">@Loading…</strong></div></div>
+    <section id="view-feed" class="social-view">
+      <div class="section-title"><div><h2>Your Feed</h2><p>Moments shared by the DILORA community.</p></div></div>
+      <div class="stories-strip"><div class="story-own"><span>＋</span><small>Your story</small></div><div class="story-coming"><span>✦</span><small>Stories coming next</small></div></div>
+      <form id="post-form" class="composer">
+        <div class="composer-top"><div class="profile-avatar small" id="composer-avatar">D</div><textarea id="post-content" maxlength="2000" placeholder="What would you like to share?" aria-label="Write a post"></textarea></div>
+        <div id="media-preview" class="media-preview" hidden></div>
+        <div class="composer-bottom"><label class="upload-label">▧ Photo / Video<input id="post-media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><span class="composer-hint">Be kind. Be real. Be DILORA.</span><button class="button button-small" id="publish-post" type="submit">Share post ↗</button></div>
+        <p class="inline-status" id="post-status" aria-live="polite"></p>
+      </form>
+      <div id="feed-list" class="feed-list"><div class="empty-state">Loading your community feed…</div></div>
+    </section>
+    <section id="view-discover" class="social-view" hidden>
+      <div class="section-title"><div><h2>Discover Creators</h2><p>Find people and voices worth following.</p></div></div>
+      <div class="discover-search"><input id="discover-search-input" type="search" placeholder="Search by name or @username"><button class="button button-small" id="discover-search-button" type="button">Search</button></div>
+      <div id="creator-results" class="creator-results"><div class="empty-state">Search for a creator to get started.</div></div>
+    </section>
+    <section id="view-profile" class="social-view" hidden>
+      <div class="section-title"><div><h2>My Profile</h2><p>Manage how people see you on DILORA LIVE.</p></div></div>
+      <form id="profile-form" class="profile-edit-card"><div class="profile-avatar large" id="profile-avatar">D</div><div class="field"><label for="profile-full-name">Display name</label><input id="profile-full-name" maxlength="60" required></div><div class="profile-locked"><small>YOUR USERNAME</small><strong id="profile-handle">@member</strong><span>Usernames are automatically assigned and cannot be changed here.</span></div><button class="button button-small" type="submit">Save profile</button><p id="profile-status" class="inline-status" aria-live="polite"></p></form>
+      <div class="profile-stats" id="profile-stats"></div>
+      <div class="section-title profile-post-heading"><div><h2>Your posts</h2></div></div>
+      <div id="my-posts" class="feed-list"><div class="empty-state">Your posts will appear here.</div></div>
+    </section>
+    <p id="member-status" class="inline-status" aria-live="polite"></p>
+  </section>
+  <aside class="social-right">
+    <div class="right-card"><div class="eyebrow">COMMUNITY GUIDELINE</div><h3>Make this a kind space.</h3><p>Respect creators, share responsibly and keep personal information safe.</p></div>
+    <div class="right-card creator-promo"><div class="eyebrow">FOR CREATORS</div><h3>Ready to create more?</h3><p>Explore Creator Studio and start building your voice.</p><a href="creator.html">Open Creator Studio ↗</a></div>
+  </aside>
+</main>
 </body></html>
