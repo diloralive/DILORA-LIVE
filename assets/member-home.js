@@ -112,7 +112,31 @@ async function handleFeedClick(event){
   }
   if(shareButton){
     const post=postsCache.find(item=>item.id===shareButton.dataset.share);
-    if(post){const url=location.origin+location.pathname+'#post-'+post.id;if(navigator.share){navigator.share({title:'DILORA LIVE',text:post.content||'See this post on DILORA LIVE',url}).catch(()=>{});}else if(navigator.clipboard){navigator.clipboard.writeText(url).then(()=>message(status,'Post link copied.'));}}
+    if(!post){message(status,'Post link is not available. Refresh the feed and try again.',true);return;}
+    const url=location.origin+location.pathname+'#post-'+post.id;
+    const shareData={title:'DILORA LIVE',text:post.content||'See this post on DILORA LIVE',url};
+    try{
+      if(navigator.share){
+        await navigator.share(shareData);
+        message(status,'Share sheet opened successfully.');
+      }else if(navigator.clipboard?.writeText){
+        await navigator.clipboard.writeText(url);
+        message(status,'Post link copied. Now paste it into WhatsApp or another app.');
+      }else{
+        const field=document.createElement('textarea');
+        field.value=url;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';
+        document.body.appendChild(field);field.select();
+        const copied=document.execCommand('copy');field.remove();
+        if(!copied)throw new Error('Copy is not supported in this browser.');
+        message(status,'Post link copied. Now paste it into WhatsApp or another app.');
+      }
+    }catch(error){
+      if(error.name==='AbortError') return;
+      try{
+        if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);message(status,'Direct share unavailable. Post link copied—paste it into WhatsApp.',true);}
+        else message(status,'Share failed: '+(error.message||'Please try again.'),true);
+      }catch(copyError){message(status,'Share failed. Please allow clipboard access or try another browser.',true);}
+    }
   }
 }
 async function handleComment(event){
