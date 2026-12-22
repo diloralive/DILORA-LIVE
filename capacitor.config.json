@@ -1,0 +1,11 @@
+{
+  "appId": "com.dilora.live",
+  "appName": "DILORA LIVE",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
