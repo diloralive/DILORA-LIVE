@@ -12,26 +12,20 @@ const setMessage = (form, message, isError = false) => {
     note.style.color = isError ? '#ff9b9b' : '';
   }
 };
-const cleanUsername = value => value.trim().toLowerCase();
 
 document.querySelectorAll('[data-member-panel="signup"]').forEach(form => {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const fullName = document.querySelector('#member-name').value.trim();
-    const username = cleanUsername(document.querySelector('#member-username').value);
     const email = document.querySelector('#member-contact').value.trim().toLowerCase();
     const password = document.querySelector('#member-password').value;
-    if (!/^[a-z0-9_]{3,24}$/.test(username)) {
-      setMessage(form, 'Username 3–24 characters ka ho: letters, numbers ya underscore.', true);
-      return;
-    }
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     setMessage(form, 'Account create ho raha hai…');
     try {
       const { data, error } = await supabase.auth.signUp({
         email, password,
-        options: { data: { full_name: fullName, username }, emailRedirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'member-home.html') }
+        options: { data: { full_name: fullName }, emailRedirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'member-home.html') }
       });
       if (error) throw error;
       if (data.session) {
