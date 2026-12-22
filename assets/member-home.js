@@ -112,31 +112,37 @@ async function handleFeedClick(event){
   }
   if(shareButton){
     const post=postsCache.find(item=>item.id===shareButton.dataset.share);
-    if(!post){message(status,'Post link is not available. Refresh the feed and try again.',true);return;}
+    const postCard=shareButton.closest('.feed-post');
+    const shareStatus=postCard?.querySelector('.share-status')||status;
+    if(!post){message(shareStatus,'Post link is not available. Refresh the feed and try again.',true);return;}
     const url=location.origin+location.pathname+'#post-'+post.id;
     const shareData={title:'DILORA LIVE',text:post.content||'See this post on DILORA LIVE',url};
+    const copyLink=async()=>{
+      if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);return;}
+      const field=document.createElement('textarea');
+      field.value=url;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';
+      document.body.appendChild(field);field.select();
+      const copied=document.execCommand('copy');field.remove();
+      if(!copied)throw new Error('Your browser could not copy the post link.');
+    };
+    shareButton.disabled=true;
     try{
       if(navigator.share){
         await navigator.share(shareData);
-        message(status,'Share sheet opened successfully.');
-      }else if(navigator.clipboard?.writeText){
-        await navigator.clipboard.writeText(url);
-        message(status,'Post link copied. Now paste it into WhatsApp or another app.');
+        message(shareStatus,'Share menu opened. Choose WhatsApp or another app.');
       }else{
-        const field=document.createElement('textarea');
-        field.value=url;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';
-        document.body.appendChild(field);field.select();
-        const copied=document.execCommand('copy');field.remove();
-        if(!copied)throw new Error('Copy is not supported in this browser.');
-        message(status,'Post link copied. Now paste it into WhatsApp or another app.');
+        await copyLink();
+        message(shareStatus,'Post link copied. Paste it into WhatsApp or another app.');
       }
     }catch(error){
       if(error.name==='AbortError') return;
       try{
-        if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);message(status,'Direct share unavailable. Post link copied—paste it into WhatsApp.',true);}
-        else message(status,'Share failed: '+(error.message||'Please try again.'),true);
-      }catch(copyError){message(status,'Share failed. Please allow clipboard access or try another browser.',true);}
-    }
+        await copyLink();
+        message(shareStatus,'Direct share was unavailable, so the post link was copied. Paste it into WhatsApp.');
+      }catch(copyError){
+        message(shareStatus,'Share failed: '+(copyError.message||'Please try again.'),true);
+      }
+    }finally{shareButton.disabled=false;}
   }
 }
 async function handleComment(event){
