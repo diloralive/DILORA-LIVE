@@ -10,3 +10,13 @@ button,a{touch-action:manipulation}
 .brand-logo{width:52px;height:52px;flex:0 0 auto}
 @media(max-width:800px){body{padding-bottom:env(safe-area-inset-bottom)}.site-header{padding-left:max(4%,env(safe-area-inset-left));padding-right:max(4%,env(safe-area-inset-right))}.main-nav a{min-height:var(--tap);display:flex;align-items:center}.menu-toggle{width:var(--tap);height:var(--tap);display:grid;place-items:center;border-radius:12px;color:var(--ink)}.menu-toggle:focus-visible,.button:focus-visible,a:focus-visible{outline:3px solid #9b7bed;outline-offset:3px}.hero{padding-top:48px}.hero-actions{flex-wrap:wrap}.button{min-height:var(--tap);justify-content:center}.auth-page{padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}.auth-wrap{margin:18px auto}.auth-card{border-radius:18px}.field input,.field select,.field textarea{min-height:48px;font-size:16px}}
 @media(max-width:480px){.brand-logo{width:43px;height:43px}.brand-name{font-size:14px;letter-spacing:1px}.brand-name b{font-size:9px}.hero{padding-left:6%;padding-right:6%}.hero-actions .button{width:100%}.hero-art{overflow:visible}.auth-card{padding:22px}}
+
+
+/* Member account access */
+.member-card{align-self:center}
+.member-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:5px;background:#f4f0fa;border-radius:12px;margin-bottom:25px}
+.member-tab{min-height:43px;border:0;border-radius:9px;background:transparent;color:#777386;font:700 12px 'DM Sans',sans-serif;cursor:pointer}
+.member-tab.active{background:#fff;color:#7654dc;box-shadow:0 3px 12px #4b367b12}
+.member-card form[hidden]{display:none}
+.member-card .notice{margin-top:18px}
+@media(max-width:800px){.member-wrap{max-width:520px}.member-card{width:100%}}
