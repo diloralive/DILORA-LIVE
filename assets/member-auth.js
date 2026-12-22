@@ -28,7 +28,7 @@ document.querySelectorAll('[data-member-panel="signup"]').forEach(form => {
     try {
       const { data, error } = await supabase.auth.signUp({
         email, password,
-        options: { data: { full_name: fullName, username: generatedUsername }, emailRedirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'member-home.html') }
+        options: { data: { full_name: fullName, username: generatedUsername }, emailRedirectTo: 'https://sofiqul10a-hash.github.io/DILORA-LIVE/member-home.html' }
       });
       if (error) throw error;
       if (data.session) {
