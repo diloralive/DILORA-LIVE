@@ -19,19 +19,22 @@ document.querySelectorAll('[data-member-panel="signup"]').forEach(form => {
     const fullName = document.querySelector('#member-name').value.trim();
     const email = document.querySelector('#member-contact').value.trim().toLowerCase();
     const password = document.querySelector('#member-password').value;
+    const baseUsername = fullName.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'member';
+    const usernameSuffix = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+    const generatedUsername = `${baseUsername}_${usernameSuffix}`;
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     setMessage(form, 'Account create ho raha hai…');
     try {
       const { data, error } = await supabase.auth.signUp({
         email, password,
-        options: { data: { full_name: fullName }, emailRedirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'member-home.html') }
+        options: { data: { full_name: fullName, username: generatedUsername }, emailRedirectTo: location.origin + location.pathname.replace(/[^/]*$/, 'member-home.html') }
       });
       if (error) throw error;
       if (data.session) {
         location.href = 'member-home.html';
       } else {
-        setMessage(form, 'Signup request successful. Apna email inbox check karke verification link open karein, phir login karein.');
+        setMessage(form, `Aapka username ban gaya: @${generatedUsername}. Ab email inbox me verification link open karein, phir login karein.`);
       }
     } catch (error) {
       setMessage(form, error.message || 'Signup nahi ho paya. Dobara koshish karein.', true);
