@@ -154,7 +154,7 @@ async function init(){
     selectedFile=event.target.files?.[0]||null;const preview=$('#media-preview');preview.innerHTML='';preview.hidden=!selectedFile;
     if(selectedFile){const url=URL.createObjectURL(selectedFile);const element=document.createElement(selectedFile.type.startsWith('video/')?'video':'img');element.src=url;if(element.tagName==='VIDEO')element.controls=true;preview.append(element);}
   });
-  $('#feed-list').addEventListener('click',handleFeedClick);$('#my-posts').addEventListener('click',handleFeedClick);
+  $('#feed-list').addEventListener('click',handleFeedClick);$('#my-posts').addEventListener('click',handleFeedClick);$('#creator-results').addEventListener('click',handleFeedClick);
   $('#feed-list').addEventListener('submit',handleComment);$('#my-posts').addEventListener('submit',handleComment);
   $('#creator-search').addEventListener('keydown',event=>{if(event.key==='Enter'){showView('discover');$('#discover-search-input').value=event.target.value;runCreatorSearch(event.target.value);}});
   $('#discover-search-button').addEventListener('click',()=>runCreatorSearch($('#discover-search-input').value));
