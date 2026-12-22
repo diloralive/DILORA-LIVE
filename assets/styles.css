@@ -20,3 +20,5 @@ button,a{touch-action:manipulation}
 .member-card form[hidden]{display:none}
 .member-card .notice{margin-top:18px}
 @media(max-width:800px){.member-wrap{max-width:520px}.member-card{width:100%}}
+
+.member-username-box{margin:20px 0;padding:16px 18px;border:1px solid #d9cafa;border-radius:14px;background:linear-gradient(135deg,#f7f2ff,#fff);display:flex;flex-direction:column;gap:7px}.member-username-label{font-size:10px;font-weight:800;letter-spacing:1.5px;color:#7654dc}.member-username-box strong{font-size:18px;line-height:1.4;color:#24133f;overflow-wrap:anywhere}
