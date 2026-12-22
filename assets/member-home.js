@@ -8,6 +8,8 @@ let currentProfile = null;
 let postsCache = [];
 let followingIds = new Set();
 let selectedFile = null;
+let chatPeer = null;
+let chatPoll = null;
 
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
@@ -134,6 +136,8 @@ function showView(name){
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
   if(name==='discover') $('#discover-search-input').focus();
+  if(name==='reels') loadReels();
+  if(name!=='messages'&&chatPoll){clearInterval(chatPoll);chatPoll=null;}
 }
 async function loadProfileStats(){
   const [{count:followers},{count:following},{count:postCount}]=await Promise.all([
@@ -143,13 +147,87 @@ async function loadProfileStats(){
   ]);
   $('#profile-stats').innerHTML='<div><b>'+(postCount||0)+'</b><small>Posts</small></div><div><b>'+(followers||0)+'</b><small>Followers</small></div><div><b>'+(following||0)+'</b><small>Following</small></div>';
 }
+
+async function loadStories(){
+ const strip=$('#stories-strip');
+ const {data,error}=await supabase.from('stories').select('id,user_id,media_url,media_type,caption,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(40);
+ if(error){strip.insertAdjacentHTML('beforeend','<small class="story-error">Stories unavailable</small>');return;}
+ const ids=[...new Set((data||[]).map(x=>x.user_id))];
+ const {data:people}=ids.length?await supabase.from('profiles').select('id,full_name,username').in('id',ids):{data:[]};
+ const map=new Map((people||[]).map(x=>[x.id,x]));
+ strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></small></label>'+(data||[]).map(story=>{const p=map.get(story.user_id)||{};return '<button class="story-item" type="button" data-story="'+story.id+'"><span>'+escapeHTML(initials(p.full_name))+'</span><small>'+escapeHTML(p.username?'@'+p.username:'Member')+'</small></button>';}).join('');
+ $('#story-file').addEventListener('change',uploadStory);
+ strip.querySelectorAll('[data-story]').forEach(button=>button.addEventListener('click',()=>viewStory(data.find(x=>x.id===button.dataset.story),map.get(data.find(x=>x.id===button.dataset.story)?.user_id))));
+}
+async function uploadStory(event){
+ const file=event.target.files?.[0];if(!file)return;
+ const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];
+ if(!allowed.includes(file.type)||file.size>20*1024*1024){message(status,'Story must be an image/video up to 20 MB.',true);return;}
+ message(status,'Uploading story…');
+ try{
+  const ext=(file.name.split('.').pop()||'media').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const path=currentUser.id+'/'+crypto.randomUUID()+'.'+ext;
+  const {error:upErr}=await supabase.storage.from('stories-media').upload(path,file,{contentType:file.type});
+  if(upErr)throw upErr;
+  const {data}=supabase.storage.from('stories-media').getPublicUrl(path);
+  const {error}=await supabase.from('stories').insert({user_id:currentUser.id,media_url:data.publicUrl,media_type:file.type.startsWith('video/')?'video':'image'});
+  if(error)throw error;
+  message(status,'Your story is live for 24 hours.');await loadStories();
+ }catch(e){message(status,e.message,true);}
+}
+function viewStory(story,person){
+ if(!story)return;
+ const holder=$('#story-viewer-content');
+ holder.innerHTML=(story.media_type==='video'?'<video controls autoplay playsinline src="'+escapeHTML(story.media_url)+'"></video>':'<img src="'+escapeHTML(story.media_url)+'" alt="Story">')+'<p>'+escapeHTML(person?.full_name||'DILORA Member')+' · '+escapeHTML(story.caption||'')+'</p>';
+ $('#story-viewer').hidden=false;
+}
+async function loadReels(){
+ const box=$('#reels-list');
+ const {data:videos,error}=await supabase.from('posts').select('id,user_id,content,media_url,created_at').eq('media_type','video').not('media_url','is',null).order('created_at',{ascending:false}).limit(30);
+ if(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
+ if(!videos?.length){box.innerHTML='<div class="empty-state">No Reels yet. Share a video from Home Feed and it will appear here.</div>';return;}
+ const {data:profiles}=await supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(videos.map(v=>v.user_id))]);
+ const map=new Map((profiles||[]).map(p=>[p.id,p]));
+ box.innerHTML=videos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><video controls playsinline preload="metadata" src="'+escapeHTML(v.media_url)+'"></video><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
+}
+async function openChatByUsername(){
+ const username=$('#message-username').value.trim().replace(/^@/,'').toLowerCase();
+ if(!username){message($('#message-status'),'Enter a username first.',true);return;}
+ const {data,error}=await supabase.from('profiles').select('id,full_name,username').eq('username',username).maybeSingle();
+ if(error||!data){message($('#message-status'),error?.message||'Username not found.',true);return;}
+ if(data.id===currentUser.id){message($('#message-status'),'You cannot message yourself.',true);return;}
+ chatPeer=data;$('#chat-peer').textContent=(data.full_name||'DILORA Member')+' · @'+data.username;
+ await loadChat();
+ if(chatPoll)clearInterval(chatPoll);
+ chatPoll=setInterval(()=>{if(chatPeer&&!$('#view-messages').hidden)loadChat();},8000);
+}
+async function loadChat(){
+ if(!chatPeer)return;
+ const {data,error}=await supabase.from('direct_messages').select('id,sender_id,recipient_id,content,created_at').or('and(sender_id.eq.'+currentUser.id+',recipient_id.eq.'+chatPeer.id+'),and(sender_id.eq.'+chatPeer.id+',recipient_id.eq.'+currentUser.id+')').order('created_at',{ascending:true}).limit(100);
+ const box=$('#chat-list');
+ if(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
+ box.innerHTML=(data||[]).map(m=>'<div class="chat-bubble '+(m.sender_id===currentUser.id?'mine':'theirs')+'">'+escapeHTML(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small></div>').join('')||'<div class="empty-state">Say hello to start the conversation.</div>';
+ box.scrollTop=box.scrollHeight;
+}
+async function sendChatMessage(event){
+ event.preventDefault();if(!chatPeer){message($('#message-status'),'Open a chat with a username first.',true);return;}
+ const input=$('#message-text'),content=input.value.trim();if(!content)return;
+ const {error}=await supabase.from('direct_messages').insert({sender_id:currentUser.id,recipient_id:chatPeer.id,content});
+ if(error){message($('#message-status'),error.message,true);return;}
+ input.value='';message($('#message-status'),'');await loadChat();
+}
+
 async function init(){
   const {data:{session}}=await supabase.auth.getSession();
   if(!session){location.replace('member.html');return;}
   currentUser=session.user;
-  try{await loadProfile();await loadFollowing();await loadFeed();}catch(error){message(status,error.message,true);}
+  try{await loadProfile();await loadFollowing();await loadFeed();await loadStories();}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   $('#post-form').addEventListener('submit',publishPost);
+  $('#story-close').addEventListener('click',()=>{$('#story-viewer').hidden=true;$('#story-viewer-content').innerHTML='';});
+  $('#message-open').addEventListener('click',openChatByUsername);
+  $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
+  $('#message-form').addEventListener('submit',sendChatMessage);
   $('#post-media').addEventListener('change',event=>{
     selectedFile=event.target.files?.[0]||null;const preview=$('#media-preview');preview.innerHTML='';preview.hidden=!selectedFile;
     if(selectedFile){const url=URL.createObjectURL(selectedFile);const element=document.createElement(selectedFile.type.startsWith('video/')?'video':'img');element.src=url;if(element.tagName==='VIDEO')element.controls=true;preview.append(element);}
