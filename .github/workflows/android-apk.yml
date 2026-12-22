@@ -43,6 +43,11 @@ jobs:
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
+      - name: Install ImageMagick
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+
       - name: Install dependencies
         run: npm install
 
@@ -51,6 +56,9 @@ jobs:
 
       - name: Generate Android project
         run: npx cap add android
+
+      - name: Apply DILORA LIVE launcher icons
+        run: bash scripts/set-android-icons.sh
 
       - name: Sync Android project
         run: npx cap sync android
