@@ -8,8 +8,9 @@ if (!session) {
   const meta = session.user.user_metadata || {};
   document.querySelector('#member-display-name').textContent = meta.full_name || meta.username || 'Member';
   document.querySelector('#member-email').textContent = session.user.email || 'Signed in';
-  const { data: profile } = await supabase.from('profiles').select('username').eq('id', session.user.id).single();
-  document.querySelector('#member-username').textContent = profile?.username ? '@' + profile.username : '';
+  const { data: profile, error: profileError } = await supabase.from('profiles').select('username').eq('id', session.user.id).single();
+  const username = profile?.username || meta.username;
+  document.querySelector('#member-username').textContent = username ? '@' + username : (profileError ? 'Username load nahi hua. Page refresh karein.' : 'Username abhi available nahi hai.');
 }
 document.querySelector('#member-logout').addEventListener('click', async () => {
   const button = document.querySelector('#member-logout');
