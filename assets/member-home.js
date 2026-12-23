@@ -477,7 +477,18 @@ async function connectLive(roomName, role){
   };
   room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>addTrack(track,participant,false));
   room.on(RoomEvent.DataReceived,(payload,participant,kind,topic)=>{if(topic!=='dilora-live-chat')return;try{const packet=JSON.parse(new TextDecoder().decode(payload));if(packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false);}catch{}});
-  room.on(RoomEvent.TrackUnsubscribed,(track)=>{track.detach().forEach(el=>el.remove());});
+  room.on(RoomEvent.TrackUnsubscribed,(track)=>{
+    const elements=track.detach();
+    const tile=track.kind==='video'?elements[0]?.closest('.live-tile'):null;
+    elements.forEach(el=>el.remove());
+    if(tile)tile.remove();
+    if(track.kind==='video'&&!stage.querySelector('.live-tile')&&!stage.querySelector('.live-placeholder')){
+      const placeholder=document.createElement('div');
+      placeholder.className='live-placeholder';
+      placeholder.textContent='Video is temporarily unavailable. Waiting for the stream…';
+      stage.append(placeholder);
+    }
+  });
   const updateLiveParticipantCount=()=>{const count=$('#live-participant-count');if(count&&liveRoom===room){count.hidden=false;count.textContent=(room.remoteParticipants.size+1)+' participant(s) in this live';}};
   room.on(RoomEvent.ParticipantConnected,()=>{updateLiveParticipantCount();refreshLiveParticipants();});
   room.on(RoomEvent.ParticipantDisconnected,()=>{updateLiveParticipantCount();refreshLiveParticipants();});
