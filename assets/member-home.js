@@ -1048,7 +1048,7 @@ async function loadStories(reset=true){
  const strip=$('#stories-strip'),more=$('#stories-load-more');
  if(storyLoading)return;
  storyLoading=true;
- if(reset){storyOffset=0;strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></small></label>';}
+ if(reset){storyOffset=0;strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/x-m4v,.m4v" hidden></small></label>';}
  if(more){more.disabled=true;more.hidden=true;more.textContent='Loading stories…';}
  try{
   const start=storyOffset;
