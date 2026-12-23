@@ -147,12 +147,14 @@ async function handleFeedClick(event){
     const existing=likeButton.classList.contains('is-liked');
     likeButton.disabled=true;
     const result=existing?await supabase.from('post_likes').delete().eq('post_id',postId).eq('user_id',currentUser.id):await supabase.from('post_likes').insert({post_id:postId,user_id:currentUser.id});
-    if(result.error) message(status,result.error.message,true); else await loadFeed(likeButton.closest('#my-posts')?'#my-posts':'#feed-list',likeButton.closest('#my-posts')!==null);
+    if(result.error){message(status,result.error.message,true);likeButton.disabled=false;}
+    else await loadFeed(likeButton.closest('#my-posts')?'#my-posts':'#feed-list',likeButton.closest('#my-posts')!==null);
   }
   if(followButton){
     const id=followButton.dataset.follow;followButton.disabled=true;
     const result=followingIds.has(id)?await supabase.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',id):await supabase.from('follows').insert({follower_id:currentUser.id,following_id:id});
-    if(result.error) message(status,result.error.message,true);else{await loadFollowing();await loadFeed();if(!$('#view-discover').hidden) runCreatorSearch($('#discover-search-input').value);}
+    if(result.error){message(status,result.error.message,true);followButton.disabled=false;}
+    else{await loadFollowing();await loadFeed();if(!$('#view-discover').hidden) runCreatorSearch($('#discover-search-input').value);}
   }
 }
 async function handleComment(event){
@@ -163,7 +165,7 @@ async function handleComment(event){
   if(error) message(status,error.message,true);else{input.value='';await loadFeed(form.closest('#my-posts')?'#my-posts':'#feed-list',form.closest('#my-posts')!==null);}
 }
 async function runCreatorSearch(term){
-  const container=$('#creator-results');const value=(term||'').trim().replace(/^@/,'');
+  const container=$('#creator-results');const value=(term||'').trim().replace(/^@/,'').replace(/[(),.%]/g,' ').replace(/\s+/g,' ').trim();
   if(!value){container.innerHTML='<div class="empty-state">Type a name or username to search creators.</div>';return;}
   const {data,error}=await supabase.from('profiles').select('id,full_name,username').or('username.ilike.%'+value+'%,full_name.ilike.%'+value+'%').limit(25);
   if(error){container.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
