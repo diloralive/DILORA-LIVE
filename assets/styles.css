@@ -173,3 +173,16 @@ button,a{touch-action:manipulation}
 /* Live room participant notices */
 #view-live .live-chat-system{margin:7px auto;padding:5px 10px;width:fit-content;max-width:90%;border-radius:999px;background:rgba(124,108,158,.10);color:#81768f;font-size:11px;text-align:center;overflow-wrap:anywhere}
 #view-live #live-participant-count{font-size:12px;font-weight:700}
+
+
+/* Live reactions */
+#view-live .live-reactions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;padding:12px 10px;margin:10px 0;border:1px solid var(--border,#e8e3ef);border-radius:14px;background:var(--surface,#fff)}
+#view-live .live-reactions span{font-size:12px;font-weight:700;color:var(--muted,#81768f);margin-right:4px}
+#view-live .live-reactions button{width:42px;height:42px;border:1px solid var(--border,#e8e3ef);border-radius:50%;background:var(--surface,#fff);font-size:21px;cursor:pointer;transition:transform .16s ease,background .16s ease}
+#view-live .live-reactions button:not(:disabled):active{transform:scale(.88)}
+#view-live .live-reactions button:disabled{opacity:.4;cursor:not-allowed}
+#view-live .live-reactions button:focus-visible{outline:3px solid rgba(100,80,180,.35);outline-offset:2px}
+#view-live .live-stage{position:relative;overflow:hidden}
+#view-live .live-reaction-float{position:absolute;z-index:5;left:calc(12% + (var(--reaction-offset,0) * 1%));bottom:10px;font-size:clamp(30px,6vw,48px);pointer-events:none;animation:live-reaction-rise 1.9s ease-out forwards;filter:drop-shadow(0 3px 5px rgba(0,0,0,.28))}
+@keyframes live-reaction-rise{0%{opacity:0;transform:translateY(0) scale(.65)}15%{opacity:1;transform:translateY(-12px) scale(1.12)}100%{opacity:0;transform:translateY(-210px) scale(.9)}}
+@media(max-width:520px){#view-live .live-reactions{gap:7px;padding:10px 6px}#view-live .live-reactions button{width:39px;height:39px;font-size:19px}}
