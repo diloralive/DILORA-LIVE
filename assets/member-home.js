@@ -338,6 +338,11 @@ async function handleFeedClick(event){
   if(followButton){
     const id=followButton.dataset.follow;followButton.disabled=true;
     const wasFollowing=followingIds.has(id);
+    if(followRequestPendingIds.has(id)){
+      const cancelled=await supabase.rpc('cancel_follow_request',{p_recipient:id});
+      if(cancelled.error){message(status,cancelled.error.message,true);followButton.disabled=false;return;}
+      message(status,'Follow request cancelled.');await loadFollowRequests();await runCreatorSearch($('#discover-search-input').value);return;
+    }
     if(!wasFollowing){
       const request=await supabase.rpc('request_to_follow',{p_recipient:id});
       if(request.error){message(status,request.error.message,true);followButton.disabled=false;return;}
@@ -462,7 +467,7 @@ async function runCreatorSearch(term){
     const friendState=friendRequestMap.get(person.creator_id);
     const friendLabel=friendIds.has(person.creator_id)?'Friends':friendState?.status==='incoming'?'Respond':friendState?.status==='outgoing'?'Request sent':'Add Friend';
     const friendAction=friendState?.status==='incoming'?'open':friendState?.status==='outgoing'?'cancel':'send';
-    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small>'+(person.bio?'<p class="creator-bio">'+escapeHTML(person.bio)+'</p>':'')+(person.location?'<small class="creator-location">⌖ '+escapeHTML(person.location)+'</small>':'')+'<small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':followPending?'Requested':person.is_private?'Request to Follow':'Follow')+'</button><button class="friend-request-button" type="button" data-friend-action="'+friendAction+'" data-friend-user="'+person.creator_id+'" data-friend-request="'+(friendState?.id||'')+'" '+(friendIds.has(person.creator_id)?'disabled':'')+'>'+friendLabel+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+person.creator_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+person.creator_id+'">Block</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
+    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small>'+(person.bio?'<p class="creator-bio">'+escapeHTML(person.bio)+'</p>':'')+(person.location?'<small class="creator-location">⌖ '+escapeHTML(person.location)+'</small>':'')+'<small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':followPending?'Cancel Request':person.is_private?'Request to Follow':'Follow')+'</button><button class="friend-request-button" type="button" data-friend-action="'+friendAction+'" data-friend-user="'+person.creator_id+'" data-friend-request="'+(friendState?.id||'')+'" '+(friendIds.has(person.creator_id)?'disabled':'')+'>'+friendLabel+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+person.creator_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+person.creator_id+'">Block</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
   }).join('');
 }
 
