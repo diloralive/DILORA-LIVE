@@ -343,7 +343,7 @@ function showView(name){
   if(name==='safety')loadSafetySettings();
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();}
   if(name==='live') loadLiveRooms();
-  if(name==='notifications'){loadNotifications();loadNotificationBadge();}
+  if(name==='notifications'){loadNotifications();loadNotificationBadge();loadNotificationPreferences();}
   if(name==='messages')loadMessageInbox();
   if(name==='discover'){ $('#discover-search-input').focus(); runCreatorSearch($('#discover-search-input').value); }
   if(name==='reels') loadReels();
@@ -403,6 +403,35 @@ async function loadCreatorStudio(){
     table.innerHTML='<tr><td colspan="4">Please try again later.</td></tr>';
     topTable.innerHTML='<tr><td colspan="4">Performance data unavailable.</td></tr>';
   }
+}
+
+async function loadNotificationPreferences(){
+  const form=$('#notification-preferences-form');
+  if(!form)return;
+  const {data,error}=await supabase.from('notification_preferences').select('follow_enabled,like_enabled,comment_enabled,message_enabled').eq('user_id',currentUser.id).maybeSingle();
+  if(error){message($('#notification-preferences-status'),'Could not load preferences: '+error.message,true);return;}
+  const prefs=data||{follow_enabled:true,like_enabled:true,comment_enabled:true,message_enabled:true};
+  form.elements.follow_enabled.checked=prefs.follow_enabled!==false;
+  form.elements.like_enabled.checked=prefs.like_enabled!==false;
+  form.elements.comment_enabled.checked=prefs.comment_enabled!==false;
+  form.elements.message_enabled.checked=prefs.message_enabled!==false;
+}
+async function saveNotificationPreferences(event){
+  event.preventDefault();
+  const form=event.currentTarget,button=form.querySelector('button[type="submit"]');
+  button.disabled=true;
+  const values={
+    user_id:currentUser.id,
+    follow_enabled:form.elements.follow_enabled.checked,
+    like_enabled:form.elements.like_enabled.checked,
+    comment_enabled:form.elements.comment_enabled.checked,
+    message_enabled:form.elements.message_enabled.checked,
+    updated_at:new Date().toISOString()
+  };
+  const {error}=await supabase.from('notification_preferences').upsert(values,{onConflict:'user_id'});
+  if(error)message($('#notification-preferences-status'),'Could not save preferences: '+error.message,true);
+  else message($('#notification-preferences-status'),'Notification preferences saved.');
+  button.disabled=false;
 }
 
 async function loadNotificationBadge(){
@@ -975,6 +1004,7 @@ async function init(){
   $('#message-open').addEventListener('click',openChatByUsername);
   $('#message-inbox-list').addEventListener('click',async event=>{const button=event.target.closest('[data-chat-peer]');if(!button)return;const {data,error}=await supabase.from('profiles').select('id,full_name,username').eq('id',button.dataset.chatPeer).maybeSingle();if(error||!data){message($('#message-status'),error?.message||'Member not found.',true);return;}await selectChatPeer(data);});
   $('#refresh-notifications').addEventListener('click',loadNotifications);
+  $('#notification-preferences-form').addEventListener('submit',saveNotificationPreferences);
   $('#mark-all-notifications-read').addEventListener('click',markAllNotificationsRead);
   $('#notification-list').addEventListener('click',event=>{const button=event.target.closest('[data-notification-read]');if(button)markNotificationRead(button.dataset.notificationRead);});
   $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
