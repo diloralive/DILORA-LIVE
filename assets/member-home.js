@@ -9,6 +9,9 @@ let currentProfile = null;
 let postsCache = [];
 let followingIds = new Set();
 let bookmarkedPostIds = new Set();
+let blockedUserIds = new Set();
+let ownBlockedUserIds = new Set();
+let mutedUserIds = new Set();
 let selectedFile = null;
 let chatPeer = null;
 let chatPoll = null;
@@ -55,6 +58,66 @@ async function loadFollowing(){
   if(error) throw error;
   followingIds=new Set((data||[]).map(row=>row.following_id));
 }
+async function loadSafetyLists(){
+  const [outgoing,incoming,mutes]=await Promise.all([
+    supabase.from('user_blocks').select('blocked_id').eq('blocker_id',currentUser.id),
+    supabase.from('user_blocks').select('blocker_id').eq('blocked_id',currentUser.id),
+    supabase.from('user_mutes').select('muted_id').eq('muter_id',currentUser.id)
+  ]);
+  const failure=outgoing.error||incoming.error||mutes.error;
+  if(failure) throw failure;
+  ownBlockedUserIds=new Set((outgoing.data||[]).map(row=>row.blocked_id));
+  blockedUserIds=new Set([...ownBlockedUserIds,...(incoming.data||[]).map(row=>row.blocker_id)]);
+  mutedUserIds=new Set((mutes.data||[]).map(row=>row.muted_id));
+}
+async function loadSafetySettings(){
+  const blocked=[...ownBlockedUserIds], muted=[...mutedUserIds];
+  const all=[...new Set([...blocked,...muted])];
+  if(!all.length){
+    $('#blocked-members-list').innerHTML='<div class="empty-state">You have not blocked anyone.</div>';
+    $('#muted-members-list').innerHTML='<div class="empty-state">You have not muted anyone.</div>';
+    return;
+  }
+  const {data:profiles,error}=await supabase.from('profiles').select('id,full_name,username').in('id',all);
+  if(error){message($('#safety-status'),error.message,true);return;}
+  const map=new Map((profiles||[]).map(p=>[p.id,p]));
+  const row=(id,action,label)=>{const p=map.get(id)||{full_name:'DILORA Member',username:'member'};return '<div class="safety-member"><div class="profile-avatar small">'+escapeHTML(initials(p.full_name))+'</div><div><b>'+escapeHTML(p.full_name)+'</b><small>@'+escapeHTML(p.username)+'</small></div><button class="button button-small safety-remove" type="button" data-safety-action="'+action+'" data-safety-user="'+id+'">'+label+'</button></div>';};
+  $('#blocked-members-list').innerHTML=blocked.length?blocked.map(id=>row(id,'unblock','Unblock')).join():'<div class="empty-state">You have not blocked anyone.</div>';
+  $('#muted-members-list').innerHTML=muted.length?muted.map(id=>row(id,'unmute','Unmute')).join():'<div class="empty-state">You have not muted anyone.</div>';
+}
+async function applySafetyAction(userId,action){
+  if(!userId||userId===currentUser.id)return;
+  const node=$('#safety-status');
+  if(action==='block'){
+    if(blockedUserIds.has(userId)){message(node,'This account is already blocked.');return;}
+    const {error}=await supabase.from('user_blocks').insert({blocker_id:currentUser.id,blocked_id:userId});
+    if(error){message(node,error.message,true);return;}
+    await Promise.all([
+      supabase.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',userId),
+      supabase.from('follows').delete().eq('follower_id',userId).eq('following_id',currentUser.id)
+    ]);
+    message(node,'Account blocked. Both accounts have been unfollowed.');
+  }else if(action==='unblock'){
+    const {error}=await supabase.from('user_blocks').delete().eq('blocker_id',currentUser.id).eq('blocked_id',userId);
+    if(error){message(node,error.message,true);return;}
+    message(node,'Account unblocked. You can follow each other again.');
+  }else if(action==='mute'){
+    if(mutedUserIds.has(userId)){message(node,'This account is already muted.');return;}
+    const {error}=await supabase.from('user_mutes').insert({muter_id:currentUser.id,muted_id:userId});
+    if(error){message(node,error.message,true);return;}
+    message(node,'Account muted. Its posts will be hidden from your feed.');
+  }else if(action==='unmute'){
+    const {error}=await supabase.from('user_mutes').delete().eq('muter_id',currentUser.id).eq('muted_id',userId);
+    if(error){message(node,error.message,true);return;}
+    message(node,'Account unmuted.');
+  }
+  await loadSafetyLists();
+  if(!$('#view-feed').hidden)await loadFeed();
+  if(!$('#view-discover').hidden)await runCreatorSearch($('#discover-search-input').value);
+  if(!$('#view-saved').hidden)await loadFeed('#saved-posts',false,true);
+  await loadFollowing();
+  if(!$('#view-safety').hidden)await loadSafetySettings();
+}
 async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
   const container=$(target);
   container.innerHTML='<div class="empty-state">Loading posts…</div>';
@@ -63,8 +126,8 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
   if(savedOnly){const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});if(savedError){container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';return;}const ids=(saved||[]).map(row=>row.post_id);if(!ids.length){container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';return;}query=query.in('id',ids);}
   const {data:posts,error}=await query;
   if(error){container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';return;}
-  postsCache=posts||[];
-  if(!postsCache.length){container.innerHTML='<div class="empty-state"><b>Abhi feed khaali hai.</b><br>Apni pehli post share karke DILORA LIVE ki shuruaat karein!</div>';return;}
+  postsCache=(posts||[]).filter(post=>!mutedUserIds.has(post.user_id));
+  if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';return;}
   const userIds=[...new Set(postsCache.map(post=>post.user_id))];
   const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}] = await Promise.all([
     supabase.from('profiles').select('id,full_name,username').in('id',userIds),
@@ -155,6 +218,8 @@ async function handleFeedClick(event){
   const followButton=event.target.closest('[data-follow]');
   if(shareButton){await sharePost(shareButton);return;}
   if(bookmarkButton){const postId=bookmarkButton.dataset.bookmark;bookmarkButton.disabled=true;const isSaved=bookmarkedPostIds.has(postId);const result=isSaved?await supabase.from('post_bookmarks').delete().eq('user_id',currentUser.id).eq('post_id',postId):await supabase.from('post_bookmarks').insert({user_id:currentUser.id,post_id:postId});if(result.error){message(status,result.error.message,true);bookmarkButton.disabled=false;}else{message(status,isSaved?'Post removed from Saved Posts.':'Post saved for later.');if(!$('#view-saved').hidden)await loadFeed('#saved-posts',false,true);else await loadFeed(bookmarkButton.closest('#my-posts')?'#my-posts':'#feed-list',bookmarkButton.closest('#my-posts')!==null); }return;}
+  const safetyButton=event.target.closest('[data-safety-action]');
+  if(safetyButton){await applySafetyAction(safetyButton.dataset.safetyUser,safetyButton.dataset.safetyAction);return;}
   const reportPost=event.target.closest('[data-report-post]');
   const reportProfile=event.target.closest('[data-report-profile]');
   if(reportPost){openReportModal('post',reportPost.dataset.reportPost);return;}
@@ -202,7 +267,7 @@ async function runCreatorSearch(term){
   });
   if(requestId!==discoverRequestId)return;
   if(error){container.innerHTML='<div class="empty-state">Creator search failed: '+escapeHTML(error.message)+'</div>';return;}
-  const people=data||[];
+  const people=(data||[]).filter(person=>!blockedUserIds.has(person.creator_id)&&!mutedUserIds.has(person.creator_id));
   if(!people.length){container.innerHTML='<div class="empty-state">No creators found. Try another name or username.</div>';return;}
   container.innerHTML=people.map(person=>{
     const following=followingIds.has(person.creator_id)||person.is_following;
@@ -215,6 +280,7 @@ function showView(name){
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
   if(name==='saved')loadFeed('#saved-posts',false,true);
+  if(name==='safety')loadSafetySettings();
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();}
   if(name==='live') loadLiveRooms();
   if(name==='notifications'){loadNotifications();loadNotificationBadge();}
@@ -836,7 +902,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{await loadProfile();await loadFollowing();await loadFeed();await loadStories();}catch(error){message(status,error.message,true);}
+  try{await loadProfile();await loadFollowing();await loadSafetyLists();await loadFeed();await loadStories();}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   $('#post-form').addEventListener('submit',publishPost);
   $('#story-close').addEventListener('click',()=>{$('#story-viewer').hidden=true;$('#story-viewer-content').innerHTML='';});
@@ -880,7 +946,7 @@ async function init(){
     selectedFile=event.target.files?.[0]||null;const preview=$('#media-preview');preview.innerHTML='';preview.hidden=!selectedFile;
     if(selectedFile){const url=URL.createObjectURL(selectedFile);const element=document.createElement(selectedFile.type.startsWith('video/')?'video':'img');element.src=url;if(element.tagName==='VIDEO')element.controls=true;preview.append(element);}
   });
-  $('#feed-list').addEventListener('click',handleFeedClick);$('#my-posts').addEventListener('click',handleFeedClick);$('#creator-results').addEventListener('click',handleFeedClick);
+  $('#feed-list').addEventListener('click',handleFeedClick);$('#my-posts').addEventListener('click',handleFeedClick);$('#creator-results').addEventListener('click',handleFeedClick);$('#blocked-members-list').addEventListener('click',handleFeedClick);$('#muted-members-list').addEventListener('click',handleFeedClick);
   $('#feed-list').addEventListener('submit',handleComment);$('#my-posts').addEventListener('submit',handleComment);
   $('#creator-search').addEventListener('keydown',event=>{if(event.key==='Enter'){showView('discover');$('#discover-search-input').value=event.target.value;runCreatorSearch(event.target.value);}});
   $('#discover-search-button').addEventListener('click',()=>runCreatorSearch($('#discover-search-input').value));
