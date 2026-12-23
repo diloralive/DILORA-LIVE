@@ -16,6 +16,7 @@ let liveRoom = null;
 let liveLocalTracks = [];
 let liveMicMuted = false;
 let liveCameraOff = false;
+let liveIsHost = false;
 
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
@@ -386,6 +387,34 @@ function addLiveChatMessage(name, body, mine=false){
 function setLiveChatEnabled(enabled){
   $('#live-chat-input').disabled=!enabled;$('#live-chat-send').disabled=!enabled;
 }
+function refreshLiveParticipants(){
+  const list=$('#live-participant-list');
+  if(!list)return;
+  if(!liveRoom||!liveIsHost){list.hidden=true;list.innerHTML='';return;}
+  list.hidden=false;
+  const participants=[...liveRoom.remoteParticipants.values()];
+  if(!participants.length){list.innerHTML='<p class="live-empty">No viewers connected yet.</p>';return;}
+  list.innerHTML='';
+  participants.forEach(participant=>{
+    const row=document.createElement('div');row.className='live-participant-row';
+    const label=document.createElement('span');label.textContent=participant.name||participant.identity||'Viewer';
+    const remove=document.createElement('button');remove.type='button';remove.className='live-remove-viewer';remove.textContent='Remove';remove.dataset.liveRemove=participant.identity;
+    row.append(label,remove);list.append(row);
+  });
+}
+async function removeLiveViewer(identity,button){
+  if(!liveRoom||!liveIsHost||!identity)return;
+  button.disabled=true;
+  try{
+    const {data,error}=await supabase.functions.invoke('livekit-remove-participant',{body:{room:'dilora-'+currentUser.id,identity}});
+    if(error)throw error;
+    if(data?.error)throw new Error(data.error);
+    message($('#live-status'),'Viewer removed from your live.');
+  }catch(error){
+    message($('#live-status'),error.message||'Could not remove this viewer.',true);
+    button.disabled=false;
+  }
+}
 async function sendLiveChatMessage(event){
   event.preventDefault();
   const input=$('#live-chat-input'), body=input.value.trim();
@@ -418,10 +447,11 @@ async function connectLive(roomName, role){
   room.on(RoomEvent.DataReceived,(payload,participant,kind,topic)=>{if(topic!=='dilora-live-chat')return;try{const packet=JSON.parse(new TextDecoder().decode(payload));if(packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false);}catch{}});
   room.on(RoomEvent.TrackUnsubscribed,(track)=>{track.detach().forEach(el=>el.remove());});
   const updateLiveParticipantCount=()=>{const count=$('#live-participant-count');if(count&&liveRoom===room){count.hidden=false;count.textContent=(room.remoteParticipants.size+1)+' participant(s) in this live';}};
-  room.on(RoomEvent.ParticipantConnected,updateLiveParticipantCount);
-  room.on(RoomEvent.ParticipantDisconnected,updateLiveParticipantCount);
+  room.on(RoomEvent.ParticipantConnected,()=>{updateLiveParticipantCount();refreshLiveParticipants();});
+  room.on(RoomEvent.ParticipantDisconnected,()=>{updateLiveParticipantCount();refreshLiveParticipants();});
   room.on(RoomEvent.Disconnected,()=>{stage.innerHTML='<div class="live-placeholder">You left the live room.</div>';const count=$('#live-participant-count');if(count)count.hidden=true;});
   await room.connect(data.url,data.token);
+  liveIsHost=role==='host';
   updateLiveParticipantCount();
   $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);
   if(role==='host'){
@@ -432,12 +462,14 @@ async function connectLive(roomName, role){
   if(role==='host'){
     liveMicMuted=false;liveCameraOff=false;
     $('#live-host-controls').hidden=false;
+    refreshLiveParticipants();
     $('#live-mic-toggle').textContent='Mute microphone';$('#live-mic-toggle').setAttribute('aria-pressed','true');
     $('#live-camera-toggle').textContent='Turn camera off';$('#live-camera-toggle').setAttribute('aria-pressed','true');
     $('#live-room-share').hidden=false;$('#live-room-code-display').textContent=roomName;
     message(liveStatus,'You are live! Share the room code so members can join.');
   }else{
     $('#live-host-controls').hidden=true;
+    refreshLiveParticipants();
     $('#live-room-share').hidden=true;message(liveStatus,'Connected as a viewer.');
   }
 }
@@ -475,7 +507,8 @@ async function leaveLive(){
   liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
   liveLocalTracks=[];
   if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
-  setLiveChatEnabled(false);
+  setLiveChatEnabled(false);liveIsHost=false;
+  const participantList=$('#live-participant-list');if(participantList){participantList.hidden=true;participantList.innerHTML='';}
   const participantCount=$('#live-participant-count');if(participantCount)participantCount.hidden=true;
   $('#live-host-controls').hidden=true;liveMicMuted=false;liveCameraOff=false;
   const chat=$('#live-chat-messages');if(chat)chat.innerHTML='<p class="live-empty">Join a live room to chat.</p>';
@@ -503,6 +536,7 @@ async function init(){
   $('#live-join').addEventListener('click',joinLive);
   $('#live-leave').addEventListener('click',leaveLive);
   $('#live-mic-toggle').addEventListener('click',toggleLiveMicrophone);
+  $('#live-participant-list').addEventListener('click',event=>{const button=event.target.closest('[data-live-remove]');if(button)removeLiveViewer(button.dataset.liveRemove,button);});
   $('#live-camera-toggle').addEventListener('click',toggleLiveCamera);
   $('#live-chat-form').addEventListener('submit',sendLiveChatMessage);
   $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
