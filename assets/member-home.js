@@ -1588,6 +1588,7 @@ async function init(){
   $('#video-editor-record-voice').addEventListener('click',startVoiceoverRecording);
   $('#video-editor-stop-voice').addEventListener('click',stopVoiceoverRecording);
   $('#video-editor-clear-audio').addEventListener('click',()=>{clearEditorAudio();setVideoEditorStatus('Extra audio removed.');});
+  $('#follow-requests-incoming').addEventListener('click',handleFollowRequestAction);
   $('#feed-list').addEventListener('click',handleFeedClick);$('#my-posts').addEventListener('click',handleFeedClick);$('#creator-results').addEventListener('click',handleFeedClick);$('#blocked-members-list').addEventListener('click',handleFeedClick);$('#muted-members-list').addEventListener('click',handleFeedClick);
   $('#feed-list').addEventListener('submit',handleComment);$('#my-posts').addEventListener('submit',handleComment);
   $('#creator-search').addEventListener('keydown',event=>{if(event.key==='Enter'){showView('discover');$('#discover-search-input').value=event.target.value;runCreatorSearch(event.target.value);}});
