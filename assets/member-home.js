@@ -664,43 +664,35 @@ async function loadProfileStats(){
  
 async function loadCreatorStudio(){
   const stats=$('#studio-stats'),period=$('#studio-period-stats'),table=$('#studio-posts'),topTable=$('#studio-top-posts'),chart=$('#studio-activity-chart');
-  const days=Number($('#studio-range')?.value||7),sinceDate=new Date(Date.now()-days*86400000),since=sinceDate.toISOString();
+  const days=Number($('#studio-range')?.value||7);
+  const insights=$('#studio-advanced-insights'),mix=$('#studio-content-mix'),note=$('#studio-measurement-note');
   stats.innerHTML='<div class="studio-stat"><b>…</b><small>Posts</small></div><div class="studio-stat"><b>…</b><small>Followers</small></div><div class="studio-stat"><b>…</b><small>Likes</small></div><div class="studio-stat"><b>…</b><small>Comments</small></div>';
   period.innerHTML='<div class="studio-stat"><b>…</b><small>New posts</small></div><div class="studio-stat"><b>…</b><small>New followers</small></div><div class="studio-stat"><b>…</b><small>Likes received</small></div><div class="studio-stat"><b>…</b><small>Comments received</small></div>';
   table.innerHTML='<tr><td colspan="4">Loading your content…</td></tr>';topTable.innerHTML='<tr><td colspan="4">Loading performance…</td></tr>';chart.innerHTML='<div class="empty-state">Loading activity…</div>';
+  if(insights)insights.innerHTML='<div class="empty-state">Calculating creator insights…</div>';
+  if(mix)mix.innerHTML='<div class="empty-state">Loading content mix…</div>';
   try{
-    const [{count:followers,error:followersError},{count:newFollowers,error:newFollowersError},{data:ownPosts,error:postError}]=await Promise.all([
-      supabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',currentUser.id),
-      supabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',currentUser.id).gte('created_at',since),
-      supabase.from('posts').select('id,content,created_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(1000)
-    ]);
-    if(followersError)throw followersError;if(newFollowersError)throw newFollowersError;if(postError)throw postError;
-    const posts=ownPosts||[],ids=posts.map(p=>p.id);
-    let likeRows=[],commentRows=[];
-    if(ids.length){
-      const [likes,comments]=await Promise.all([
-        supabase.from('post_likes').select('post_id,created_at').in('post_id',ids).limit(10000),
-        supabase.from('comments').select('post_id,created_at').in('post_id',ids).limit(10000)
-      ]);
-      if(likes.error)throw likes.error;if(comments.error)throw comments.error;likeRows=likes.data||[];commentRows=comments.data||[];
-    }
-    const likeCounts=new Map(),commentCounts=new Map();
-    likeRows.forEach(x=>likeCounts.set(x.post_id,(likeCounts.get(x.post_id)||0)+1));
-    commentRows.forEach(x=>commentCounts.set(x.post_id,(commentCounts.get(x.post_id)||0)+1));
-    const recentPosts=posts.filter(p=>p.created_at>=since).length,recentLikes=likeRows.filter(x=>x.created_at>=since).length,recentComments=commentRows.filter(x=>x.created_at>=since).length;
-    stats.innerHTML='<div class="studio-stat"><b>'+posts.length+'</b><small>Published posts</small></div><div class="studio-stat"><b>'+(followers||0)+'</b><small>Total followers</small></div><div class="studio-stat"><b>'+likeRows.length+'</b><small>Total likes</small></div><div class="studio-stat"><b>'+commentRows.length+'</b><small>Total comments</small></div>';
-    period.innerHTML='<div class="studio-stat"><b>'+recentPosts+'</b><small>New posts</small></div><div class="studio-stat"><b>'+(newFollowers||0)+'</b><small>New followers</small></div><div class="studio-stat"><b>'+recentLikes+'</b><small>Likes received</small></div><div class="studio-stat"><b>'+recentComments+'</b><small>Comments received</small></div>';
-    const bucketCount=days===7?7:days===30?6:9,bucketDays=days/bucketCount,buckets=Array.from({length:bucketCount},(_,i)=>({label:days===7?new Date(Date.now()-(bucketCount-1-i)*86400000).toLocaleDateString(undefined,{weekday:'short'}):'Period '+(i+1),posts:0,likes:0,comments:0}));
-    const indexFor=date=>Math.min(bucketCount-1,Math.max(0,Math.floor((new Date(date).getTime()-sinceDate.getTime())/(bucketDays*86400000))));
-    posts.filter(p=>p.created_at>=since).forEach(p=>buckets[indexFor(p.created_at)].posts++);
-    likeRows.filter(x=>x.created_at>=since).forEach(x=>buckets[indexFor(x.created_at)].likes++);
-    commentRows.filter(x=>x.created_at>=since).forEach(x=>buckets[indexFor(x.created_at)].comments++);
-    const maxValue=Math.max(1,...buckets.flatMap(b=>[b.posts,b.likes,b.comments]));
-    chart.innerHTML=buckets.map(b=>'<div class="studio-chart-group"><div class="studio-chart-bars"><i class="legend-post" style="height:'+Math.max(3,b.posts/maxValue*100)+'%" title="'+b.posts+' posts"></i><i class="legend-like" style="height:'+Math.max(3,b.likes/maxValue*100)+'%" title="'+b.likes+' likes"></i><i class="legend-comment" style="height:'+Math.max(3,b.comments/maxValue*100)+'%" title="'+b.comments+' comments"></i></div><small>'+escapeHTML(b.label)+'</small></div>').join('');
-    const ranked=posts.map(p=>({post:p,likes:likeCounts.get(p.id)||0,comments:commentCounts.get(p.id)||0})).sort((a,b)=>(b.likes+b.comments)-(a.likes+a.comments)).slice(0,5);
-    topTable.innerHTML=ranked.map(x=>'<tr><td>'+escapeHTML((x.post.content||'Media post').slice(0,90))+'</td><td><b>'+(x.likes+x.comments)+'</b></td><td>'+x.likes+'</td><td>'+x.comments+'</td></tr>').join('')||'<tr><td colspan="4">Publish a post to see performance here.</td></tr>';
-    table.innerHTML=posts.slice(0,20).map(p=>'<tr><td>'+escapeHTML((p.content||'Media post').slice(0,90))+'</td><td>'+new Date(p.created_at).toLocaleDateString()+'</td><td>'+(likeCounts.get(p.id)||0)+'</td><td>'+(commentCounts.get(p.id)||0)+'</td></tr>').join('')||'<tr><td colspan="4">You have not published any posts yet.</td></tr>';
-  }catch(error){stats.innerHTML='<div class="empty-state">Creator stats could not be loaded: '+escapeHTML(error.message)+'</div>';period.innerHTML='<div class="empty-state">Period analytics unavailable.</div>';chart.innerHTML='<div class="empty-state">Activity trend unavailable.</div>';table.innerHTML='<tr><td colspan="4">Please try again later.</td></tr>';topTable.innerHTML='<tr><td colspan="4">Performance data unavailable.</td></tr>';}
+    const {data,error}=await supabase.rpc('get_creator_analytics',{p_days:days});
+    if(error)throw error;
+    const result=data||{},overview=result.overview||{},periodData=result.period||{},trend=result.trend||[],top=result.top_posts||[],recent=result.recent_posts||[],contentMix=result.content_mix||[];
+    const number=value=>Number(value||0).toLocaleString();
+    stats.innerHTML='<div class="studio-stat"><b>'+number(overview.posts)+'</b><small>Published posts</small></div><div class="studio-stat"><b>'+number(overview.followers)+'</b><small>Total followers</small></div><div class="studio-stat"><b>'+number(overview.likes)+'</b><small>Total likes</small></div><div class="studio-stat"><b>'+number(overview.comments)+'</b><small>Total comments</small></div>';
+    period.innerHTML='<div class="studio-stat"><b>'+number(periodData.posts)+'</b><small>New posts</small></div><div class="studio-stat"><b>'+number(periodData.new_followers)+'</b><small>New followers</small></div><div class="studio-stat"><b>'+number(periodData.likes)+'</b><small>Likes received</small></div><div class="studio-stat"><b>'+number(periodData.comments)+'</b><small>Comments received</small></div>';
+    if(insights)insights.innerHTML='<div class="studio-stat"><b>'+number(overview.average_interactions_per_post)+'</b><small>Average interactions / post</small></div><div class="studio-stat"><b>'+number(periodData.active_posting_days)+'</b><small>Active posting days</small></div><div class="studio-stat"><b>'+escapeHTML(periodData.best_posting_day||'—')+'</b><small>Most active posting day</small></div><div class="studio-stat"><b>'+number(contentMix.length)+'</b><small>Content formats used</small></div>';
+    const maxValue=Math.max(1,...trend.flatMap(b=>[Number(b.posts||0),Number(b.likes||0),Number(b.comments||0)]));
+    chart.innerHTML=trend.map(b=>{const label=new Date(b.date+'T00:00:00').toLocaleDateString(undefined,{weekday:days===7?'short':undefined,day:'numeric',month:days===7?undefined:'short'});return '<div class="studio-chart-group"><div class="studio-chart-bars"><i class="legend-post" style="height:'+Math.max(3,Number(b.posts||0)/maxValue*100)+'%" title="'+number(b.posts)+' posts"></i><i class="legend-like" style="height:'+Math.max(3,Number(b.likes||0)/maxValue*100)+'%" title="'+number(b.likes)+' likes"></i><i class="legend-comment" style="height:'+Math.max(3,Number(b.comments||0)/maxValue*100)+'%" title="'+number(b.comments)+' comments"></i></div><small>'+escapeHTML(label)+'</small></div>';}).join('')||'<div class="empty-state">No activity in this period yet.</div>';
+    topTable.innerHTML=top.map(x=>'<tr><td>'+escapeHTML((x.content||'Media post').slice(0,90))+'</td><td><b>'+number(x.engagement)+'</b></td><td>'+number(x.likes)+'</td><td>'+number(x.comments)+'</td></tr>').join('')||'<tr><td colspan="4">Publish a post to see performance here.</td></tr>';
+    table.innerHTML=recent.map(x=>'<tr><td>'+escapeHTML((x.content||'Media post').slice(0,90))+'</td><td>'+new Date(x.created_at).toLocaleDateString()+'</td><td>'+number(x.likes)+'</td><td>'+number(x.comments)+'</td></tr>').join('')||'<tr><td colspan="4">You have not published any posts yet.</td></tr>';
+    if(mix)mix.innerHTML=contentMix.map(x=>'<div class="studio-stat"><b>'+number(x.posts)+'</b><small>'+escapeHTML(x.type)+' posts</small></div>').join('')||'<div class="empty-state">No published content yet.</div>';
+    if(note)note.textContent=result.measurement_note||'Only metrics collected by DILORA LIVE are shown.';
+  }catch(error){
+    stats.innerHTML='<div class="empty-state">Creator stats could not be loaded: '+escapeHTML(error.message)+'</div>';
+    period.innerHTML='<div class="empty-state">Period analytics unavailable.</div>';
+    chart.innerHTML='<div class="empty-state">Activity trend unavailable.</div>';
+    table.innerHTML='<tr><td colspan="4">Please try again later.</td></tr>';topTable.innerHTML='<tr><td colspan="4">Performance data unavailable.</td></tr>';
+    if(insights)insights.innerHTML='<div class="empty-state">Creator insights unavailable.</div>';
+    if(mix)mix.innerHTML='<div class="empty-state">Content mix unavailable.</div>';
+  }
 }
 
 async function loadNotificationPreferences(){
