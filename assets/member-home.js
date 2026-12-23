@@ -1127,22 +1127,25 @@ async function saveStoryToHighlight(story){
  finally{if(button)button.disabled=false;}
 }
 async function openStoryHighlight(highlightId){
- const box=$('#story-highlights-list');
  try{
-  const {data:items,error}=await supabase.from('story_highlight_items').select('id,story_id,media_url,media_type,caption,created_at').eq('highlight_id',highlightId).order('position').order('created_at');
+  const {data:items,error}=await supabase.from('story_highlight_items').select('id,story_id,user_id,media_url,media_type,caption,created_at').eq('highlight_id',highlightId).order('position').order('created_at');
   if(error)throw error;
   if(!items?.length){message(status,'This Highlight has no saved stories yet.');return;}
-  await viewStory(items[0],{full_name:currentProfile?.full_name||'Your Highlight'});
-  const holder=$('#story-viewer-content');
-  if(items.length>1){
+  let index=0;
+  const show=async()=>{
+   index=Math.max(0,Math.min(items.length-1,index));
+   await viewStory(items[index],{full_name:currentProfile?.full_name||'Your Highlight'});
+   if(items.length<2)return;
+   const holder=$('#story-viewer-content');
    const nav=document.createElement('div');nav.className='story-highlight-navigation';
-   const label=document.createElement('span');label.textContent='1 / '+items.length;
-   const prev=document.createElement('button');prev.type='button';prev.textContent='Previous';prev.disabled=true;
-   const next=document.createElement('button');next.type='button';next.textContent='Next';
-   let index=0;const show=async()=>{index=Math.max(0,Math.min(items.length-1,index));await viewStory(items[index],{full_name:currentProfile?.full_name||'Your Highlight'});const newNav=$('#story-viewer-content .story-highlight-navigation');if(newNav){newNav.querySelector('span').textContent=(index+1)+' / '+items.length;newNav.querySelector('[data-highlight-prev]').disabled=index===0;newNav.querySelector('[data-highlight-next]').disabled=index===items.length-1;}};
-   prev.dataset.highlightPrev='1';next.dataset.highlightNext='1';prev.addEventListener('click',()=>{index--;show();});next.addEventListener('click',()=>{index++;show();});
+   const label=document.createElement('span');label.textContent=(index+1)+' / '+items.length;
+   const prev=document.createElement('button');prev.type='button';prev.textContent='Previous';prev.disabled=index===0;
+   const next=document.createElement('button');next.type='button';next.textContent='Next';next.disabled=index===items.length-1;
+   prev.addEventListener('click',()=>{index--;show();});
+   next.addEventListener('click',()=>{index++;show();});
    nav.append(prev,label,next);holder.append(nav);
-  }
+  };
+  await show();
  }catch(error){message(status,error.message||'Could not open Highlight.',true);}
 }
 async function viewStory(story,person){
