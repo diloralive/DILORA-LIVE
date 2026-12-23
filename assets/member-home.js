@@ -232,7 +232,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   if(ownOnly)query=query.eq('user_id',currentUser.id);
   if(savedOnly){
     const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});
-    if(savedError){if(!append)container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';moreButton.hidden=append;moreButton.disabled=false;moreButton.textContent='Retry loading';return;}
+    if(savedError){if(!append)container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';moreButton.hidden=false;moreButton.disabled=false;moreButton.textContent='Retry loading';return;}
     const ids=(saved||[]).map(row=>row.post_id);
     if(!ids.length){if(!append)container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';moreButton.hidden=true;return;}
     query=query.in('id',ids);
@@ -244,7 +244,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   postsCache=append?postsCache.concat(signedPage):signedPage;
   state.offset+=(posts||[]).length;
   feedPageState.set(container.id,state);
-  if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';moreButton.hidden=true;return;}
+  if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';}
   const userIds=[...new Set(pagePosts.map(post=>post.user_id))];
   const postIds=pagePosts.map(post=>post.id);
   const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}] = await Promise.all([
