@@ -39,30 +39,27 @@
         <div class="composer-top"><div class="profile-avatar small" id="composer-avatar">D</div><textarea id="post-content" maxlength="2000" placeholder="What would you like to share?" aria-label="Write a post"></textarea></div>
         <div id="media-preview" class="media-preview" hidden></div>
         <section id="video-editor-panel" class="video-editor-panel" hidden>
-          <div class="video-editor-heading"><div><h3>✂️ Creator Video Editor</h3><p>Trim your clip, add a visual filter and place a caption before posting.</p></div><span class="editor-local-badge">On-device editing</span></div>
-          <div class="video-editor-preview"><video id="video-editor-preview" controls playsinline preload="metadata"></video><div id="video-editor-caption-preview" class="video-editor-caption-preview" hidden></div></div>
-          <div class="video-editor-controls">
-            <label>Start (seconds)<input id="video-editor-start" type="number" min="0" step="0.1" value="0"></label>
-            <label>End (seconds)<input id="video-editor-end" type="number" min="0.1" step="0.1" value="30"></label>
-            <label>Visual filter<select id="video-editor-filter"><option value="none">Original</option><option value="contrast(1.15) saturate(1.2)">Vivid</option><option value="grayscale(1)">Black &amp; White</option><option value="sepia(.65)">Warm</option><option value="brightness(1.12) contrast(1.08)">Bright</option><option value="saturate(1.65)">Color Pop</option></select></label>
-            <label class="video-editor-caption-field">Caption overlay<input id="video-editor-caption" maxlength="80" placeholder="Add a short caption to your video"></label>
-            <div class="subtitle-studio">
-            <div class="subtitle-studio-title"><strong>Subtitles Studio</strong><span>Import SRT / VTT or write timed captions</span></div>
-            <label class="subtitle-upload">Import subtitle file (.srt / .vtt)<input id="video-editor-subtitle-file" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip"></label>
-            <textarea id="video-editor-subtitles" rows="4" maxlength="12000" placeholder="00:00:01.000 --> 00:00:03.000&#10;Your first subtitle&#10;&#10;00:00:03.000 --> 00:00:05.000&#10;Your next subtitle"></textarea>
-            <p class="editor-help">Format: start time --> end time, then subtitle text. Imported subtitle timings are retained when exporting.</p>
-          </div>
-          <div class="audio-studio">
-            <div class="subtitle-studio-title"><strong>Audio Studio</strong><span>Use only audio you own or have permission to use</span></div>
-            <label class="subtitle-upload">Add music / voiceover audio<input id="video-editor-audio-file" type="file" accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/ogg,audio/webm"></label>
-            <div class="audio-studio-actions"><button type="button" class="button button-small" id="video-editor-record-voice">● Record voiceover</button><button type="button" class="button button-small" id="video-editor-stop-voice" disabled>Stop recording</button><button type="button" class="button button-small" id="video-editor-clear-audio">Remove audio</button></div>
-            <label>Extra audio volume <input id="video-editor-music-volume" type="range" min="0" max="100" value="25"></label><label>Original video volume <input id="video-editor-original-volume" type="range" min="0" max="100" value="100"></label>
-            <audio id="video-editor-audio-preview" controls hidden></audio>
-            <p class="editor-help">Extra audio is mixed with the video's original sound during export. Microphone permission is required to record.</p>
-          </div>
-          <div class="video-editor-actions"><button type="button" class="button button-small" id="video-editor-reset">Reset edits</button><button type="button" class="button button-small" id="video-editor-export">Apply edits to video</button></div>
-          <p id="video-editor-status" class="inline-status" aria-live="polite">Choose a video to start editing. Original audio will be kept where your browser supports it.</p>
-        </section>
+ <div class="video-editor-heading"><div><h3>✂️ Creator Video Editor</h3><p>Trim, style, subtitle and add your own audio before sharing.</p></div><span class="editor-local-badge">On-device editing</span></div>
+ <div class="video-editor-preview"><video id="video-editor-preview" controls playsinline preload="metadata"></video><div id="video-editor-caption-preview" class="video-editor-caption-preview" hidden></div></div>
+ <div class="video-editor-controls">
+  <label>Start (seconds)<input id="video-editor-start" type="number" min="0" step="0.1" value="0"></label>
+  <label>End (seconds)<input id="video-editor-end" type="number" min="0.1" step="0.1" value="30"></label>
+  <label>Visual filter<select id="video-editor-filter"><option value="none">Original</option><option value="contrast(1.15) saturate(1.2)">Vivid</option><option value="grayscale(1)">Black &amp; White</option><option value="sepia(.65)">Warm</option><option value="brightness(1.12) contrast(1.08)">Bright</option><option value="saturate(1.65)">Color Pop</option></select></label>
+  <label class="video-editor-caption-field">Caption overlay<input id="video-editor-caption" maxlength="80" placeholder="Add a short caption to your video"></label>
+ </div>
+ <div class="subtitle-studio"><div class="subtitle-studio-title"><strong>Subtitles Studio</strong><span>Import SRT / VTT or write timed captions</span></div>
+  <label class="subtitle-upload">Import subtitle file (.srt / .vtt)<input id="video-editor-subtitle-file" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip"></label>
+  <textarea id="video-editor-subtitles" rows="4" maxlength="12000" placeholder="00:00:01,000 --> 00:00:03,000&#10;Welcome to DILORA LIVE"></textarea>
+  <p class="editor-help">Use a timing line, then subtitle text. Imported subtitle timings are kept in the export.</p>
+ </div>
+ <div class="audio-studio"><div class="subtitle-studio-title"><strong>Audio Studio</strong><span>Use only audio you own or are licensed to use</span></div>
+  <label class="subtitle-upload">Add music / voiceover audio<input id="video-editor-audio-file" type="file" accept="audio/*"></label>
+  <div class="audio-studio-actions"><button type="button" class="button button-small" id="video-editor-record-voice">● Record voiceover</button><button type="button" class="button button-small" id="video-editor-stop-voice" disabled>Stop recording</button><button type="button" class="button button-small" id="video-editor-clear-audio">Remove audio</button></div>
+  <audio id="video-editor-audio-preview" controls hidden></audio><p class="editor-help">Extra audio is mixed with the video's original sound during export. Microphone permission is required to record.</p>
+ </div>
+ <div class="video-editor-actions"><button type="button" class="button button-small" id="video-editor-reset">Reset edits</button><button type="button" class="button button-small" id="video-editor-export">Apply edits to video</button></div>
+ <p id="video-editor-status" class="inline-status" aria-live="polite">Choose a video to start editing.</p>
+</section>
         <div class="composer-bottom"><label class="upload-label">▧ Photo / Video<input id="post-media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><span class="composer-hint">Be kind. Be real. Be DILORA.</span><button class="button button-small" id="publish-post" type="submit">Share post ↗</button></div>
         <p class="inline-status" id="post-status" aria-live="polite"></p>
       </form>
