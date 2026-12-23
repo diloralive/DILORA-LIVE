@@ -133,6 +133,25 @@ async function loadFollowing(){
   if(error) throw error;
   followingIds=new Set((data||[]).map(row=>row.following_id));
 }
+async function loadFollowers(){
+ const box=$('#followers-list');if(!box)return;
+ const {data,error}=await supabase.from('follows').select('follower_id,created_at').eq('following_id',currentUser.id).order('created_at',{ascending:false}).limit(500);
+ if(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
+ const ids=[...new Set((data||[]).map(row=>row.follower_id))];
+ if(!ids.length){box.innerHTML='<div class="empty-state">No followers yet.</div>';return;}
+ const {data:profiles,error:profileError}=await supabase.from('profiles').select('id,full_name,username').in('id',ids);
+ if(profileError){box.innerHTML='<div class="empty-state">'+escapeHTML(profileError.message)+'</div>';return;}
+ const map=new Map((profiles||[]).map(p=>[p.id,p]));
+ box.innerHTML=ids.map(id=>{const p=map.get(id)||{full_name:'DILORA Member',username:'member'};const following=followingIds.has(id);return '<div class="friend-row"><div class="profile-avatar small">'+escapeHTML(initials(p.full_name))+'</div><div class="friend-person"><b>'+escapeHTML(p.full_name)+'</b><small>@'+escapeHTML(p.username)+'</small><small class="follower-user-id">User ID: '+escapeHTML(id)+'</small></div><div class="friend-actions">'+(following?'<span class="follow-back-done">Following</span>':'<button class="button button-small" data-follow-back="'+escapeHTML(id)+'">Follow back</button>')+'</div></div>';}).join('');
+}
+async function handleFollowBackClick(event){
+ const button=event.target.closest('[data-follow-back]');if(!button)return;
+ const id=button.dataset.followBack;if(!id||id===currentUser.id)return;
+ button.disabled=true;
+ const {error}=await supabase.from('follows').insert({follower_id:currentUser.id,following_id:id});
+ if(error&&error.code!=='23505'){message($('#friends-status'),error.message,true);button.disabled=false;return;}
+ await loadFollowing();await loadFollowers();message($('#friends-status'),'You followed this creator back.');
+}
 async function loadSafetyLists(){
   const [outgoing,incoming,mutes]=await Promise.all([
     supabase.from('user_blocks').select('blocked_id').eq('blocker_id',currentUser.id),
@@ -455,6 +474,7 @@ async function handleFollowRequestAction(event){
 }
 async function loadFriendsCenter(){
   await loadFollowRequests();
+  await loadFollowers();
   const incoming=friendRequests.filter(r=>r.status==='pending'&&r.recipient_id===currentUser.id);
   const outgoing=friendRequests.filter(r=>r.status==='pending'&&r.requester_id===currentUser.id);
   const accepted=friendRequests.filter(r=>r.status==='accepted');
@@ -1036,6 +1056,28 @@ async function loadReels(){
  const map=new Map((profiles||[]).map(p=>[p.id,p]));
  box.innerHTML=visibleVideos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><video controls playsinline preload="none" loading="lazy" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
 }
+async function uploadReel(){
+ const input=$('#reel-upload-file'),file=input?.files?.[0];if(!file)return;
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ const mime=file.type||(ext==='m4v'?'video/mp4':ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':ext==='mp4'?'video/mp4':'');
+ const normalized=mime==='video/x-m4v'?'video/mp4':mime;
+ if(!['video/mp4','video/webm','video/quicktime'].includes(normalized)){message($('#reel-upload-status'),'Please choose an MP4, M4V, MOV or WebM video.',true);return;}
+ if(file.size>50*1024*1024){message($('#reel-upload-status'),'Reel must be 50 MB or less.',true);return;}
+ const caption=window.prompt('Add a caption for your Reel (optional):')||'';
+ const path=currentUser.id+'/'+crypto.randomUUID()+'.'+(ext||'mp4');
+ const button=$('#reel-upload-trigger');button.disabled=true;message($('#reel-upload-status'),'Uploading your Reel…');
+ let uploaded=false,saved=false;
+ try{
+  if(file.size>6*1024*1024)await uploadLargeVideo(file,path);
+  else{const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType:normalized,upsert:false});if(error)throw error;}
+  uploaded=true;
+  const {data}=supabase.storage.from('post-media').getPublicUrl(path);
+  const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:caption.trim(),media_url:data.publicUrl,media_type:'video'});
+  if(error)throw error;saved=true;input.value='';message($('#reel-upload-status'),'Your Reel has been uploaded.');await loadReels();await loadFeed();
+ }catch(error){if(uploaded&&!saved)try{await supabase.storage.from('post-media').remove([path]);}catch{}message($('#reel-upload-status'),error.message||'Reel upload failed.',true);}
+ finally{button.disabled=false;}
+}
+
 async function loadMessageInbox(){
  const box=$('#message-inbox-list'),badge=$('#message-unread-badge');
  const [{data:rows,error},{count:unread,error:unreadError}]=await Promise.all([
@@ -1456,6 +1498,10 @@ async function connectLive(roomName, role){
     message(liveStatus,'Live connection ended. Please reconnect.',true);
   });
   await room.connect(data.url,data.token);
+  document.body.classList.add('live-active');
+  const screenActions=$('#live-screen-actions');if(screenActions)screenActions.hidden=false;
+  const screenTitle=$('#live-screen-title');if(screenTitle)screenTitle.textContent='● LIVE · '+(role==='host'?'You are live':'Watching live');
+  const screenFollow=$('#live-screen-follow');if(screenFollow){screenFollow.hidden=role==='host';screenFollow.textContent=followingIds.has(liveHostId)?'✓ Following':'＋ Follow';}
   const fullscreenButton=$('#live-fullscreen');if(fullscreenButton)fullscreenButton.disabled=false;
   liveIsHost=role==='host';
   liveHostId=roomName.startsWith('dilora-')?roomName.slice(7):null;
@@ -1550,6 +1596,7 @@ async function leaveLive(){
   liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
   liveLocalTracks=[];
   if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
+  document.body.classList.remove('live-active');const screenActions=$('#live-screen-actions');if(screenActions)screenActions.hidden=true;const giftMenu=$('#live-screen-gift-menu');if(giftMenu)giftMenu.hidden=true;
   setLiveChatEnabled(false);liveIsHost=false;liveHostId=null;liveRoomName=null;liveRoomRole=null;liveStartedAt=0;if(liveFeatureChannel){supabase.removeChannel(liveFeatureChannel);liveFeatureChannel=null;}
   $('#live-invite-form').hidden=true;$('#live-poll-form').hidden=true;$('#live-question-form').hidden=false;$('#live-highlights-panel').hidden=true;
   const participantList=$('#live-participant-list');if(participantList){participantList.hidden=true;participantList.innerHTML='';}
@@ -1699,7 +1746,18 @@ async function init(){
   $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
   $('#refresh-friends').addEventListener('click',async()=>{try{await loadFriendData();await loadFriendsCenter();}catch(error){message($('#friends-status'),error.message,true);}});
   ['friend-requests-incoming','friend-requests-outgoing','friends-list'].forEach(id=>$('#'+id).addEventListener('click',async event=>{const button=event.target.closest('[data-friend-action]');if(!button)return;await handleFriendAction(button.dataset.friendAction,button.dataset.friendRequest,null);}));
+  $('#followers-list').addEventListener('click',handleFollowBackClick);
+  $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
+  $('#reel-upload-file').addEventListener('change',uploadReel);
   $('#live-start').addEventListener('click',startLive);
+  $('#live-screen-like').addEventListener('click',()=>sendLiveReaction('❤️'));
+  $('#live-screen-emoji').addEventListener('click',()=>sendLiveReaction('😍'));
+  $('#live-screen-follow').addEventListener('click',async()=>{if(!liveHostId||liveIsHost)return;const b=$('#live-screen-follow');b.disabled=true;try{if(!followingIds.has(liveHostId)){const {error}=await supabase.from('follows').insert({follower_id:currentUser.id,following_id:liveHostId});if(error&&error.code!=='23505')throw error;await loadFollowing();}b.textContent='✓ Following';}catch(e){message($('#live-status'),e.message,true);}finally{b.disabled=false;}});
+  $('#live-screen-share').addEventListener('click',async()=>{const url=location.origin+location.pathname+'?live='+encodeURIComponent(liveRoomName||'');try{if(navigator.share)await navigator.share({title:'DILORA LIVE',text:'Join this live stream on DILORA LIVE',url});else{await navigator.clipboard.writeText(url);message($('#live-status'),'Live link copied.');}}catch(e){if(e?.name!=='AbortError')message($('#live-status'),'Could not share this live link.',true);}});
+  $('#live-screen-gift').addEventListener('click',()=>{$('#live-screen-gift-menu').hidden=!$('#live-screen-gift-menu').hidden;});
+  $('#live-screen-gift-menu').addEventListener('click',event=>{const b=event.target.closest('[data-screen-gift]');if(!b)return;sendLiveGift(b.dataset.screenGift);$('#live-screen-gift-menu').hidden=true;});
+  $('#live-screen-end').addEventListener('click',leaveLive);
+  let lastLiveTap=0;$('#live-stage').addEventListener('pointerup',event=>{if(event.target.closest('button'))return;const now=Date.now();if(now-lastLiveTap<320){sendLiveReaction('❤️');lastLiveTap=0;}else lastLiveTap=now;});
   $('#live-stage').addEventListener('click',async event=>{if(!event.target.closest('#live-fullscreen'))return;const stage=$('#live-stage');try{if(document.fullscreenElement){await document.exitFullscreen();}else if(stage.requestFullscreen){await stage.requestFullscreen();}else if(stage.webkitRequestFullscreen){stage.webkitRequestFullscreen();}else{message($('#live-status'),'Full screen is not supported by this browser.',true);}}catch(error){message($('#live-status'),error.message||'Could not enter full screen.',true);}});
   document.addEventListener('fullscreenchange',()=>{const button=$('#live-fullscreen');if(button){const active=document.fullscreenElement===$('#live-stage');button.textContent=active?'✕ Exit full screen':'⛶ Full screen';button.setAttribute('aria-label',active?'Exit full screen':'View live in full screen');}});
   $('#live-invite-form').addEventListener('submit',sendLiveGuestInvite);
@@ -1807,6 +1865,9 @@ async function init(){
   $('#business-profile-form').addEventListener('submit',saveBusinessProfile);
   $('#marketplace-listing-form').addEventListener('submit',createMarketplaceListing);
   $('#marketplace-refresh').addEventListener('click',loadMarketplace);
+  let pullStartY=0,pullStartX=0,pullArmed=false;
+  document.addEventListener('touchstart',event=>{if(window.scrollY>0||event.touches.length!==1)return;pullStartY=event.touches[0].clientY;pullStartX=event.touches[0].clientX;pullArmed=true;},{passive:true});
+  document.addEventListener('touchend',async event=>{if(!pullArmed||!event.changedTouches.length)return;pullArmed=false;const dy=event.changedTouches[0].clientY-pullStartY,dx=Math.abs(event.changedTouches[0].clientX-pullStartX);if(dy<95||dx>65||window.scrollY>0)return;const active=document.querySelector('.social-view:not([hidden])')?.id||'view-feed';const statusNode=$('#member-status');message(statusNode,'Refreshing…');try{if(active==='view-feed'){await loadFeed();await loadStories();}else if(active==='view-reels')await loadReels();else if(active==='view-friends'){await loadFriendData();await loadFollowing();await loadFriendsCenter();}else if(active==='view-live')await loadLiveRooms();else if(active==='view-notifications')await loadNotifications();else if(active==='view-profile')await loadProfile();else if(active==='view-communities')await loadCommunities();else if(active==='view-wallet')await loadWallet();message(statusNode,'Page refreshed.');}catch(error){message(statusNode,error.message||'Refresh failed.',true);}},{passive:true});
   $('#member-logout').addEventListener('click',async()=>{const button=$('#member-logout');button.disabled=true;const {error}=await supabase.auth.signOut();if(error){message(status,error.message,true);button.disabled=false;}else location.replace('member.html');});
 }
 init();
