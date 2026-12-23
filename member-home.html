@@ -26,6 +26,7 @@
       <button class="social-nav-item" data-view="safety">⛨ <span>Safety & Privacy</span></button>
       <button class="social-nav-item" data-view="profile">♡ <span>My Profile</span></button>
       <button class="social-nav-item" data-view="studio">▥ <span>Creator Studio</span></button>
+      <button class="social-nav-item" data-view="marketplace">▧ <span>Marketplace</span></button>
       <button class="social-nav-item" data-view="live">● <span>Live Streaming</span></button>
     </nav>
     <div class="sidebar-note"><b>Your people. Your moments.</b><p>Share something good with your community today.</p></div>
@@ -151,7 +152,38 @@
       <section class="panel studio-panel" id="monetization-pro-panel"><div class="section-title"><div><h3>💜 Fan Support & Memberships</h3><p>Support creators with virtual coins and register interest in future memberships.</p></div><button class="button button-small" id="monetization-refresh" type="button">Refresh</button></div><div class="studio-stats" id="support-stats"><div class="studio-stat"><b>—</b><small>Support points received</small></div><div class="studio-stat"><b>—</b><small>Supporters</small></div></div><div class="monetization-grid"><section class="growth-card"><h4>Send Creator Support</h4><p>Send virtual coins to a creator. Coins are not cash and cannot be withdrawn.</p><form id="creator-support-form" class="growth-form"><label for="support-username">Creator username</label><input id="support-username" maxlength="60" placeholder="Enter username" required><label for="support-coins">Support amount</label><select id="support-coins"><option value="10">10 coins</option><option value="50">50 coins</option><option value="100">100 coins</option><option value="500">500 coins</option></select><button class="button button-small" type="submit">Send virtual support</button></form><p id="support-status" class="inline-status" aria-live="polite"></p></section><section class="growth-card"><h4>Creator Membership Interest</h4><p>Choose a membership level to register your interest. Paid memberships will activate only after secure payment setup.</p><form id="membership-interest-form" class="growth-form"><label for="membership-username">Creator username</label><input id="membership-username" maxlength="60" placeholder="Enter username" required><label for="membership-tier">Membership level</label><select id="membership-tier"><option value="supporter">Supporter</option><option value="superfan">Superfan</option><option value="insider">Insider</option></select><button class="button button-small" type="submit">Register interest</button></form><p id="membership-status" class="inline-status" aria-live="polite"></p><div id="membership-interest-list" class="growth-list"></div></section></div><p class="studio-note">Cash earnings, paid subscriptions and withdrawals are not enabled. DILORA LIVE will not charge members until payment processing, refunds, tax and creator payout safeguards are ready.</p></section>
       <p class="studio-note">These are engagement statistics, not earnings. Monetization and payouts will be shown only after official platform rules are configured.</p>
     </section>
-    <section id="view-live" class="social-view" hidden>
+    <section id="view-marketplace" class="social-view" hidden>
+ <div class="section-title"><div><h2>DILORA Marketplace</h2><p>Discover local services, products and creator events from the DILORA community.</p></div><button class="button button-small" id="marketplace-refresh" type="button">Refresh</button></div>
+ <div class="marketplace-grid">
+  <section class="panel marketplace-panel"><h3>Business Profile</h3><p class="studio-note">Apply to list your business. DILORA admin approval is required before you can publish listings.</p>
+   <form id="business-profile-form" class="marketplace-form">
+    <label>Business name<input id="business-name" maxlength="120" required placeholder="Your business or brand"></label>
+    <label>Category<input id="business-category" maxlength="80" required placeholder="e.g. Photography, Food, Design"></label>
+    <label>About your business<textarea id="business-description" maxlength="1500" rows="3" placeholder="Describe what you offer"></textarea></label>
+    <label>City / Area<input id="business-location" maxlength="160" placeholder="City, area"></label>
+    <label>Website<input id="business-website" maxlength="300" placeholder="https://example.com"></label>
+    <label>Contact email<input id="business-email" type="email" maxlength="254" placeholder="you@example.com"></label>
+    <label>Contact phone<input id="business-phone" maxlength="30" placeholder="+91…"></label>
+    <button class="button button-small" type="submit" id="business-save">Save business profile</button><p id="business-status" class="inline-status" aria-live="polite"></p>
+   </form><div id="business-review-status" class="marketplace-review-note" hidden></div>
+  </section>
+  <section class="panel marketplace-panel"><h3>Create a Listing</h3><p class="studio-note">Add a service, product or event. No payment is collected inside DILORA at this stage.</p>
+   <form id="marketplace-listing-form" class="marketplace-form" hidden>
+    <label>Listing title<input id="listing-title" maxlength="120" required placeholder="What are you offering?"></label>
+    <label>Type<select id="listing-type"><option value="service">Service</option><option value="product">Product</option><option value="event">Event</option></select></label>
+    <label>Category<input id="listing-category" maxlength="80" required placeholder="e.g. Design, Clothing, Classes"></label>
+    <label>Description<textarea id="listing-description" maxlength="2500" rows="4" required placeholder="Explain your offer (at least 10 characters)"></textarea></label>
+    <label>Price / rate<input id="listing-price" maxlength="80" placeholder="e.g. ₹500 onwards / Contact for price"></label>
+    <label>Location<input id="listing-location" maxlength="160" placeholder="City or online"></label>
+    <label>Contact preference<select id="listing-contact"><option value="business">Business profile contact</option><option value="email">Email</option><option value="phone">Phone</option><option value="website">Website</option></select></label>
+    <button class="button button-small" type="submit">Submit listing for review</button><p id="listing-status" class="inline-status" aria-live="polite"></p>
+   </form><div id="listing-locked" class="marketplace-review-note">Your business profile must be approved before you can submit a listing.</div>
+  </section>
+ </div>
+ <section class="panel marketplace-panel"><div class="section-title"><div><h3>Explore Marketplace</h3><p class="studio-note">Only admin-approved listings appear here.</p></div></div><div id="marketplace-listings" class="marketplace-listings"><div class="empty-state">Loading listings…</div></div></section>
+ <section class="panel marketplace-panel"><h3>Your Listings</h3><div id="my-marketplace-listings" class="marketplace-listings"><div class="empty-state">Your listings will appear here.</div></div></section>
+</section>
+\n    <section id="view-live" class="social-view" hidden>
       <div class="section-title"><div><h2>Live Streaming</h2><p>Go live with your community or join a creator's live room.</p></div></div>
       <div class="live-panel">
         <div class="live-actions">
