@@ -533,6 +533,8 @@ async function connectLive(roomName, role){
   if(role==='host'){
     liveMicMuted=false;liveCameraOff=false;
     $('#live-host-controls').hidden=false;
+    $('#live-mic-toggle').disabled=!liveLocalTracks.some(track=>track.kind==='audio');
+    $('#live-camera-toggle').disabled=!liveLocalTracks.some(track=>track.kind==='video');
     $('#live-host-moderation').hidden=false;
     refreshLiveParticipants();
     await loadBlockedViewers();
@@ -584,7 +586,7 @@ async function leaveLive(){
   setLiveChatEnabled(false);liveIsHost=false;
   const participantList=$('#live-participant-list');if(participantList){participantList.hidden=true;participantList.innerHTML='';}
   const participantCount=$('#live-participant-count');if(participantCount)participantCount.hidden=true;
-  $('#live-host-controls').hidden=true;$('#live-host-moderation').hidden=true;liveMicMuted=false;liveCameraOff=false;
+  $('#live-host-controls').hidden=true;$('#live-mic-toggle').disabled=false;$('#live-camera-toggle').disabled=false;$('#live-host-moderation').hidden=true;liveMicMuted=false;liveCameraOff=false;
   const chat=$('#live-chat-messages');if(chat)chat.innerHTML='<p class="live-empty">Join a live room to chat.</p>';
   const leave=$('#live-leave');if(leave)leave.disabled=true;
   const share=$('#live-room-share');if(share)share.hidden=true;
