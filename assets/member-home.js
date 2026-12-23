@@ -718,7 +718,7 @@ async function leaveLive(){
   liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
   liveLocalTracks=[];
   if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
-  setLiveChatEnabled(false);liveIsHost=false;
+  setLiveChatEnabled(false);liveIsHost=false;liveHostId=null;
   const participantList=$('#live-participant-list');if(participantList){participantList.hidden=true;participantList.innerHTML='';}
   const participantCount=$('#live-participant-count');if(participantCount)participantCount.hidden=true;
   $('#live-host-controls').hidden=true;$('#live-mic-toggle').disabled=false;$('#live-camera-toggle').disabled=false;$('#live-host-moderation').hidden=true;liveMicMuted=false;liveCameraOff=false;
@@ -761,6 +761,7 @@ async function init(){
   $('#live-camera-toggle').addEventListener('click',toggleLiveCamera);
   $('#live-chat-form').addEventListener('submit',sendLiveChatMessage);
   $('#live-reactions').addEventListener('click',event=>{const button=event.target.closest('[data-live-reaction]');if(button)sendLiveReaction(button.dataset.liveReaction);});
+  $('#live-gifts').addEventListener('click',event=>{const button=event.target.closest('[data-live-gift]');if(button)sendLiveGift(button.dataset.liveGift);});
   $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
   window.addEventListener('beforeunload',()=>{liveLocalTracks.forEach(track=>track.stop());liveRoom?.disconnect();});
   $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
