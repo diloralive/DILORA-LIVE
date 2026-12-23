@@ -559,10 +559,23 @@ async function loadBrandCollaborationHub(){
    supabase.from('brand_profiles').select('*').eq('owner_id',currentUser.id).maybeSingle(),
    supabase.from('brand_campaigns').select('id,brand_id,owner_id,title,category,brief,deliverables,budget_label,creator_requirements,location,application_deadline,status,created_at').order('created_at',{ascending:false}).limit(100),
    supabase.from('brand_campaign_applications').select('id,campaign_id,creator_id,pitch,portfolio_url,status,brand_note,created_at').order('created_at',{ascending:false}).limit(100),
-   supabase.from('creator_support_tickets').select('id,topic,subject,message,status,admin_reply,created_at,updated_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30)
+   supabase.from('creator_support_tickets').select('id,topic,subject,message,status,priority,admin_reply,created_at,updated_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30),
+   supabase.from('creator_match_preferences').select('*').eq('user_id',currentUser.id).maybeSingle(),
+   supabase.from('creator_user_achievements').select('achievement_id').eq('user_id',currentUser.id)
   ]);
   for(const r of [profileRes,campaignRes,appRes,supportRes,matchRes,achievementRes])if(r.error)throw r.error;
   currentBrandProfile=profileRes.data||null;const b=currentBrandProfile;
+  const pref=matchRes.data||{};
+  $('#creator-match-categories').value=(pref.categories||[]).join(', ');
+  $('#creator-match-types').value=(pref.collaboration_types||[]).join(', ');
+  $('#creator-match-location').value=pref.preferred_location||'';
+  $('#creator-match-language').value=pref.audience_language||'';
+  $('#creator-match-portfolio').value=pref.portfolio_url||'';
+  $('#creator-match-about').value=pref.about||'';
+  const achIds=(achievementRes.data||[]).map(x=>x.achievement_id);let rewardPoints=0;
+  if(achIds.length){const ar=await supabase.from('creator_achievements').select('points').in('id',achIds);if(ar.error)throw ar.error;rewardPoints=(ar.data||[]).reduce((n,x)=>n+(x.points||0),0);}
+  const rewardTier=rewardPoints>=50?'Priority Support':rewardPoints>=20?'Growth Creator':'Rising Creator';
+  $('#creator-growth-rewards').innerHTML='<strong>'+rewardTier+' · '+rewardPoints+' recognition points</strong><span>Academy and challenge points are recognition only, not cash or withdrawal funds. '+(rewardPoints>=50?'Your new support requests receive priority routing.':'Earn '+(50-rewardPoints)+' more points to unlock priority routing (50 total).')+'</span>';
   $('#brand-name').value=b?.brand_name||'';$('#brand-category').value=b?.category||'';$('#brand-description').value=b?.description||'';$('#brand-website').value=b?.website||'';$('#brand-location').value=b?.location||'';$('#brand-contact-email').value=b?.contact_email||'';
   $('#brand-profile-state').textContent=b?('Profile status: '+b.status.toUpperCase()+(b.review_note?' — '+b.review_note:'')):'No brand profile submitted yet.';
   $('#brand-campaign-form').querySelectorAll('input,textarea,button').forEach(el=>el.disabled=!b||b.status!=='approved');
