@@ -30,6 +30,7 @@ let liveCameraOff = false;
 let liveIsHost = false;
 let liveHostId = null;
 let liveGiftWallet = {coins:0,received_coins:0};
+let plannerEditingId = null;
 
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
@@ -334,6 +335,53 @@ async function runCreatorSearch(term){
   }).join('');
 }
 
+
+async function loadContentPlanner(){
+  const drafts=$('#planner-drafts'),scheduled=$('#planner-scheduled');
+  drafts.innerHTML='<div class="empty-state">Loading drafts…</div>';scheduled.innerHTML='<div class="empty-state">Loading scheduled posts…</div>';
+  const {data,error}=await supabase.from('creator_content_plans').select('id,content,status,scheduled_at,created_at').eq('user_id',currentUser.id).order('scheduled_at',{ascending:true,nullsFirst:true}).order('created_at',{ascending:false}).limit(200);
+  if(error){drafts.innerHTML='<div class="empty-state">Could not load planner: '+escapeHTML(error.message)+'</div>';scheduled.innerHTML='';return;}
+  const rows=data||[],render=(item)=>'<article class="planner-item"><p>'+escapeHTML(item.content)+'</p><small>'+(item.status==='scheduled'?'Scheduled: '+new Date(item.scheduled_at).toLocaleString():'Saved: '+new Date(item.created_at).toLocaleString())+'</small><div class="planner-item-actions"><button type="button" class="post-action" data-plan-action="edit" data-plan-id="'+item.id+'">Edit</button><button type="button" class="post-action" data-plan-action="publish" data-plan-id="'+item.id+'">Publish now</button><button type="button" class="post-action" data-plan-action="delete" data-plan-id="'+item.id+'">Delete</button></div></article>';
+  const draftRows=rows.filter(x=>x.status==='draft'),scheduledRows=rows.filter(x=>x.status==='scheduled');
+  drafts.innerHTML=draftRows.length?draftRows.map(render).join(''):'<div class="empty-state">No drafts yet. Save an idea above.</div>';
+  scheduled.innerHTML=scheduledRows.length?scheduledRows.map(render).join(''):'<div class="empty-state">No scheduled posts yet.</div>';
+}
+function resetPlannerForm(){plannerEditingId=null;$('#planner-content').value='';$('#planner-schedule-at').value='';$('#planner-cancel-edit').hidden=true;}
+async function saveContentPlan(mode){
+  const content=$('#planner-content').value.trim(),dateValue=$('#planner-schedule-at').value;
+  if(!content){message($('#planner-status'),'Please write your post first.',true);return;}
+  let scheduledAt=null;
+  if(mode==='scheduled'){
+    if(!dateValue){message($('#planner-status'),'Choose a date and time to schedule this post.',true);return;}
+    scheduledAt=new Date(dateValue);
+    if(Number.isNaN(scheduledAt.getTime())||scheduledAt.getTime()<=Date.now()){message($('#planner-status'),'Choose a future date and time.',true);return;}
+  }
+  const payload={user_id:currentUser.id,content,status:mode,scheduled_at:scheduledAt?scheduledAt.toISOString():null,updated_at:new Date().toISOString()};
+  const button=mode==='draft'?$('#planner-save-draft'):$('#planner-schedule');button.disabled=true;
+  try{
+    const result=plannerEditingId?await supabase.from('creator_content_plans').update(payload).eq('id',plannerEditingId).eq('user_id',currentUser.id):await supabase.from('creator_content_plans').insert(payload);
+    if(result.error)throw result.error;
+    message($('#planner-status'),mode==='draft'?'Draft saved.':'Post added to your schedule.');resetPlannerForm();await loadContentPlanner();
+  }catch(error){message($('#planner-status'),error.message||'Could not save this post.',true);}
+  finally{button.disabled=false;}
+}
+async function handlePlannerAction(event){
+  const button=event.target.closest('[data-plan-action]');if(!button)return;
+  const id=button.dataset.planId,action=button.dataset.planAction;button.disabled=true;
+  try{
+    const {data,error}=await supabase.from('creator_content_plans').select('id,content,status,scheduled_at').eq('id',id).eq('user_id',currentUser.id).single();if(error)throw error;
+    if(action==='edit'){plannerEditingId=id;$('#planner-content').value=data.content;$('#planner-schedule-at').value=data.scheduled_at?new Date(new Date(data.scheduled_at).getTime()-new Date(data.scheduled_at).getTimezoneOffset()*60000).toISOString().slice(0,16):'';$('#planner-cancel-edit').hidden=false;$('#planner-content').focus();message($('#planner-status'),'Editing selected item. Save draft or schedule to update it.');return;}
+    if(action==='delete'){const removed=await supabase.from('creator_content_plans').delete().eq('id',id).eq('user_id',currentUser.id);if(removed.error)throw removed.error;if(plannerEditingId===id)resetPlannerForm();}
+    if(action==='publish'){
+      const published=await supabase.from('posts').insert({user_id:currentUser.id,content:data.content,media_url:null,media_type:null});if(published.error)throw published.error;
+      const removed=await supabase.from('creator_content_plans').delete().eq('id',id).eq('user_id',currentUser.id);if(removed.error)throw removed.error;
+      message($('#planner-status'),'Post published to your feed.');await loadFeed();await loadFeed('#my-posts',true);
+    }
+    await loadContentPlanner();
+  }catch(error){message($('#planner-status'),error.message||'Planner action failed.',true);}
+  finally{button.disabled=false;}
+}
+
 function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
@@ -341,7 +389,7 @@ function showView(name){
   if(name==='saved')loadFeed('#saved-posts',false,true);
   if(name==='friends'){loadFriendData().then(loadFriendsCenter).catch(error=>message($('#friends-status'),error.message,true));}
   if(name==='safety')loadSafetySettings();
-  if(name==='studio'){loadCreatorStudio();loadGiftEarnings();}
+  if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();}
   if(name==='live') loadLiveRooms();
   if(name==='notifications'){loadNotifications();loadNotificationBadge();loadNotificationPreferences();}
   if(name==='messages')loadMessageInbox();
@@ -1002,7 +1050,13 @@ async function init(){
   $('#notification-preferences-form').addEventListener('submit',saveNotificationPreferences);
   $('#mark-all-notifications-read').addEventListener('click',markAllNotificationsRead);
   $('#notification-list').addEventListener('click',event=>{const button=event.target.closest('[data-notification-read]');if(button)markNotificationRead(button.dataset.notificationRead);});
-  $('#studio-range').addEventListener('change',loadCreatorStudio);\n  $('#studio-refresh').addEventListener('click',loadCreatorStudio);\n  $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
+  $('#studio-range').addEventListener('change',loadCreatorStudio);\n  $('#studio-refresh').addEventListener('click',loadCreatorStudio);
+  $('#planner-refresh').addEventListener('click',loadContentPlanner);
+  $('#planner-save-draft').addEventListener('click',()=>saveContentPlan('draft'));
+  $('#planner-schedule').addEventListener('click',()=>saveContentPlan('scheduled'));
+  $('#planner-cancel-edit').addEventListener('click',resetPlannerForm);
+  $('#planner-drafts').addEventListener('click',handlePlannerAction);
+  $('#planner-scheduled').addEventListener('click',handlePlannerAction);\n  $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
   $('#refresh-friends').addEventListener('click',async()=>{try{await loadFriendData();await loadFriendsCenter();}catch(error){message($('#friends-status'),error.message,true);}});
   ['friend-requests-incoming','friend-requests-outgoing','friends-list'].forEach(id=>$('#'+id).addEventListener('click',async event=>{const button=event.target.closest('[data-friend-action]');if(!button)return;await handleFriendAction(button.dataset.friendAction,button.dataset.friendRequest,null);}));
   $('#live-start').addEventListener('click',startLive);
