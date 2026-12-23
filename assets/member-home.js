@@ -33,7 +33,8 @@ async function signPostMedia(post){
  };
 }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { Room, RoomEvent, createLocalTracks } from 'https://esm.sh/livekit-client@2.15.6';
+let liveKitModulePromise=null;
+async function getLiveKit(){if(!liveKitModulePromise)liveKitModulePromise=import('https://esm.sh/livekit-client@2.15.6');return liveKitModulePromise;}
 
 const supabase = createClient('https://trxwzrdwessbcqfujswm.supabase.co','sb_publishable_foBb5oAjTpr3vL2nfzwoiw_HOnsYCNa');
 const $ = (selector, root=document) => root.querySelector(selector);
@@ -1457,6 +1458,7 @@ async function connectLive(roomName, role){
   const {data,error}=await supabase.functions.invoke('livekit-token',{body:{room:roomName,role}});
   if(error) throw new Error(error.message||'Could not get live token.');
   if(data?.error) throw new Error(data.error);
+  const {Room,RoomEvent,createLocalTracks}=await getLiveKit();
   const room=new Room({adaptiveStream:true,dynacast:true});
   liveRoom=room;
   const addTrack=(track,participant,isLocal=false)=>{
