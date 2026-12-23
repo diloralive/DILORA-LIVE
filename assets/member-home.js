@@ -429,10 +429,11 @@ async function loadReels(){
  const box=$('#reels-list');
  const {data:videos,error}=await supabase.from('posts').select('id,user_id,content,media_url,created_at').eq('media_type','video').not('media_url','is',null).order('created_at',{ascending:false}).limit(30);
  if(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
- if(!videos?.length){box.innerHTML='<div class="empty-state">No Reels yet. Share a video from Home Feed and it will appear here.</div>';return;}
- const {data:profiles}=await supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(videos.map(v=>v.user_id))]);
+ const visibleVideos=(videos||[]).filter(v=>!mutedUserIds.has(v.user_id));
+ if(!visibleVideos.length){box.innerHTML='<div class="empty-state">No Reels to show right now.</div>';return;}
+ const {data:profiles}=await supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(visibleVideos.map(v=>v.user_id))]);
  const map=new Map((profiles||[]).map(p=>[p.id,p]));
- box.innerHTML=videos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><video controls playsinline preload="metadata" src="'+escapeHTML(v.media_url)+'"></video><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
+ box.innerHTML=visibleVideos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><video controls playsinline preload="metadata" src="'+escapeHTML(v.media_url)+'"></video><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
 }
 async function loadMessageInbox(){
  const box=$('#message-inbox-list'),badge=$('#message-unread-badge');
