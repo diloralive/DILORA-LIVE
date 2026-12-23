@@ -34,7 +34,7 @@ async function signPostMedia(post){
 }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { Room, RoomEvent, createLocalTracks } from 'https://esm.sh/livekit-client@2.15.6';
-import { Upload as TusUpload } from 'https://esm.sh/tus-js-client@4.3.1';
+
 const supabase = createClient('https://trxwzrdwessbcqfujswm.supabase.co','sb_publishable_foBb5oAjTpr3vL2nfzwoiw_HOnsYCNa');
 const $ = (selector, root=document) => root.querySelector(selector);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -297,7 +297,13 @@ async function exportEditedVideo(){
  finally{if(animation)cancelAnimationFrame(animation);canvasStream?.getTracks().forEach(track=>track.stop());if(voiceElement){voiceElement.pause();voiceElement.removeAttribute('src');}if(voiceUrl)URL.revokeObjectURL(voiceUrl);if(audioContext)audioContext.close().catch(()=>{});if(video){video.pause();video.removeAttribute('src');video.load();}if(sourceUrl)URL.revokeObjectURL(sourceUrl);button.disabled=false;}
 }
 
-async function uploadLargeVideo(file,path){const {data:{session},error:sessionError}=await supabase.auth.getSession();if(sessionError||!session?.access_token)throw sessionError||new Error('Please sign in again before uploading.');return new Promise((resolve,reject)=>{const upload=new TusUpload(file,{endpoint:'https://trxwzrdwessbcqfujswm.storage.supabase.co/storage/v1/upload/resumable',retryDelays:[0,3000,5000,10000,20000],headers:{authorization:'Bearer '+session.access_token,apikey:'sb_publishable_foBb5oAjTpr3vL2nfzwoiw_HOnsYCNa'},uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,metadata:{bucketName:'post-media',objectName:path,contentType:file.type,cacheControl:'3600'},onError:error=>reject(error),onProgress:(uploaded,total)=>message($('#post-status'),'Uploading video… '+Math.round(uploaded/total*100)+'%'),onSuccess:()=>resolve()});upload.findPreviousUploads().then(previous=>{if(previous.length)upload.resumeFromPreviousUpload(previous[0]);upload.start();}).catch(reject);});}
+async function uploadLargeVideo(file,path,contentType=file.type||'video/mp4'){
+ const {data:{session},error:sessionError}=await supabase.auth.getSession();
+ if(sessionError||!session?.access_token)throw sessionError||new Error('Please sign in again before uploading.');
+ message($('#reel-upload-status')||$('#post-status'),'Uploading video…');
+ const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType,cacheControl:'3600',upsert:false});
+ if(error)throw error;
+}
 
 function previewPostDraft(){
  const panel=$('#post-preview-panel'),content=$('#post-preview-content');
@@ -1068,7 +1074,7 @@ async function uploadReel(){
  const button=$('#reel-upload-trigger');button.disabled=true;message($('#reel-upload-status'),'Uploading your Reel…');
  let uploaded=false,saved=false;
  try{
-  if(file.size>6*1024*1024)await uploadLargeVideo(file,path);
+  if(file.size>6*1024*1024)await uploadLargeVideo(file,path,normalized);
   else{const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType:normalized,upsert:false});if(error)throw error;}
   uploaded=true;
   const {data}=supabase.storage.from('post-media').getPublicUrl(path);
