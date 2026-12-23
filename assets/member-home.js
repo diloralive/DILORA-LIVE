@@ -481,7 +481,31 @@ async function connectLive(roomName, role){
   const updateLiveParticipantCount=()=>{const count=$('#live-participant-count');if(count&&liveRoom===room){count.hidden=false;count.textContent=(room.remoteParticipants.size+1)+' participant(s) in this live';}};
   room.on(RoomEvent.ParticipantConnected,()=>{updateLiveParticipantCount();refreshLiveParticipants();});
   room.on(RoomEvent.ParticipantDisconnected,()=>{updateLiveParticipantCount();refreshLiveParticipants();});
-  room.on(RoomEvent.Disconnected,()=>{stage.innerHTML='<div class="live-placeholder">You left the live room.</div>';const count=$('#live-participant-count');if(count)count.hidden=true;});
+  room.on(RoomEvent.Reconnecting,()=>{
+    message(liveStatus,'Connection interrupted. Trying to reconnect…');
+    setLiveChatEnabled(false);
+  });
+  room.on(RoomEvent.Reconnected,()=>{
+    message(liveStatus,'Connection restored.');
+    setLiveChatEnabled(true);
+    updateLiveParticipantCount();
+    if(liveIsHost) refreshLiveParticipants();
+  });
+  room.on(RoomEvent.Disconnected,()=>{
+    if(liveRoom!==room)return;
+    liveRoom=null;
+    liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
+    liveLocalTracks=[];
+    liveIsHost=false;
+    setLiveChatEnabled(false);
+    $('#live-host-controls').hidden=true;
+    $('#live-host-moderation').hidden=true;
+    $('#live-room-share').hidden=true;
+    const count=$('#live-participant-count');if(count)count.hidden=true;
+    const leave=$('#live-leave');if(leave)leave.disabled=true;
+    stage.innerHTML='<div class="live-placeholder">Live connection ended. You can join again.</div>';
+    message(liveStatus,'Live connection ended. Please reconnect.',true);
+  });
   await room.connect(data.url,data.token);
   liveIsHost=role==='host';
   updateLiveParticipantCount();
