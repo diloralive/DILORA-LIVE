@@ -398,9 +398,40 @@ function refreshLiveParticipants(){
   participants.forEach(participant=>{
     const row=document.createElement('div');row.className='live-participant-row';
     const label=document.createElement('span');label.textContent=participant.name||participant.identity||'Viewer';
+    const actions=document.createElement('div');actions.className='live-moderation-actions';
     const remove=document.createElement('button');remove.type='button';remove.className='live-remove-viewer';remove.textContent='Remove';remove.dataset.liveRemove=participant.identity;
-    row.append(label,remove);list.append(row);
+    const block=document.createElement('button');block.type='button';block.className='live-block-viewer';block.textContent='Block';block.dataset.liveBlock=participant.identity;
+    actions.append(remove,block);row.append(label,actions);list.append(row);
   });
+}
+async function loadBlockedViewers(){
+  const list=$('#live-blocked-list');
+  if(!list||!liveIsHost)return;
+  list.innerHTML='<p class="live-empty">Loading blocked viewers…</p>';
+  const {data,error}=await supabase.from('live_blocked_viewers').select('viewer_id,created_at').eq('host_id',currentUser.id).order('created_at',{ascending:false});
+  if(error){list.innerHTML='<p class="live-empty">Could not load blocked viewers.</p>';return;}
+  list.innerHTML='';
+  if(!data?.length){list.innerHTML='<p class="live-empty">No blocked viewers.</p>';return;}
+  data.forEach(item=>{
+    const row=document.createElement('div');row.className='live-participant-row';
+    const label=document.createElement('span');label.textContent='Blocked member · '+item.viewer_id;
+    const unblock=document.createElement('button');unblock.type='button';unblock.className='live-unblock-viewer';unblock.textContent='Unblock';unblock.dataset.liveUnblock=item.viewer_id;
+    row.append(label,unblock);list.append(row);
+  });
+}
+async function moderateLiveViewer(identity,action,button){
+  if(!liveRoom||!liveIsHost||!identity)return;
+  button.disabled=true;
+  try{
+    const {data,error}=await supabase.functions.invoke('livekit-block-viewer',{body:{room:'dilora-'+currentUser.id,identity,action}});
+    if(error)throw error;
+    if(data?.error)throw new Error(data.error);
+    message($('#live-status'),action==='block'?'Viewer blocked and removed from your live.':'Viewer unblocked.');
+    refreshLiveParticipants();await loadBlockedViewers();
+  }catch(error){
+    message($('#live-status'),error.message||'Could not update viewer block.',true);
+    button.disabled=false;
+  }
 }
 async function removeLiveViewer(identity,button){
   if(!liveRoom||!liveIsHost||!identity)return;
@@ -410,6 +441,7 @@ async function removeLiveViewer(identity,button){
     if(error)throw error;
     if(data?.error)throw new Error(data.error);
     message($('#live-status'),'Viewer removed from your live.');
+    refreshLiveParticipants();
   }catch(error){
     message($('#live-status'),error.message||'Could not remove this viewer.',true);
     button.disabled=false;
@@ -464,6 +496,7 @@ async function connectLive(roomName, role){
     $('#live-host-controls').hidden=false;
     $('#live-host-moderation').hidden=false;
     refreshLiveParticipants();
+    await loadBlockedViewers();
     $('#live-mic-toggle').textContent='Mute microphone';$('#live-mic-toggle').setAttribute('aria-pressed','true');
     $('#live-camera-toggle').textContent='Turn camera off';$('#live-camera-toggle').setAttribute('aria-pressed','true');
     $('#live-room-share').hidden=false;$('#live-room-code-display').textContent=roomName;
@@ -538,7 +571,16 @@ async function init(){
   $('#live-join').addEventListener('click',joinLive);
   $('#live-leave').addEventListener('click',leaveLive);
   $('#live-mic-toggle').addEventListener('click',toggleLiveMicrophone);
-  $('#live-participant-list').addEventListener('click',event=>{const button=event.target.closest('[data-live-remove]');if(button)removeLiveViewer(button.dataset.liveRemove,button);});
+  $('#live-participant-list').addEventListener('click',event=>{
+    const remove=event.target.closest('[data-live-remove]');
+    const block=event.target.closest('[data-live-block]');
+    if(remove)removeLiveViewer(remove.dataset.liveRemove,remove);
+    if(block)moderateLiveViewer(block.dataset.liveBlock,'block',block);
+  });
+  $('#live-blocked-list').addEventListener('click',event=>{
+    const unblock=event.target.closest('[data-live-unblock]');
+    if(unblock)moderateLiveViewer(unblock.dataset.liveUnblock,'unblock',unblock);
+  });
   $('#live-camera-toggle').addEventListener('click',toggleLiveCamera);
   $('#live-chat-form').addEventListener('submit',sendLiveChatMessage);
   $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
