@@ -902,6 +902,7 @@ function showView(name){
   if(name==='live'){loadLiveRooms();loadLiveGuestInvites();loadLiveHighlights();}
   if(name==='notifications'){loadNotifications();loadNotificationBadge();loadNotificationPreferences();}
   if(name==='messages')loadMessageInbox();
+  if(name==='communities')loadCommunities();
   if(name==='discover'){ $('#discover-search-input').focus(); runCreatorSearch($('#discover-search-input').value); }
   if(name==='reels') loadReels();
   if(name!=='messages'&&chatPoll){clearInterval(chatPoll);chatPoll=null;}
@@ -1786,7 +1787,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFriendData(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories(),loadCommunities()]);}catch(error){message(status,error.message,true);}
+  try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories()]);}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;loadFeed(target,target==='#my-posts',target==='#saved-posts',true);});
   $('#post-form').addEventListener('submit',publishPost);
