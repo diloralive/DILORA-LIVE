@@ -38,7 +38,7 @@
   <section class="social-content">
     <div class="social-welcome"><div><div class="eyebrow">DILORA LIVE MEMBER</div><h1>Welcome, <span id="member-display-name">Member</span></h1><p id="member-email">Loading your account…</p></div><div class="username-chip"><small>YOUR USERNAME</small><strong id="member-username">@Loading…</strong></div></div>
     <section id="view-feed" class="social-view">
-      <div class="section-title"><div><h2>Your Feed</h2><p>Moments shared by the DILORA community.</p></div></div>
+      <div class="section-title"><div><h2>Your Feed</h2><p>Moments shared by the DILORA community.</p></div><button class="button button-small" id="feed-refresh" type="button">↻ Refresh</button></div>
       <div class="stories-strip" id="stories-strip"><label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/x-m4v,.m4v" hidden></small></label><div class="story-coming"><span>✦</span><small>Loading stories…</small></div></div>
       <button id="stories-load-more" class="button button-small" type="button" hidden>Load more stories</button>
       <form id="post-form" class="composer">
@@ -90,7 +90,7 @@
       </form>
       <div id="feed-list" class="feed-list"><div class="empty-state">Loading your community feed…</div></div>
     </section>
-    <section id="view-reels" class="social-view" hidden><div class="section-title"><div><h2>Reels</h2><p>Short videos from the DILORA community.</p></div><button class="button button-small" id="reel-upload-trigger" type="button">＋ Upload Reel</button><input id="reel-upload-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov,.webm" hidden></div><p id="reel-upload-status" class="inline-status" aria-live="polite"></p><div id="reels-list" class="reels-list"><div class="empty-state">Loading Reels…</div></div><button id="reels-load-more" class="button button-small" type="button" hidden>Load more Reels</button></section>
+    <section id="view-reels" class="social-view" hidden><div class="section-title"><div><h2>Reels</h2><p>Short videos from the DILORA community.</p></div><div class="section-actions"><button class="button button-small" id="reels-refresh" type="button">↻ Refresh</button><button class="button button-small" id="reel-upload-trigger" type="button">＋ Upload Reel</button></div><input id="reel-upload-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov,.webm" hidden></div><p id="reel-upload-status" class="inline-status" aria-live="polite"></p><div id="reels-list" class="reels-list"><div class="empty-state">Loading Reels…</div></div><button id="reels-load-more" class="button button-small" type="button" hidden>Load more Reels</button></section>
     <section id="view-messages" class="social-view" hidden><div class="section-title"><div><h2>Messages</h2><p>Private messages between DILORA members.</p></div></div><div class="message-start"><input id="message-username" placeholder="Enter username (without @)" autocomplete="off"><button id="message-open" class="button button-small" type="button">Open chat</button></div><div class="message-inbox"><h3>Recent conversations</h3><div id="message-inbox-list" class="message-inbox-list"><div class="empty-state">Loading conversations…</div></div></div><div id="chat-peer" class="chat-peer">Choose a member to start chatting.</div><div id="chat-list" class="chat-list"></div><form id="message-form" class="message-form"><input id="message-text" maxlength="2000" placeholder="Write a message…" required><button class="button button-small" type="submit">Send</button></form><p id="message-status" class="inline-status"></p></section>
     <section id="view-discover" class="social-view" hidden>
       <div class="section-title"><div><h2>Discover Creators</h2><p>Find people and voices worth following.</p></div></div>
@@ -402,6 +402,7 @@
   <video id="reel-fullscreen-video" controls autoplay playsinline preload="auto"></video>
   <div class="reel-player-caption" id="reel-player-caption"></div>
   <button class="reel-player-expand" type="button" data-reel-expand aria-label="Enter full screen">⛶</button>
+  <button class="reel-player-prev" type="button" data-reel-prev aria-label="Previous video">↑ Previous</button>
   <button class="reel-player-next" type="button" data-reel-next aria-label="Next video">Next ↓</button>
 </div>
 <script src="assets/mobile-shell.js?v=3" defer></script>
