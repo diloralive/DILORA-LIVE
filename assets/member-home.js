@@ -552,22 +552,25 @@ async function saveCreatorMatchProfile(event){
 }
 
 async function loadBrandCollaborationHub(){
- const campaignBox=$('#brand-campaign-list'),mineBox=$('#brand-my-campaigns'),appsBox=$('#brand-my-applications'),brandAppsBox=$('#brand-applicants'),supportBox=$('#creator-support-list');
- [campaignBox,mineBox,appsBox,brandAppsBox,supportBox].forEach(n=>{if(n)n.innerHTML='<div class="empty-state">Loading…</div>';});
+ const campaignBox=$('#brand-campaign-list'),mineBox=$('#brand-my-campaigns'),appsBox=$('#brand-my-applications'),brandAppsBox=$('#brand-applicants'),supportBox=$('#creator-support-list'),matchBox=$('#brand-campaign-match-list');
+ [campaignBox,mineBox,appsBox,brandAppsBox,supportBox,matchBox].forEach(n=>{if(n)n.innerHTML='<div class="empty-state">Loading…</div>';});
  try{
-  const [profileRes,campaignRes,appRes,supportRes]=await Promise.all([
+  const [profileRes,campaignRes,appRes,supportRes,matchRes,achievementRes]=await Promise.all([
    supabase.from('brand_profiles').select('*').eq('owner_id',currentUser.id).maybeSingle(),
    supabase.from('brand_campaigns').select('id,brand_id,owner_id,title,category,brief,deliverables,budget_label,creator_requirements,location,application_deadline,status,created_at').order('created_at',{ascending:false}).limit(100),
    supabase.from('brand_campaign_applications').select('id,campaign_id,creator_id,pitch,portfolio_url,status,brand_note,created_at').order('created_at',{ascending:false}).limit(100),
    supabase.from('creator_support_tickets').select('id,topic,subject,message,status,admin_reply,created_at,updated_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30)
   ]);
-  for(const r of [profileRes,campaignRes,appRes,supportRes])if(r.error)throw r.error;
+  for(const r of [profileRes,campaignRes,appRes,supportRes,matchRes,achievementRes])if(r.error)throw r.error;
   currentBrandProfile=profileRes.data||null;const b=currentBrandProfile;
   $('#brand-name').value=b?.brand_name||'';$('#brand-category').value=b?.category||'';$('#brand-description').value=b?.description||'';$('#brand-website').value=b?.website||'';$('#brand-location').value=b?.location||'';$('#brand-contact-email').value=b?.contact_email||'';
   $('#brand-profile-state').textContent=b?('Profile status: '+b.status.toUpperCase()+(b.review_note?' — '+b.review_note:'')):'No brand profile submitted yet.';
   $('#brand-campaign-form').querySelectorAll('input,textarea,button').forEach(el=>el.disabled=!b||b.status!=='approved');
   const campaigns=campaignRes.data||[],apps=appRes.data||[];
   const publicCampaigns=campaigns.filter(c=>c.status==='approved'&&c.owner_id!==currentUser.id);
+  const cats=(pref.categories||[]).map(x=>x.toLowerCase()),loc=(pref.preferred_location||'').toLowerCase();
+  const matchScore=c=>{const hay=(c.category+' '+c.title+' '+c.brief+' '+c.creator_requirements).toLowerCase();let score=0;if(cats.some(x=>x&&hay.includes(x)))score+=4;if(loc&&(c.location||'').toLowerCase().includes(loc))score+=2;return score;};
+  publicCampaigns.sort((a,b)=>matchScore(b)-matchScore(a)||new Date(b.created_at)-new Date(a.created_at));
   const brandIds=[...new Set(publicCampaigns.map(c=>c.brand_id))];
   let brands=[];
   if(brandIds.length){const q=await supabase.from('brand_profiles').select('id,brand_name,category,website,location').in('id',brandIds);if(q.error)throw q.error;brands=q.data||[];}
