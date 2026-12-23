@@ -911,11 +911,18 @@ async function uploadStory(event){
   message(status,'Your story is live for 24 hours.');await loadStories();
  }catch(e){if(storyUploaded&&!storySaved){try{await supabase.storage.from('stories-media').remove([storyPath]);}catch(cleanupError){}}message(status,e.message,true);}
 }
-function viewStory(story,person){
+async function viewStory(story,person){
  if(!story)return;
  const holder=$('#story-viewer-content');
- holder.innerHTML=(story.media_type==='video'?'<video controls autoplay playsinline src="'+escapeHTML(story.media_url)+'"></video>':'<img src="'+escapeHTML(story.media_url)+'" alt="Story">')+'<p>'+escapeHTML(person?.full_name||'DILORA Member')+' · '+escapeHTML(story.caption||'')+'</p>';
- $('#story-viewer').hidden=false;
+ const viewer=$('#story-viewer');
+ const mediaUrl=await getPrivateMediaUrl(story.media_url,'stories-media');
+ if(!mediaUrl){message(status,'Story media could not be loaded. Please refresh Stories.',true);return;}
+ if(story.media_type==='video'){
+  holder.innerHTML='<video controls autoplay playsinline preload="auto" src="'+escapeHTML(mediaUrl)+'"></video><p>'+escapeHTML(person?.full_name||'DILORA Member')+' · '+escapeHTML(story.caption||'')+'</p>';
+ }else{
+  holder.innerHTML='<img src="'+escapeHTML(mediaUrl)+'" alt="Story"><p>'+escapeHTML(person?.full_name||'DILORA Member')+' · '+escapeHTML(story.caption||'')+'</p>';
+ }
+ viewer.hidden=false;
 }
 async function loadReels(){
  const box=$('#reels-list');
