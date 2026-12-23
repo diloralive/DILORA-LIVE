@@ -406,7 +406,8 @@ async function loadMonetizationPro(){
 }
 async function submitCreatorSupport(event){event.preventDefault();const username=$('#support-username').value.trim().replace(/^@/,'').toLowerCase(),coins=Number($('#support-coins').value),button=event.submitter;if(!username)return;button.disabled=true;try{const {data:creator,error}=await supabase.from('profiles').select('id,username').eq('username',username).maybeSingle();if(error)throw error;if(!creator){message($('#support-status'),'Creator not found.',true);return;}const {data,error:invokeError}=await supabase.functions.invoke('live-gifts',{body:{action:'support',creator_id:creator.id,coins}});if(invokeError)throw invokeError;if(data?.error)throw new Error(data.error);message($('#support-status'),'Sent '+coins+' virtual coins to @'+creator.username+'.');$('#creator-support-form').reset();await loadLiveGiftWallet();await loadMonetizationPro();}catch(error){message($('#support-status'),error.message||'Support could not be sent.',true);}finally{button.disabled=false;}}
 async function submitMembershipInterest(event){event.preventDefault();const username=$('#membership-username').value.trim().replace(/^@/,'').toLowerCase(),tier=$('#membership-tier').value,button=event.submitter;if(!username)return;button.disabled=true;try{const {data:creator,error}=await supabase.from('profiles').select('id,username').eq('username',username).maybeSingle();if(error)throw error;if(!creator){message($('#membership-status'),'Creator not found.',true);return;}if(creator.id===currentUser.id){message($('#membership-status'),'You cannot subscribe to your own membership.',true);return;}const {error:insertError}=await supabase.from('creator_membership_interest').insert({supporter_id:currentUser.id,creator_id:creator.id,tier_code:tier});if(insertError&&insertError.code!=='23505')throw insertError;message($('#membership-status'),'Membership interest saved. This is not a paid subscription.');$('#membership-interest-form').reset();await loadMonetizationPro();}catch(error){message($('#membership-status'),error.message||'Could not save interest.',true);}finally{button.disabled=false;}}
-\nfunction showView(name){
+
+function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
@@ -1077,7 +1078,10 @@ async function init(){
   $('#studio-range').addEventListener('change',loadCreatorStudio);
   $('#studio-refresh').addEventListener('click',loadCreatorStudio);
   $('#planner-refresh').addEventListener('click',loadContentPlanner);
-  $('#growth-refresh').addEventListener('click',loadCreatorGrowth);\n  $('#monetization-refresh').addEventListener('click',loadMonetizationPro);\n  $('#creator-support-form').addEventListener('submit',submitCreatorSupport);\n  $('#membership-interest-form').addEventListener('submit',submitMembershipInterest);
+  $('#growth-refresh').addEventListener('click',loadCreatorGrowth);
+  $('#monetization-refresh').addEventListener('click',loadMonetizationPro);
+  $('#creator-support-form').addEventListener('submit',submitCreatorSupport);
+  $('#membership-interest-form').addEventListener('submit',submitMembershipInterest);
   $('#collab-invite-form').addEventListener('submit',sendCollaborationInvite);
   $('#collab-incoming').addEventListener('click',handleGrowthClick);
   $('#collab-outgoing').addEventListener('click',handleGrowthClick);
