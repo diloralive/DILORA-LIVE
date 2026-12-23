@@ -276,3 +276,21 @@ button,a{touch-action:manipulation}
 .safety-remove{margin-left:auto;white-space:nowrap}
 .creator-result .post-action[data-safety-action],.feed-post [data-safety-action]{font-size:11px}
 @media(max-width:520px){.safety-panel{padding:13px}.safety-member{gap:8px}.safety-remove{padding:7px 9px}}
+
+
+/* Friends and requests */
+.friends-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.friends-summary>div{display:grid;gap:4px;padding:14px;background:#fff;border:1px solid var(--line);border-radius:13px}
+.friends-summary b{font-size:21px;color:var(--text)}
+.friends-summary small{font-size:11px;color:var(--muted)}
+.friends-panel{padding:17px;margin:0 0 15px;background:#fff;border:1px solid var(--line);border-radius:15px}
+.friends-panel h3{font-size:15px;margin:0 0 12px}
+.friends-list{display:grid;gap:9px}
+.friend-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #eee9f4;border-radius:12px}
+.friend-person{display:grid;gap:3px;min-width:0;flex:1}
+.friend-person small{font-size:11px;color:var(--muted)}
+.friend-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.friend-request-button{border:1px solid #ddd2f2;background:#f5f0ff;color:#6541aa;border-radius:9px;padding:8px 10px;font-size:11px;font-weight:750;cursor:pointer}
+.friend-request-button:disabled{opacity:.65;cursor:default}
+.creator-result .friend-request-button{align-self:center}
+@media(max-width:520px){.friends-summary{gap:6px}.friends-summary>div{padding:10px}.friend-row{align-items:flex-start;flex-wrap:wrap}.friend-actions{width:100%;padding-left:42px}.creator-result .friend-request-button{font-size:10px;padding:7px}}
