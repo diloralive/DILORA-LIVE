@@ -257,3 +257,9 @@ button,a{touch-action:manipulation}
 #view-discover .creator-bio{margin:5px 0 2px;color:var(--muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 #view-discover .creator-location{font-size:11px;color:var(--muted)}
 @media(max-width:520px){#view-profile .profile-edit-card{padding:14px}#view-discover .creator-result-info{min-width:0}}
+
+
+/* Saved posts */
+#view-saved .post-action.is-saved{color:#6842c2;background:#f3efff;border-color:#ded2ff}
+#view-saved .feed-post .post-actions .post-action{min-height:34px}
+@media(max-width:520px){#view-saved .post-actions{flex-wrap:wrap}}
