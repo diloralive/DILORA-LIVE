@@ -8,6 +8,8 @@
   let reelSources = [];
   let reelIndex = 0;
   let touchStartY = 0;
+  let touchStartX = 0;
+  let reelNavigationBusy = false;
   let reelOpener = null;
 
   function showDrawer(open) {
@@ -37,7 +39,7 @@
   async function openReel(index) {
     reelSources = getReels();
     if (!reelSources.length || !player || !playerVideo) return;
-    reelIndex = (index + reelSources.length) % reelSources.length;
+    reelIndex = Math.max(0, Math.min(index, reelSources.length - 1));
     const reel = reelSources[reelIndex];
     if (!player.hidden && playerVideo) playerVideo.pause();
     $$('#reels-list .reel-card video').forEach(video => { video.pause(); video.removeAttribute('autoplay'); });
@@ -93,19 +95,41 @@
     }
     if (event.target.closest('[data-reel-close]')) { closeReel(); return; }
     if (event.target.closest('[data-reel-expand]')) { toggleNativeFullscreen(); return; }
-    if (event.target.closest('[data-reel-next]')) { openReel(reelIndex + 1); }
+    if (event.target.closest('[data-reel-next]')) { navigateReel(1); return; }
+    if (event.target.closest('[data-reel-prev]')) { navigateReel(-1); return; }
   });
 
-  player?.addEventListener('touchstart', event => { touchStartY = event.changedTouches[0]?.clientY || 0; }, { passive: true });
+  async function navigateReel(direction) {
+    if (reelNavigationBusy || !reelSources.length) return;
+    reelNavigationBusy = true;
+    try {
+      const next = reelIndex + direction;
+      if (next >= reelSources.length && direction > 0 && typeof window.diloraLoadMoreReels === 'function') {
+        const loaded = await window.diloraLoadMoreReels();
+        reelSources = getReels();
+        if (!loaded && next >= reelSources.length) return;
+      }
+      const target = reelIndex + direction;
+      if (target < 0) return;
+      if (target >= reelSources.length) return;
+      await openReel(target);
+    } finally { reelNavigationBusy = false; }
+  }
+  player?.addEventListener('touchstart', event => {
+    touchStartY = event.changedTouches[0]?.clientY || 0;
+    touchStartX = event.changedTouches[0]?.clientX || 0;
+  }, { passive: true });
   player?.addEventListener('touchend', event => {
     const endY = event.changedTouches[0]?.clientY || 0;
-    if (touchStartY - endY > 65) openReel(reelIndex + 1);
-    else if (endY - touchStartY > 90) closeReel();
+    const endX = event.changedTouches[0]?.clientX || 0;
+    const deltaY = touchStartY - endY;
+    const deltaX = touchStartX - endX;
+    if (Math.abs(deltaY) > 65 && Math.abs(deltaY) > Math.abs(deltaX) * 1.2) navigateReel(deltaY > 0 ? 1 : -1);
   }, { passive: true });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') { closeReel(); showDrawer(false); }
-    if (!player?.hidden && event.key === 'ArrowDown') { event.preventDefault(); openReel(reelIndex + 1); }
-    if (!player?.hidden && event.key === 'ArrowUp') { event.preventDefault(); openReel(reelIndex - 1); }
+    if (!player?.hidden && event.key === 'ArrowDown') { event.preventDefault(); navigateReel(1); }
+    if (!player?.hidden && event.key === 'ArrowUp') { event.preventDefault(); navigateReel(-1); }
   });
 
   const reels = $('#reels-list');
