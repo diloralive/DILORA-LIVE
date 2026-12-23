@@ -401,6 +401,23 @@ function addLiveSystemMessage(text){
   while(list.querySelectorAll('.live-chat-message,.live-chat-system').length>100)list.firstElementChild?.remove();
   list.scrollTop=list.scrollHeight;
 }
+const LIVE_REACTIONS=['❤️','👏','😂','🔥','😍'];
+function showLiveReaction(emoji){
+  if(!LIVE_REACTIONS.includes(emoji))return;
+  const stage=$('#live-stage');if(!stage)return;
+  const bubble=document.createElement('span');bubble.className='live-reaction-float';bubble.textContent=emoji;
+  bubble.setAttribute('aria-hidden','true');stage.append(bubble);
+  window.setTimeout(()=>bubble.remove(),1900);
+}
+async function sendLiveReaction(emoji){
+  if(!liveRoom||!LIVE_REACTIONS.includes(emoji))return;
+  try{
+    const packet={type:'reaction',emoji};
+    const payload=new TextEncoder().encode(JSON.stringify(packet));
+    await liveRoom.localParticipant.publishData(payload,{reliable:false,topic:'dilora-live-reactions'});
+    showLiveReaction(emoji);
+  }catch(error){message($('#live-status'),error.message||'Could not send reaction.',true);}
+}
 function setLiveChatEnabled(enabled){
   $('#live-chat-input').disabled=!enabled;$('#live-chat-send').disabled=!enabled;
 }
@@ -495,7 +512,13 @@ async function connectLive(roomName, role){
     }else if(track.kind==='audio'){const audio=track.attach();audio.autoplay=true;stage.append(audio);}
   };
   room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>addTrack(track,participant,false));
-  room.on(RoomEvent.DataReceived,(payload,participant,kind,topic)=>{if(topic!=='dilora-live-chat')return;try{const packet=JSON.parse(new TextDecoder().decode(payload));if(packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false,packet.sentAt);}catch{}});
+  room.on(RoomEvent.DataReceived,(payload,participant,kind,topic)=>{
+    try{
+      const packet=JSON.parse(new TextDecoder().decode(payload));
+      if(topic==='dilora-live-chat'&&packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false,packet.sentAt);
+      if(topic==='dilora-live-reactions'&&packet.type==='reaction')showLiveReaction(packet.emoji);
+    }catch{}
+  });
   room.on(RoomEvent.TrackUnsubscribed,(track)=>{
     const elements=track.detach();
     const tile=track.kind==='video'?elements[0]?.closest('.live-tile'):null;
@@ -683,6 +706,7 @@ async function init(){
   });
   $('#live-camera-toggle').addEventListener('click',toggleLiveCamera);
   $('#live-chat-form').addEventListener('submit',sendLiveChatMessage);
+  $('#live-reactions').addEventListener('click',event=>{const button=event.target.closest('[data-live-reaction]');if(button)sendLiveReaction(button.dataset.liveReaction);});
   $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
   window.addEventListener('beforeunload',()=>{liveLocalTracks.forEach(track=>track.stop());liveRoom?.disconnect();});
   $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
