@@ -28,7 +28,7 @@ const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
 
 async function loadProfile(){
-  const {data,error}=await supabase.from('profiles').select('id,full_name,username').eq('id',currentUser.id).single();
+  const {data,error}=await supabase.from('profiles').select('id,full_name,username,bio,website,location,is_discoverable').eq('id',currentUser.id).single();
   if(error) throw error;
   currentProfile=data;
   const name=data.full_name || currentUser.user_metadata?.full_name || 'Member';
@@ -43,6 +43,10 @@ async function loadProfile(){
   $('#composer-avatar').textContent=initials(name);
   $('#profile-avatar').textContent=initials(name);
   $('#profile-full-name').value=name;
+  $('#profile-bio').value=data.bio || '';
+  $('#profile-location').value=data.location || '';
+  $('#profile-website').value=data.website || '';
+  $('#profile-discoverable').checked=data.is_discoverable !== false;
   $('#profile-handle').textContent=handle;
 }
 async function loadFollowing(){
@@ -195,7 +199,7 @@ async function runCreatorSearch(term){
   if(!people.length){container.innerHTML='<div class="empty-state">No creators found. Try another name or username.</div>';return;}
   container.innerHTML=people.map(person=>{
     const following=followingIds.has(person.creator_id)||person.is_following;
-    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small><small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':'Follow')+'</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
+    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small>'+(person.bio?'<p class="creator-bio">'+escapeHTML(person.bio)+'</p>':'')+(person.location?'<small class="creator-location">⌖ '+escapeHTML(person.location)+'</small>':'')+'<small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':'Follow')+'</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
   }).join('');
 }
 
@@ -875,9 +879,22 @@ async function init(){
   $('#discover-sort-controls').addEventListener('click',event=>{const button=event.target.closest('[data-discover-sort]');if(!button)return;discoverSort=button.dataset.discoverSort;document.querySelectorAll('[data-discover-sort]').forEach(item=>item.classList.toggle('active',item===button));runCreatorSearch($('#discover-search-input').value);});
   $('#discover-search-input').addEventListener('keydown',event=>{if(event.key==='Enter')runCreatorSearch(event.target.value);});
   $('#profile-form').addEventListener('submit',async event=>{
-    event.preventDefault();const full_name=$('#profile-full-name').value.trim();const button=event.submitter;button.disabled=true;
-    const {error}=await supabase.from('profiles').update({full_name,updated_at:new Date().toISOString()}).eq('id',currentUser.id);
-    if(error)message($('#profile-status'),error.message,true);else{message($('#profile-status'),'Profile updated.');await loadProfile();}
+    event.preventDefault();
+    const button=event.submitter;
+    const full_name=$('#profile-full-name').value.trim();
+    const bio=$('#profile-bio').value.trim();
+    const location=$('#profile-location').value.trim();
+    const website=$('#profile-website').value.trim();
+    if(!full_name){message($('#profile-status'),'Display name is required.',true);return;}
+    if(website){try{const parsed=new URL(website);if(!['http:','https:'].includes(parsed.protocol))throw new Error();}catch{message($('#profile-status'),'Enter a valid website URL starting with https://',true);return;}}
+    button.disabled=true;
+    const {error}=await supabase.from('profiles').update({
+      full_name,bio,location,website,
+      is_discoverable:$('#profile-discoverable').checked,
+      updated_at:new Date().toISOString()
+    }).eq('id',currentUser.id);
+    if(error)message($('#profile-status'),error.message,true);
+    else{message($('#profile-status'),'Profile updated successfully.');await loadProfile();runCreatorSearch($('#discover-search-input').value);}
     button.disabled=false;
   });
   $('#member-logout').addEventListener('click',async()=>{const button=$('#member-logout');button.disabled=true;const {error}=await supabase.auth.signOut();if(error){message(status,error.message,true);button.disabled=false;}else location.replace('member.html');});
