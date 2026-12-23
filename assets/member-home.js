@@ -12,6 +12,7 @@ let selectedFile = null;
 let chatPeer = null;
 let chatPoll = null;
 let messageRealtimeChannel = null;
+let notificationRealtimeChannel = null;
 let discoverSort = "recommended";
 let discoverRequestId = 0;
 let reportTarget = null;
@@ -204,7 +205,7 @@ function showView(name){
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();}
   if(name==='live') loadLiveRooms();
-  if(name==='notifications') loadNotifications();
+  if(name==='notifications'){loadNotifications();loadNotificationBadge();}
   if(name==='messages')loadMessageInbox();
   if(name==='discover'){ $('#discover-search-input').focus(); runCreatorSearch($('#discover-search-input').value); }
   if(name==='reels') loadReels();
@@ -266,50 +267,55 @@ async function loadCreatorStudio(){
   }
 }
 
+async function loadNotificationBadge(){
+  const badge=$('#notification-unread-badge');
+  const {count,error}=await supabase.from('notifications').select('id',{count:'exact',head:true}).eq('recipient_id',currentUser.id).is('read_at',null);
+  if(error){console.warn('Notification count unavailable:',error.message);return;}
+  badge.textContent=Number(count||0)>99?'99+':String(count||0);
+  badge.hidden=!count;
+}
+async function markNotificationRead(id){
+  const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('id',id).eq('recipient_id',currentUser.id).is('read_at',null);
+  if(error){message(status,'Could not update notification: '+error.message,true);return;}
+  await Promise.all([loadNotifications(),loadNotificationBadge()]);
+}
+async function markAllNotificationsRead(){
+  const button=$('#mark-all-notifications-read');
+  button.disabled=true;
+  const {error}=await supabase.from('notifications').update({read_at:new Date().toISOString()}).eq('recipient_id',currentUser.id).is('read_at',null);
+  if(error)message(status,'Could not mark notifications as read: '+error.message,true);
+  else await Promise.all([loadNotifications(),loadNotificationBadge()]);
+  button.disabled=false;
+}
 async function loadNotifications(){
  const box=$('#notification-list');
- box.innerHTML='<div class="empty-state">Loading recent activity…</div>';
+ box.innerHTML='<div class="empty-state">Loading notifications…</div>';
  try{
-  const [ownPostsResult,followersResult,messagesResult]=await Promise.all([
-   supabase.from('posts').select('id,content,created_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(100),
-   supabase.from('follows').select('follower_id,created_at').eq('following_id',currentUser.id).order('created_at',{ascending:false}).limit(50),
-   supabase.from('direct_messages').select('id,sender_id,content,created_at').eq('recipient_id',currentUser.id).order('created_at',{ascending:false}).limit(50)
+  const {data:events,error}=await supabase.from('notifications').select('id,actor_id,kind,post_id,created_at,read_at').eq('recipient_id',currentUser.id).order('created_at',{ascending:false}).limit(100);
+  if(error)throw error;
+  const actorIds=[...new Set((events||[]).map(e=>e.actor_id))];
+  const postIds=[...new Set((events||[]).map(e=>e.post_id).filter(Boolean))];
+  const [profilesResult,postsResult]=await Promise.all([
+    actorIds.length?supabase.from('profiles').select('id,full_name,username').in('id',actorIds):Promise.resolve({data:[],error:null}),
+    postIds.length?supabase.from('posts').select('id,content').in('id',postIds):Promise.resolve({data:[],error:null})
   ]);
-  if(ownPostsResult.error)throw ownPostsResult.error;
-  if(followersResult.error)throw followersResult.error;
-  if(messagesResult.error)throw messagesResult.error;
-  const ownPosts=ownPostsResult.data||[], followers=followersResult.data||[], incoming=messagesResult.data||[];
-  const postIds=ownPosts.map(p=>p.id);
-  let likes=[],comments=[];
-  if(postIds.length){
-   const [lr,cr]=await Promise.all([
-    supabase.from('post_likes').select('post_id,user_id,created_at').in('post_id',postIds).order('created_at',{ascending:false}).limit(100),
-    supabase.from('comments').select('post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:false}).limit(100)
-   ]);
-   if(lr.error)throw lr.error;if(cr.error)throw cr.error;likes=lr.data||[];comments=cr.data||[];
-  }
-  const actorIds=[...new Set([...followers.map(x=>x.follower_id),...incoming.map(x=>x.sender_id),...likes.map(x=>x.user_id),...comments.map(x=>x.user_id)])].filter(id=>id!==currentUser.id);
-  let profiles=[];
-  if(actorIds.length){const pr=await supabase.from('profiles').select('id,full_name,username').in('id',actorIds);if(pr.error)throw pr.error;profiles=pr.data||[];}
-  const people=new Map(profiles.map(p=>[p.id,p]));
-  const postMap=new Map(ownPosts.map(p=>[p.id,p]));
-  const events=[
-   ...followers.map(x=>({kind:'follow',actor:x.follower_id,date:x.created_at})),
-   ...incoming.map(x=>({kind:'message',actor:x.sender_id,date:x.created_at,content:x.content})),
-   ...likes.map(x=>({kind:'like',actor:x.user_id,date:x.created_at,post:x.post_id})),
-   ...comments.map(x=>({kind:'comment',actor:x.user_id,date:x.created_at,post:x.post_id,content:x.content}))
-  ].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,100);
-  box.innerHTML=events.map(e=>{
-   const person=people.get(e.actor)||{},name=escapeHTML(person.full_name||'A DILORA member'),handle=escapeHTML(person.username||'member');
-   const post=postMap.get(e.post),snippet=escapeHTML((post?.content||'your post').slice(0,70));
-   let title='',detail='';
-   if(e.kind==='follow'){title=name+' followed you';detail='@'+handle+' is now following your profile.';}
-   if(e.kind==='like'){title=name+' liked your post';detail=snippet;}
-   if(e.kind==='comment'){title=name+' commented on your post';detail=escapeHTML(e.content||'');}
-   if(e.kind==='message'){title='New message from '+name;detail=escapeHTML((e.content||'').slice(0,160));}
-   return '<article class="notification-item"><div class="notification-icon">'+({follow:'＋',like:'♥',comment:'▢',message:'✉'}[e.kind])+'</div><div class="notification-copy"><b>'+title+'</b><p>'+detail+'</p><small>'+new Date(e.date).toLocaleString()+'</small></div></article>';
-  }).join('')||'<div class="empty-state">No recent activity yet. When someone follows you, likes or comments on your posts, or sends a message, it will appear here.</div>';
- }catch(error){box.innerHTML='<div class="empty-state">Notifications could not be loaded: '+escapeHTML(error.message)+'</div>';}
+  if(profilesResult.error)throw profilesResult.error;
+  if(postsResult.error)throw postsResult.error;
+  const people=new Map((profilesResult.data||[]).map(p=>[p.id,p]));
+  const posts=new Map((postsResult.data||[]).map(p=>[p.id,p]));
+  box.innerHTML=(events||[]).map(e=>{
+   const person=people.get(e.actor_id)||{},name=escapeHTML(person.full_name||'A DILORA member'),handle=escapeHTML(person.username||'member');
+   const snippet=escapeHTML((posts.get(e.post_id)?.content||'your post').slice(0,70));
+   const copy={
+    follow:{icon:'＋',title:name+' followed you',detail:'@'+handle+' is now following your profile.'},
+    like:{icon:'♥',title:name+' liked your post',detail:snippet},
+    comment:{icon:'▢',title:name+' commented on your post',detail:snippet},
+    message:{icon:'✉',title:'New message from '+name,detail:'Open Messages to read the message.'}
+   }[e.kind]||{icon:'•',title:'New activity',detail:'You have a new notification.'};
+   return '<article class="notification-item '+(e.read_at?'is-read':'is-unread')+'"><div class="notification-icon">'+copy.icon+'</div><div class="notification-copy"><b>'+copy.title+'</b><p>'+copy.detail+'</p><small>'+new Date(e.created_at).toLocaleString()+'</small></div>'+(e.read_at?'':'<button class="notification-mark-read" type="button" data-notification-read="'+e.id+'">Mark read</button>')+'</article>';
+  }).join('')||'<div class="empty-state">No notifications yet. New followers, likes, comments and messages will appear here.</div>';
+  await loadNotificationBadge();
+ }catch(error){box.innerHTML='<div class="empty-state">Notifications could not be loaded: '+escapeHTML(error.message)+'</div>'; }
 }
 async function loadStories(){
  const strip=$('#stories-strip');
@@ -828,6 +834,8 @@ async function init(){
   $('#message-open').addEventListener('click',openChatByUsername);
   $('#message-inbox-list').addEventListener('click',async event=>{const button=event.target.closest('[data-chat-peer]');if(!button)return;const {data,error}=await supabase.from('profiles').select('id,full_name,username').eq('id',button.dataset.chatPeer).maybeSingle();if(error||!data){message($('#message-status'),error?.message||'Member not found.',true);return;}await selectChatPeer(data);});
   $('#refresh-notifications').addEventListener('click',loadNotifications);
+  $('#mark-all-notifications-read').addEventListener('click',markAllNotificationsRead);
+  $('#notification-list').addEventListener('click',event=>{const button=event.target.closest('[data-notification-read]');if(button)markNotificationRead(button.dataset.notificationRead);});
   $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
   $('#live-start').addEventListener('click',startLive);
   $('#live-refresh').addEventListener('click',loadLiveRooms);
@@ -850,10 +858,12 @@ async function init(){
   $('#live-reactions').addEventListener('click',event=>{const button=event.target.closest('[data-live-reaction]');if(button)sendLiveReaction(button.dataset.liveReaction);});
   $('#live-gifts').addEventListener('click',event=>{const button=event.target.closest('[data-live-gift]');if(button)sendLiveGift(button.dataset.liveGift);});
   $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
-  window.addEventListener('beforeunload',()=>{liveLocalTracks.forEach(track=>track.stop());liveRoom?.disconnect();if(messageRealtimeChannel)supabase.removeChannel(messageRealtimeChannel);});
+  window.addEventListener('beforeunload',()=>{liveLocalTracks.forEach(track=>track.stop());liveRoom?.disconnect();if(messageRealtimeChannel)supabase.removeChannel(messageRealtimeChannel);if(notificationRealtimeChannel)supabase.removeChannel(notificationRealtimeChannel);});
   $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
   $('#message-form').addEventListener('submit',sendChatMessage);
   messageRealtimeChannel=supabase.channel('member-direct-messages-'+currentUser.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages',filter:'recipient_id=eq.'+currentUser.id},payload=>{loadMessageInbox();if(chatPeer&&payload.new.sender_id===chatPeer.id&&!$('#view-messages').hidden)loadChat();if(!$('#view-notifications').hidden)loadNotifications();}).subscribe();
+  notificationRealtimeChannel=supabase.channel('member-notifications-'+currentUser.id).on('postgres_changes',{event:'*',schema:'public',table:'notifications',filter:'recipient_id=eq.'+currentUser.id},()=>{loadNotificationBadge();if(!$('#view-notifications').hidden)loadNotifications();}).subscribe();
+  loadNotificationBadge();
   $('#post-media').addEventListener('change',event=>{
     selectedFile=event.target.files?.[0]||null;const preview=$('#media-preview');preview.innerHTML='';preview.hidden=!selectedFile;
     if(selectedFile){const url=URL.createObjectURL(selectedFile);const element=document.createElement(selectedFile.type.startsWith('video/')?'video':'img');element.src=url;if(element.tagName==='VIDEO')element.controls=true;preview.append(element);}
