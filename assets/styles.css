@@ -84,3 +84,8 @@ button,a{touch-action:manipulation}
 .live-chat-form{display:flex;gap:8px;margin-top:9px}
 .live-chat-form input{flex:1;min-width:0;border:1px solid #e8e1f1;border-radius:9px;padding:10px;font:inherit;font-size:12px}
 .live-chat-form button:disabled,.live-chat-form input:disabled{opacity:.55}
+
+.live-host-controls{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.live-host-controls[hidden]{display:none}
+.live-host-controls button{border:1px solid #e8e1f1;border-radius:9px;background:#f8f5ff;color:#6542c3;padding:9px 13px;font:700 11px 'DM Sans';cursor:pointer}
+.live-host-controls button[aria-pressed="false"]{background:#fff1f2;border-color:#ffd5da;color:#bd344b}
