@@ -80,6 +80,7 @@ let editorVoiceStream = null;
 let editorVoiceChunks = [];
 let editorVoiceBlob = null;
 let chatPeer = null;
+let chatLoadRequest = 0;
 let chatPoll = null;
 let messageRealtimeChannel = null;
 let notificationRealtimeChannel = null;
@@ -831,18 +832,20 @@ async function saveNotificationPreferences(event){
   event.preventDefault();
   const form=event.currentTarget,button=form.querySelector('button[type="submit"]');
   button.disabled=true;
-  const values={
-    user_id:currentUser.id,
-    follow_enabled:form.elements.follow_enabled.checked,
-    like_enabled:form.elements.like_enabled.checked,
-    comment_enabled:form.elements.comment_enabled.checked,
-    message_enabled:form.elements.message_enabled.checked,
-    updated_at:new Date().toISOString()
-  };
-  const {error}=await supabase.from('notification_preferences').upsert(values,{onConflict:'user_id'});
-  if(error)message($('#notification-preferences-status'),'Could not save preferences: '+error.message,true);
-  else message($('#notification-preferences-status'),'Notification preferences saved.');
-  button.disabled=false;
+  try{
+    const values={
+      user_id:currentUser.id,
+      follow_enabled:form.elements.follow_enabled.checked,
+      like_enabled:form.elements.like_enabled.checked,
+      comment_enabled:form.elements.comment_enabled.checked,
+      message_enabled:form.elements.message_enabled.checked,
+      updated_at:new Date().toISOString()
+    };
+    const {error}=await supabase.from('notification_preferences').upsert(values,{onConflict:'user_id'});
+    if(error)throw error;
+    message($('#notification-preferences-status'),'Notification preferences saved.');
+  }catch(error){message($('#notification-preferences-status'),'Could not save preferences: '+(error.message||'Please try again.'),true);}
+  finally{button.disabled=false;}
 }
 
 async function loadNotificationBadge(){
@@ -973,6 +976,7 @@ async function openChatByUsername(){
  await selectChatPeer(data);
 }
 async function selectChatPeer(peer){
+ chatLoadRequest++;
  if(blockedUserIds.has(peer.id)){message($('#message-status'),'Messaging is unavailable because one of these accounts has blocked the other.',true);return;}
  chatPeer=peer;$('#chat-peer').textContent=(peer.full_name||'DILORA Member')+' · @'+peer.username;
  await loadChat();
@@ -981,8 +985,10 @@ async function selectChatPeer(peer){
 }
 async function loadChat(){
  if(!chatPeer)return;
+ const requestId=++chatLoadRequest,peerId=chatPeer.id;
  const {data,error}=await supabase.from('direct_messages').select('id,sender_id,recipient_id,content,created_at,read_at').or('and(sender_id.eq.'+currentUser.id+',recipient_id.eq.'+chatPeer.id+'),and(sender_id.eq.'+chatPeer.id+',recipient_id.eq.'+currentUser.id+')').order('created_at',{ascending:true}).limit(100);
  const box=$('#chat-list');
+ if(requestId!==chatLoadRequest||chatPeer?.id!==peerId)return;
  if(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
  box.innerHTML=(data||[]).map(m=>'<div class="chat-bubble '+(m.sender_id===currentUser.id?'mine':'theirs')+'">'+escapeHTML(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small></div>').join('')||'<div class="empty-state">Say hello to start the conversation.</div>';
  box.scrollTop=box.scrollHeight;
@@ -992,10 +998,16 @@ async function loadChat(){
 }
 async function sendChatMessage(event){
  event.preventDefault();if(!chatPeer){message($('#message-status'),'Open a chat with a username first.',true);return;}
- const input=$('#message-text'),content=input.value.trim();if(!content)return;
- const {error}=await supabase.from('direct_messages').insert({sender_id:currentUser.id,recipient_id:chatPeer.id,content});
- if(error){message($('#message-status'),error.message,true);return;}
- input.value='';message($('#message-status'),'');await loadChat();
+ const form=event.currentTarget,button=form.querySelector('button[type="submit"]'),input=$('#message-text'),content=input.value.trim();
+ if(!content)return;
+ if(content.length>2000){message($('#message-status'),'Messages must be 2,000 characters or fewer.',true);return;}
+ const recipientId=chatPeer.id;button.disabled=true;
+ try{
+  const {error}=await supabase.from('direct_messages').insert({sender_id:currentUser.id,recipient_id:recipientId,content});
+  if(error)throw error;
+  input.value='';message($('#message-status'),'');if(chatPeer?.id===recipientId)await loadChat();
+ }catch(error){message($('#message-status'),error.message||'Message could not be sent.',true);}
+ finally{button.disabled=false;}
 }
 
 
