@@ -148,9 +148,9 @@ async function handleFollowBackClick(event){
  const button=event.target.closest('[data-follow-back]');if(!button)return;
  const id=button.dataset.followBack;if(!id||id===currentUser.id)return;
  button.disabled=true;
- const {error}=await supabase.from('follows').insert({follower_id:currentUser.id,following_id:id});
- if(error&&error.code!=='23505'){message($('#friends-status'),error.message,true);button.disabled=false;return;}
- await loadFollowing();await loadFollowers();message($('#friends-status'),'You followed this creator back.');
+ const {data,error}=await supabase.rpc('request_to_follow',{p_recipient:id});
+ if(error){message($('#friends-status'),error.message,true);button.disabled=false;return;}
+ await loadFollowing();await loadFollowRequests();await loadFollowers();message($('#friends-status'),data==='requested'?'Follow-back request sent.':'You followed this creator back.');
 }
 async function loadSafetyLists(){
   const [outgoing,incoming,mutes]=await Promise.all([
@@ -1752,7 +1752,7 @@ async function init(){
   $('#live-start').addEventListener('click',startLive);
   $('#live-screen-like').addEventListener('click',()=>sendLiveReaction('❤️'));
   $('#live-screen-emoji').addEventListener('click',()=>sendLiveReaction('😍'));
-  $('#live-screen-follow').addEventListener('click',async()=>{if(!liveHostId||liveIsHost)return;const b=$('#live-screen-follow');b.disabled=true;try{if(!followingIds.has(liveHostId)){const {error}=await supabase.from('follows').insert({follower_id:currentUser.id,following_id:liveHostId});if(error&&error.code!=='23505')throw error;await loadFollowing();}b.textContent='✓ Following';}catch(e){message($('#live-status'),e.message,true);}finally{b.disabled=false;}});
+  $('#live-screen-follow').addEventListener('click',async()=>{if(!liveHostId||liveIsHost)return;const b=$('#live-screen-follow');b.disabled=true;try{if(!followingIds.has(liveHostId)){const {data,error}=await supabase.rpc('request_to_follow',{p_recipient:liveHostId});if(error)throw error;await loadFollowing();b.textContent=data==='requested'?'Request sent':'✓ Following';}}catch(e){message($('#live-status'),e.message,true);}finally{b.disabled=false;}});
   $('#live-screen-share').addEventListener('click',async()=>{const url=location.origin+location.pathname+'?live='+encodeURIComponent(liveRoomName||'');try{if(navigator.share)await navigator.share({title:'DILORA LIVE',text:'Join this live stream on DILORA LIVE',url});else{await navigator.clipboard.writeText(url);message($('#live-status'),'Live link copied.');}}catch(e){if(e?.name!=='AbortError')message($('#live-status'),'Could not share this live link.',true);}});
   $('#live-screen-gift').addEventListener('click',()=>{$('#live-screen-gift-menu').hidden=!$('#live-screen-gift-menu').hidden;});
   $('#live-screen-gift-menu').addEventListener('click',event=>{const b=event.target.closest('[data-screen-gift]');if(!b)return;sendLiveGift(b.dataset.screenGift);$('#live-screen-gift-menu').hidden=true;});
