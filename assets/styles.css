@@ -303,3 +303,12 @@ button,a{touch-action:manipulation}
 #notification-preferences-form>label span{display:grid;gap:3px}#notification-preferences-form>label b{font-size:12px}#notification-preferences-form>label small{font-size:10px;color:var(--muted)}
 #notification-preferences-form input[type=checkbox]{width:19px;height:19px;accent-color:#7654dc;flex:0 0 auto}#notification-preferences-form button{justify-self:start;margin-top:12px}
 @media(max-width:520px){.notification-settings{padding:12px}}
+
+
+/* Creator Studio Pro analytics */
+.studio-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:15px;margin:16px 0}
+.studio-toolbar>div{display:grid;gap:3px;flex:1;min-width:170px}.studio-toolbar>div b{font-size:13px}.studio-toolbar>div small,.studio-toolbar>label{font-size:11px;color:var(--muted)}
+.studio-toolbar select{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff;color:var(--ink);font:600 12px 'DM Sans'}
+.studio-activity-chart{display:flex;align-items:stretch;gap:8px;min-height:150px;padding:14px 5px 4px;border-bottom:1px solid var(--line)}
+.studio-chart-group{display:flex;flex:1;min-width:0;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px}.studio-chart-bars{height:116px;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:3px;border-bottom:1px solid #e9e4f0}.studio-chart-bars i{display:block;width:min(24%,15px);min-height:3px;border-radius:5px 5px 0 0}.legend-post{background:#8a68e8}.legend-like{background:#e66c9a}.legend-comment{background:#39a99a}.studio-chart-group small{font-size:9px;color:var(--muted);white-space:nowrap}.studio-chart-legend{display:flex;gap:16px;justify-content:center;margin-top:12px}.studio-chart-legend span{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted)}.studio-chart-legend i{width:8px;height:8px;border-radius:3px;display:inline-block}
+@media(max-width:520px){.studio-toolbar{align-items:stretch}.studio-toolbar>div{flex-basis:100%}.studio-toolbar select{flex:1}.studio-toolbar .button{flex:1}}
