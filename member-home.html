@@ -27,6 +27,7 @@
       <button class="social-nav-item" data-view="profile">♡ <span>My Profile</span></button>
       <button class="social-nav-item" data-view="studio">▥ <span>Creator Studio</span></button>
       <button class="social-nav-item" data-view="marketplace">▧ <span>Marketplace</span></button>
+      <button class="social-nav-item" data-view="brand-hub">✦ <span>Brand Collaborations</span></button>
       <button class="social-nav-item" data-view="communities">♧ <span>Communities</span></button>
       <button class="social-nav-item" data-view="live">● <span>Live Streaming</span></button>
     </nav>
@@ -193,6 +194,46 @@
  <section class="panel marketplace-panel"><h3>Your Listings</h3><div id="my-marketplace-listings" class="marketplace-listings"><div class="empty-state">Your listings will appear here.</div></div></section>
 </section>
 
+    <section id="view-brand-hub" class="social-view" hidden>
+      <div class="section-title"><div><h2>Brand Collaboration Hub</h2><p>Find sponsorship opportunities, connect with brands and grow your creator journey.</p></div><button class="button button-small" id="brand-hub-refresh" type="button">Refresh</button></div>
+      <div class="brand-hub-intro"><strong>Every DILORA member can apply as a creator.</strong><span>Campaign selection is made by the brand. DILORA does not guarantee sponsorship or payment.</span></div>
+      <div class="community-layout">
+        <section class="panel community-panel"><h3>Brand / Business Profile</h3><p class="studio-note">Brands can apply for a profile. DILORA admin review is required before campaigns can be published.</p>
+          <form id="brand-profile-form" class="marketplace-form">
+            <label>Brand name<input id="brand-name" maxlength="120" required placeholder="Your brand name"></label>
+            <label>Category<input id="brand-category" maxlength="80" required placeholder="e.g. Fashion, Food, Technology"></label>
+            <label>About the brand<textarea id="brand-description" maxlength="2000" rows="3" placeholder="Tell creators about your brand"></textarea></label>
+            <label>Website<input id="brand-website" type="url" maxlength="250" placeholder="https://example.com"></label>
+            <label>Location<input id="brand-location" maxlength="100" placeholder="City, State"></label>
+            <label>Contact email<input id="brand-contact-email" type="email" maxlength="160" placeholder="Partnership contact email"></label>
+            <button class="button button-small" type="submit">Submit / Update Brand Profile</button><p id="brand-profile-status" class="inline-status" aria-live="polite"></p>
+          </form><div id="brand-profile-state" class="marketplace-review-note">No brand profile submitted yet.</div>
+        </section>
+        <section class="panel community-panel"><h3>Create a Campaign</h3><p class="studio-note">Available after your brand profile is approved. Campaigns are reviewed before creators can see them.</p>
+          <form id="brand-campaign-form" class="marketplace-form">
+            <label>Campaign title<input id="brand-campaign-title" maxlength="140" required minlength="5" placeholder="Campaign name"></label>
+            <label>Category<input id="brand-campaign-category" maxlength="80" required placeholder="e.g. Beauty, Gaming, Education"></label>
+            <label>Campaign brief<textarea id="brand-campaign-brief" maxlength="5000" rows="4" required minlength="20" placeholder="What are you looking for from creators?"></textarea></label>
+            <label>Expected deliverables<textarea id="brand-campaign-deliverables" maxlength="2000" rows="2" placeholder="e.g. 1 reel, 2 stories"></textarea></label>
+            <label>Budget / reward information<input id="brand-campaign-budget" maxlength="100" placeholder="e.g. Discuss with brand / Product exchange"></label>
+            <label>Creator requirements<textarea id="brand-campaign-requirements" maxlength="1500" rows="2" placeholder="Audience, skills or content requirements"></textarea></label>
+            <label>Location<input id="brand-campaign-location" maxlength="100" placeholder="Any location / Remote"></label>
+            <label>Application deadline<input id="brand-campaign-deadline" type="date"></label>
+            <button class="button button-small" type="submit">Submit Campaign for Review</button><p id="brand-campaign-status" class="inline-status" aria-live="polite"></p>
+          </form>
+        </section>
+      </div>
+      <section class="panel community-panel"><h3>Discover Brand Campaigns</h3><div id="brand-campaign-list" class="community-list"><div class="empty-state">Loading campaigns…</div></div></section>
+      <section class="panel community-panel"><h3>My Campaigns & Applications</h3><div id="brand-my-campaigns" class="community-list"></div><div id="brand-my-applications" class="community-list"></div><div id="brand-applicants" class="community-list"></div></section>
+      <section class="panel community-panel"><h3>Creator Support Desk</h3><p class="studio-note">Send a private support request about your account, content, Live, monetization, safety or brand campaigns.</p>
+        <form id="creator-support-form" class="marketplace-form">
+          <label>Topic<select id="creator-support-topic"><option value="account">Account & Login</option><option value="content">Posts & Content</option><option value="live">Live Streaming</option><option value="monetization">Creator Monetization</option><option value="safety">Safety & Privacy</option><option value="brand_campaign">Brand Campaigns</option><option value="other">Other</option></select></label>
+          <label>Subject<input id="creator-support-subject" maxlength="140" minlength="5" required placeholder="Short summary"></label>
+          <label>Message<textarea id="creator-support-message" maxlength="4000" minlength="20" rows="3" required placeholder="Describe how we can help"></textarea></label>
+          <button class="button button-small" type="submit">Send Support Request</button><p id="creator-support-status" class="inline-status" aria-live="polite"></p>
+        </form><div id="creator-support-list" class="community-list"></div>
+      </section>
+    </section>
     <section id="view-communities" class="social-view" hidden>
       <div class="section-title"><div><h2>DILORA Communities</h2><p>Groups, creator fan clubs, broadcast channels and community events — all in one place.</p></div><button class="button button-small" id="communities-refresh" type="button">Refresh</button></div>
       <div class="community-layout">
