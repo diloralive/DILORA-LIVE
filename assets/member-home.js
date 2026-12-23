@@ -462,6 +462,7 @@ async function connectLive(roomName, role){
   if(role==='host'){
     liveMicMuted=false;liveCameraOff=false;
     $('#live-host-controls').hidden=false;
+    $('#live-host-moderation').hidden=false;
     refreshLiveParticipants();
     $('#live-mic-toggle').textContent='Mute microphone';$('#live-mic-toggle').setAttribute('aria-pressed','true');
     $('#live-camera-toggle').textContent='Turn camera off';$('#live-camera-toggle').setAttribute('aria-pressed','true');
@@ -469,6 +470,7 @@ async function connectLive(roomName, role){
     message(liveStatus,'You are live! Share the room code so members can join.');
   }else{
     $('#live-host-controls').hidden=true;
+    $('#live-host-moderation').hidden=true;
     refreshLiveParticipants();
     $('#live-room-share').hidden=true;message(liveStatus,'Connected as a viewer.');
   }
@@ -510,7 +512,7 @@ async function leaveLive(){
   setLiveChatEnabled(false);liveIsHost=false;
   const participantList=$('#live-participant-list');if(participantList){participantList.hidden=true;participantList.innerHTML='';}
   const participantCount=$('#live-participant-count');if(participantCount)participantCount.hidden=true;
-  $('#live-host-controls').hidden=true;liveMicMuted=false;liveCameraOff=false;
+  $('#live-host-controls').hidden=true;$('#live-host-moderation').hidden=true;liveMicMuted=false;liveCameraOff=false;
   const chat=$('#live-chat-messages');if(chat)chat.innerHTML='<p class="live-empty">Join a live room to chat.</p>';
   const leave=$('#live-leave');if(leave)leave.disabled=true;
   const share=$('#live-room-share');if(share)share.hidden=true;
