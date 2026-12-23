@@ -294,3 +294,12 @@ button,a{touch-action:manipulation}
 .friend-request-button:disabled{opacity:.65;cursor:default}
 .creator-result .friend-request-button{align-self:center}
 @media(max-width:520px){.friends-summary{gap:6px}.friends-summary>div{padding:10px}.friend-row{align-items:flex-start;flex-wrap:wrap}.friend-actions{width:100%;padding-left:42px}.creator-result .friend-request-button{font-size:10px;padding:7px}}
+
+
+/* Notification preference controls */
+.notification-settings{margin:0 0 16px;padding:16px;border:1px solid var(--line);border-radius:15px;background:#fff}
+.notification-settings h3{margin:0 0 5px;font-size:15px}.notification-settings>div>p{margin:0 0 12px;color:var(--muted);font-size:11px;line-height:1.5}
+#notification-preferences-form{display:grid;gap:0}#notification-preferences-form>label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 2px;border-top:1px solid #eeeaf4;cursor:pointer}
+#notification-preferences-form>label span{display:grid;gap:3px}#notification-preferences-form>label b{font-size:12px}#notification-preferences-form>label small{font-size:10px;color:var(--muted)}
+#notification-preferences-form input[type=checkbox]{width:19px;height:19px;accent-color:#7654dc;flex:0 0 auto}#notification-preferences-form button{justify-self:start;margin-top:12px}
+@media(max-width:520px){.notification-settings{padding:12px}}
