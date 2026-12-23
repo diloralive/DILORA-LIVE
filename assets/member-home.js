@@ -179,7 +179,7 @@ function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
-  if(name==='studio') loadCreatorStudio();
+  if(name==='studio'){loadCreatorStudio();loadGiftEarnings();}
   if(name==='live') loadLiveRooms();
   if(name==='notifications') loadNotifications();
   if(name==='discover') $('#discover-search-input').focus();
@@ -409,6 +409,29 @@ const LIVE_GIFTS={
   star:{name:'Star',emoji:'⭐',coins:100},
   crown:{name:'Crown',emoji:'👑',coins:500}
 };
+async function loadGiftEarnings(){
+  const stats=$('#gift-earnings-stats'), history=$('#gift-earnings-history');
+  if(!currentUser||!stats||!history)return;
+  stats.innerHTML='<div class="studio-stat"><b>…</b><small>Total points</small></div><div class="studio-stat"><b>…</b><small>Gift count</small></div>';
+  history.innerHTML='<tr><td colspan="3">Loading gift history…</td></tr>';
+  try{
+    const [{data:walletData,error:walletError},{data:gifts,error:giftsError,count}]=await Promise.all([
+      supabase.functions.invoke('live-gifts',{body:{action:'wallet'}}),
+      supabase.from('live_gifts').select('id,gift_code,gift_emoji,coins,created_at',{count:'exact'}).eq('receiver_id',currentUser.id).order('created_at',{ascending:false}).limit(25)
+    ]);
+    if(walletError)throw walletError;
+    if(walletData?.error)throw new Error(walletData.error);
+    if(giftsError)throw giftsError;
+    const wallet=walletData?.wallet||{};
+    const points=Number(wallet.received_coins)||0;
+    stats.innerHTML='<div class="studio-stat"><b>'+points.toLocaleString()+'</b><small>Total gift points</small></div><div class="studio-stat"><b>'+(count??(gifts||[]).length)+'</b><small>Gifts received</small></div>';
+    if(!gifts?.length){history.innerHTML='<tr><td colspan="3">No gifts received yet. Start a live stream and share it with your community.</td></tr>';return;}
+    history.innerHTML=gifts.map(gift=>'<tr><td>'+escapeHTML(gift.gift_emoji||'🎁')+' '+escapeHTML(gift.gift_code||'Gift')+'</td><td>'+Number(gift.coins||0).toLocaleString()+'</td><td>'+new Date(gift.created_at).toLocaleString()+'</td></tr>').join('');
+  }catch(error){
+    stats.innerHTML='<div class="studio-stat"><b>—</b><small>Gift points</small></div><div class="studio-stat"><b>—</b><small>Gift count</small></div>';
+    history.innerHTML='<tr><td colspan="3">Could not load gift history: '+escapeHTML(error.message||'Please try again.')+'</td></tr>';
+  }
+}
 async function loadLiveGiftWallet(){
   const balance=$('#live-gift-balance'), received=$('#live-gift-received');
   if(!currentUser)return;
@@ -742,6 +765,7 @@ async function init(){
   $('#report-form').addEventListener('submit',submitReport);
   $('#message-open').addEventListener('click',openChatByUsername);
   $('#refresh-notifications').addEventListener('click',loadNotifications);
+  $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
   $('#live-start').addEventListener('click',startLive);
   $('#live-refresh').addEventListener('click',loadLiveRooms);
   $('#live-discovery').addEventListener('click',event=>{const button=event.target.closest('[data-live-room]');if(button){$('#live-room-code').value=button.dataset.liveRoom;joinLive();}});
