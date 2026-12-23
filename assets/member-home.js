@@ -1211,6 +1211,99 @@ async function leaveLive(){
   if(endingHost)message($('#live-status'),'Your live has ended. All viewers were disconnected.');
 }
 
+
+let activeCommunity=null;
+function communityMsg(id,msg,bad=false){const el=$('#'+id);if(el){el.textContent=msg;el.classList.toggle('error',bad);}}
+function communityCard(space,membership){
+ const joined=membership?.member_status==='active',pending=membership?.member_status==='pending';
+ const role=membership?.member_role||'';
+ const action=joined?'Open':pending?'Request Pending':'Join';
+ return '<article class="community-card"><div class="community-card-top"><span class="community-type">'+escapeHTML(space.space_type.replace('_',' '))+'</span><span class="community-visibility">'+(space.visibility==='private'?'Private':'Public')+'</span></div><h4>'+escapeHTML(space.name)+'</h4><p>'+escapeHTML(space.description||'No description yet.')+'</p><small>'+escapeHTML(space.category||'General')+' · '+Number(space.member_count||0)+' members</small><div class="community-card-actions"><button type="button" class="button button-small" data-community-open="'+space.id+'" '+(!joined?'disabled':'')+'>'+action+'</button>'+(!joined&&!pending?'<button type="button" class="button button-small" data-community-join="'+space.id+'">Join</button>':'')+(role==='owner'?' <span class="community-role">Owner</span>':'')+'</div></article>';
+}
+async function loadCommunities(){
+ const discover=$('#community-discover-list'),mine=$('#community-mine-list');
+ discover.innerHTML='<p class="empty-state">Loading…</p>';mine.innerHTML='<p class="empty-state">Loading…</p>';
+ const [spacesRes,membersRes]=await Promise.all([
+  supabase.from('community_spaces').select('id,owner_id,name,slug,description,category,space_type,visibility,creator_id,status,created_at').eq('status','active').order('created_at',{ascending:false}).limit(100),
+  supabase.from('community_members').select('id,community_id,user_id,member_role,member_status').eq('user_id',currentUser.id)
+ ]);
+ if(spacesRes.error)throw spacesRes.error;if(membersRes.error)throw membersRes.error;
+ const spaces=spacesRes.data||[],members=membersRes.data||[],map=new Map(members.map(m=>[m.community_id,m]));
+ const visible=spaces.filter(s=>s.visibility==='public'||map.has(s.id));
+ const memberIds=visible.map(s=>s.id);
+ let counts={};if(memberIds.length){const {data,error}=await supabase.from('community_members').select('community_id').in('community_id',memberIds).eq('member_status','active');if(error)throw error;(data||[]).forEach(x=>counts[x.community_id]=(counts[x.community_id]||0)+1);}
+ visible.forEach(s=>s.member_count=counts[s.id]||0);
+ discover.innerHTML=visible.length?visible.map(s=>communityCard(s,map.get(s.id))).join(''):'<p class="empty-state">No communities yet. Create the first one!</p>';
+ const mySpaces=spaces.filter(s=>map.has(s.id));
+ mine.innerHTML=mySpaces.length?mySpaces.map(s=>communityCard(s,map.get(s.id))).join(''):'<p class="empty-state">You have not joined any community yet.</p>';
+}
+async function createCommunity(event){
+ event.preventDefault();const button=event.submitter;button.disabled=true;
+ try{
+  const name=$('#community-name').value.trim(),type=$('#community-type').value;
+  let slug=name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,54);
+  slug=(slug.length<3?'community-'+Math.random().toString(36).slice(2,7):slug)+'-'+Math.random().toString(36).slice(2,6);
+  const payload={owner_id:currentUser.id,name,slug,description:$('#community-description').value.trim(),category:$('#community-category').value.trim()||'General',space_type:type,visibility:$('#community-visibility').value,creator_id:type==='fan_club'?currentUser.id:null};
+  const {data,error}=await supabase.from('community_spaces').insert(payload).select('id').single();if(error)throw error;
+  const {error:joinError}=await supabase.from('community_members').insert({community_id:data.id,user_id:currentUser.id,member_role:'owner',member_status:'active'});if(joinError)throw joinError;
+  event.target.reset();communityMsg('community-create-status','Community created successfully.');await loadCommunities();
+ }catch(e){communityMsg('community-create-status',e.message,true);}finally{button.disabled=false;}
+}
+async function joinCommunity(id){
+ const {data:space,error:spaceError}=await supabase.from('community_spaces').select('id,visibility').eq('id',id).single();if(spaceError){communityMsg('community-create-status',spaceError.message,true);return;}
+ const {error}=await supabase.from('community_members').insert({community_id:id,user_id:currentUser.id,member_role:'member',member_status:space.visibility==='public'?'active':'pending'});
+ if(error){communityMsg('community-create-status',error.message,true);return;}
+ await loadCommunities();
+}
+async function openCommunity(id){
+ const {data:space,error}=await supabase.from('community_spaces').select('*').eq('id',id).single();if(error){communityMsg('community-post-status',error.message,true);return;}
+ const {data:membership}=await supabase.from('community_members').select('member_role,member_status').eq('community_id',id).eq('user_id',currentUser.id).maybeSingle();
+ if(!membership||membership.member_status!=='active')return;
+ activeCommunity={...space,...membership};
+ $('#community-detail').hidden=false;$('#community-detail-title').textContent=space.name;$('#community-detail-meta').textContent=space.space_type.replace('_',' ')+' · '+space.visibility+' · '+membership.member_role;
+ $('#community-post-form').hidden=space.space_type==='broadcast'&& !['owner','moderator'].includes(membership.member_role);
+ await Promise.all([loadCommunityPosts(),loadCommunityEvents(),loadCommunityRequests()]);
+ $('#community-detail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function loadCommunityPosts(){
+ const box=$('#community-post-list');box.innerHTML='<p class="empty-state">Loading updates…</p>';
+ const {data,error}=await supabase.from('community_posts').select('id,author_id,content,created_at').eq('community_id',activeCommunity.id).order('created_at',{ascending:false}).limit(50);if(error)throw error;
+ const rows=data||[];const ids=[...new Set(rows.map(r=>r.author_id))];let names={};
+ if(ids.length){const {data:profiles}=await supabase.from('profiles').select('id,full_name,username').in('id',ids);(profiles||[]).forEach(p=>names[p.id]=p.full_name||p.username||'Member');}
+ box.innerHTML=rows.length?rows.map(r=>'<article class="community-post"><b>'+escapeHTML(names[r.author_id]||'Member')+'</b><small>'+new Date(r.created_at).toLocaleString()+'</small><p>'+escapeHTML(r.content)+'</p></article>').join(''):'<p class="empty-state">No updates yet. Start the conversation.</p>';
+}
+async function loadCommunityRequests(){
+ const box=$('#community-pending-requests');
+ if(!['owner','moderator'].includes(activeCommunity.member_role)||activeCommunity.visibility!=='private'){box.innerHTML='';return;}
+ const {data,error}=await supabase.from('community_members').select('id,user_id,member_status').eq('community_id',activeCommunity.id).eq('member_status','pending');if(error)throw error;
+ const rows=data||[];box.innerHTML=rows.length?'<h4>Join requests</h4>'+rows.map(r=>'<div class="community-request"><span>'+escapeHTML(r.user_id.slice(0,8))+'… requested to join</span><button type="button" class="button button-small" data-community-approve="'+r.id+'">Approve</button></div>').join(''):'';
+}
+async function loadCommunityEvents(){
+ const box=$('#community-event-list');box.innerHTML='<p class="empty-state">Loading events…</p>';
+ const {data,error}=await supabase.from('community_events').select('id,title,description,starts_at,location,event_mode,host_id').eq('community_id',activeCommunity.id).order('starts_at',{ascending:true}).limit(50);if(error)throw error;
+ const rows=data||[];const ids=rows.map(x=>x.id);let counts={};
+ if(ids.length){const {data:rsvps}=await supabase.from('community_event_rsvps').select('event_id,response').in('event_id',ids);(rsvps||[]).forEach(x=>{counts[x.event_id]??={going:0,interested:0};counts[x.event_id][x.response]++;});}
+ box.innerHTML=rows.length?rows.map(e=>'<article class="community-post"><b>'+escapeHTML(e.title)+'</b><small>'+new Date(e.starts_at).toLocaleString()+' · '+escapeHTML(e.event_mode)+'</small><p>'+escapeHTML(e.description||'')+'</p><p>'+escapeHTML(e.location||'')+' · '+(counts[e.id]?.going||0)+' going · '+(counts[e.id]?.interested||0)+' interested</p><button type="button" class="button button-small" data-event-rsvp="'+e.id+'" data-response="going">I’m going</button> <button type="button" class="button button-small" data-event-rsvp="'+e.id+'" data-response="interested">Interested</button></article>').join(''):'<p class="empty-state">No events scheduled yet.</p>';
+}
+async function publishCommunityPost(event){
+ event.preventDefault();if(!activeCommunity)return;const button=event.submitter;button.disabled=true;
+ const content=$('#community-post-content').value.trim();const {error}=await supabase.from('community_posts').insert({community_id:activeCommunity.id,author_id:currentUser.id,content});
+ if(error)communityMsg('community-post-status',error.message,true);else{event.target.reset();communityMsg('community-post-status','Update published.');await loadCommunityPosts();}button.disabled=false;
+}
+async function createCommunityEvent(event){
+ event.preventDefault();if(!activeCommunity)return;const button=event.submitter;button.disabled=true;
+ try{const starts=new Date($('#community-event-time').value);if(!Number.isFinite(starts.getTime())||starts<=new Date())throw new Error('Please choose a future date and time.');
+ const {error}=await supabase.from('community_events').insert({community_id:activeCommunity.id,host_id:currentUser.id,title:$('#community-event-title').value.trim(),description:$('#community-event-description').value.trim(),starts_at:starts.toISOString(),event_mode:$('#community-event-mode').value,location:$('#community-event-location').value.trim()});if(error)throw error;
+ event.target.reset();communityMsg('community-event-status','Event created.');await loadCommunityEvents();
+ }catch(e){communityMsg('community-event-status',e.message,true);}finally{button.disabled=false;}
+}
+async function approveCommunityRequest(id){
+ const {error}=await supabase.from('community_members').update({member_status:'active',member_role:'member'}).eq('id',id);if(error)communityMsg('community-post-status',error.message,true);else await loadCommunityRequests();
+}
+async function rsvpCommunityEvent(id,response){
+ const {error}=await supabase.from('community_event_rsvps').upsert({event_id:id,user_id:currentUser.id,response},{onConflict:'event_id,user_id'});if(error)communityMsg('community-event-status',error.message,true);else await loadCommunityEvents();
+}
+
 async function init(){
   const {data:{session}}=await supabase.auth.getSession();
   if(!session){location.replace('member.html');return;}
@@ -1218,7 +1311,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{await loadProfile();await loadFollowing();await loadSafetyLists();await loadFriendData();await loadFeed();await loadStories();}catch(error){message(status,error.message,true);}
+  try{await loadProfile();await loadFollowing();await loadSafetyLists();await loadFriendData();await loadFeed();await loadStories();await loadCommunities();}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   $('#post-form').addEventListener('submit',publishPost);
   $('#story-close').addEventListener('click',()=>{$('#story-viewer').hidden=true;$('#story-viewer-content').innerHTML='';});
@@ -1330,6 +1423,16 @@ async function init(){
     else{message($('#profile-status'),'Profile updated successfully.');await loadProfile();runCreatorSearch($('#discover-search-input').value);}
     button.disabled=false;
   });
+
+  $('#community-create-form').addEventListener('submit',createCommunity);
+  $('#communities-refresh').addEventListener('click',loadCommunities);
+  $('#community-discover-list').addEventListener('click',event=>{const join=event.target.closest('[data-community-join]');const open=event.target.closest('[data-community-open]');if(join)joinCommunity(join.dataset.communityJoin);if(open)openCommunity(open.dataset.communityOpen);});
+  $('#community-mine-list').addEventListener('click',event=>{const join=event.target.closest('[data-community-join]');const open=event.target.closest('[data-community-open]');if(join)joinCommunity(join.dataset.communityJoin);if(open)openCommunity(open.dataset.communityOpen);});
+  $('#community-post-form').addEventListener('submit',publishCommunityPost);
+  $('#community-event-form').addEventListener('submit',createCommunityEvent);
+  $('#community-pending-requests').addEventListener('click',event=>{const b=event.target.closest('[data-community-approve]');if(b)approveCommunityRequest(b.dataset.communityApprove);});
+  $('#community-event-list').addEventListener('click',event=>{const b=event.target.closest('[data-event-rsvp]');if(b)rsvpCommunityEvent(b.dataset.eventRsvp,b.dataset.response);});
+  $('#community-detail-close').addEventListener('click',()=>{$('#community-detail').hidden=true;activeCommunity=null;});
   $('#business-profile-form').addEventListener('submit',saveBusinessProfile);\n  $('#marketplace-listing-form').addEventListener('submit',createMarketplaceListing);\n  $('#marketplace-refresh').addEventListener('click',loadMarketplace);\n  $('#member-logout').addEventListener('click',async()=>{const button=$('#member-logout');button.disabled=true;const {error}=await supabase.auth.signOut();if(error){message(status,error.message,true);button.disabled=false;}else location.replace('member.html');});
 }
 init();
