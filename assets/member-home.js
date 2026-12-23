@@ -17,6 +17,8 @@ let liveLocalTracks = [];
 let liveMicMuted = false;
 let liveCameraOff = false;
 let liveIsHost = false;
+let liveHostId = null;
+let liveGiftWallet = {coins:0,received_coins:0};
 
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
@@ -401,6 +403,54 @@ function addLiveSystemMessage(text){
   while(list.querySelectorAll('.live-chat-message,.live-chat-system').length>100)list.firstElementChild?.remove();
   list.scrollTop=list.scrollHeight;
 }
+const LIVE_GIFTS={
+  rose:{name:'Rose',emoji:'🌹',coins:10},
+  heart:{name:'Heart',emoji:'💝',coins:50},
+  star:{name:'Star',emoji:'⭐',coins:100},
+  crown:{name:'Crown',emoji:'👑',coins:500}
+};
+async function loadLiveGiftWallet(){
+  const balance=$('#live-gift-balance'), received=$('#live-gift-received');
+  if(!currentUser)return;
+  const {data,error}=await supabase.rpc('get_live_gift_wallet');
+  if(error){if(balance)balance.textContent='Gift wallet unavailable';return;}
+  const wallet=Array.isArray(data)?data[0]:data;
+  if(!wallet)return;
+  liveGiftWallet={coins:Number(wallet.coins)||0,received_coins:Number(wallet.received_coins)||0};
+  if(balance)balance.textContent=liveIsHost?'Your gift points: '+liveGiftWallet.received_coins:'Your coins: '+liveGiftWallet.coins;
+  if(received&&liveIsHost){received.hidden=false;received.textContent='Total gift points received: '+liveGiftWallet.received_coins+' (not cash / not withdrawable).';}
+}
+function showLiveGift(emoji,name){
+  const stage=$('#live-stage');if(!stage)return;
+  const gift=document.createElement('div');gift.className='live-gift-float';
+  const icon=document.createElement('strong');icon.textContent=emoji;
+  const label=document.createElement('span');label.textContent=(name||'A viewer')+' sent a gift';
+  gift.append(icon,label);stage.append(gift);
+  window.setTimeout(()=>gift.remove(),2600);
+}
+async function sendLiveGift(code){
+  const gift=LIVE_GIFTS[code];
+  if(!gift||!liveRoom||!liveHostId||liveIsHost)return;
+  const statusNode=$('#live-gift-status');
+  if(liveGiftWallet.coins<gift.coins){message(statusNode,'Not enough coins for this gift.',true);return;}
+  const buttons=document.querySelectorAll('#live-gifts [data-live-gift]');
+  buttons.forEach(button=>button.disabled=true);
+  try{
+    const {data,error}=await supabase.rpc('send_live_gift',{p_receiver_id:liveHostId,p_room_name:'dilora-'+liveHostId,p_gift_code:code});
+    if(error)throw error;
+    const result=Array.isArray(data)?data[0]:data;
+    if(!result?.success)throw new Error('Gift could not be sent.');
+    liveGiftWallet.coins=Number(result.balance);
+    const balance=$('#live-gift-balance');if(balance)balance.textContent='Your coins: '+liveGiftWallet.coins;
+    message(statusNode,gift.emoji+' '+gift.name+' sent successfully!');
+    showLiveGift(gift.emoji,currentProfile?.username||'You');
+    try{
+      const packet={type:'gift',emoji:gift.emoji,name:currentProfile?.username||'A viewer',gift:gift.name,coins:gift.coins};
+      await liveRoom.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(packet)),{reliable:true,topic:'dilora-live-gifts'});
+    }catch(broadcastError){}
+  }catch(error){message(statusNode,error.message||'Could not send gift.',true);}
+  finally{buttons.forEach(button=>button.disabled=!liveRoom||liveIsHost);}
+}
 const LIVE_REACTIONS=['❤️','👏','😂','🔥','😍'];
 function showLiveReaction(emoji){
   if(!LIVE_REACTIONS.includes(emoji))return;
@@ -421,6 +471,7 @@ async function sendLiveReaction(emoji){
 function setLiveChatEnabled(enabled){
   $('#live-chat-input').disabled=!enabled;$('#live-chat-send').disabled=!enabled;
   document.querySelectorAll('#live-reactions [data-live-reaction]').forEach(button=>{button.disabled=!enabled;});
+  document.querySelectorAll('#live-gifts [data-live-gift]').forEach(button=>{button.disabled=!enabled||liveIsHost;});
 }
 function refreshLiveParticipants(){
   const list=$('#live-participant-list');
@@ -518,6 +569,7 @@ async function connectLive(roomName, role){
       const packet=JSON.parse(new TextDecoder().decode(payload));
       if(topic==='dilora-live-chat'&&packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false,packet.sentAt);
       if(topic==='dilora-live-reactions'&&packet.type==='reaction')showLiveReaction(packet.emoji);
+      if(topic==='dilora-live-gifts'&&packet.type==='gift'&&LIVE_GIFTS[Object.keys(LIVE_GIFTS).find(key=>LIVE_GIFTS[key].emoji===packet.emoji)])showLiveGift(packet.emoji,packet.name);
     }catch{}
   });
   room.on(RoomEvent.TrackUnsubscribed,(track)=>{
@@ -577,8 +629,9 @@ async function connectLive(roomName, role){
   });
   await room.connect(data.url,data.token);
   liveIsHost=role==='host';
+  liveHostId=roomName.startsWith('dilora-')?roomName.slice(7):null;
   updateLiveParticipantCount();
-  $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);
+  $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);await loadLiveGiftWallet();
   let hostMediaNotice='';
   if(role==='host'){
     try{
