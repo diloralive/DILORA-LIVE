@@ -1,3 +1,25 @@
+const signedMediaCache=new Map();
+async function getPrivateMediaUrl(value,bucket){
+ if(!value)return null;
+ const marker='/storage/v1/object/public/'+bucket+'/';
+ let path=value;
+ try{const parsed=new URL(value);const index=parsed.pathname.indexOf(marker);if(index>=0)path=decodeURIComponent(parsed.pathname.slice(index+marker.length));}
+ catch(error){}
+ if(path===value&&value.includes('://'))return value;
+ const key=bucket+'/'+path;
+ const cached=signedMediaCache.get(key);
+ if(cached&&cached.expires>Date.now()+60000)return cached.url;
+ const {data,error}=await supabase.storage.from(bucket).createSignedUrl(path,3600);
+ if(error){console.warn('Private media unavailable:',error.message);return '';}
+ signedMediaCache.set(key,{url:data.signedUrl,expires:Date.now()+3500000});
+ return data.signedUrl;
+}
+async function signPostMedia(post){
+ return {...post,
+  media_url:post.media_url?await getPrivateMediaUrl(post.media_url,'post-media'):null,
+  thumbnail_url:post.thumbnail_url?await getPrivateMediaUrl(post.thumbnail_url,'post-media'):null
+ };
+}
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { Room, RoomEvent, createLocalTracks } from 'https://esm.sh/livekit-client@2.15.6';
 import { Upload as TusUpload } from 'https://esm.sh/tus-js-client@4.3.1';
@@ -148,7 +170,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
   if(savedOnly){const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});if(savedError){container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';return;}const ids=(saved||[]).map(row=>row.post_id);if(!ids.length){container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';return;}query=query.in('id',ids);}
   const {data:posts,error}=await query;
   if(error){container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';return;}
-  postsCache=(posts||[]).filter(post=>!mutedUserIds.has(post.user_id));
+  postsCache=await Promise.all((posts||[]).filter(post=>!mutedUserIds.has(post.user_id)).map(signPostMedia));
   if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';return;}
   const userIds=[...new Set(postsCache.map(post=>post.user_id))];
   const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}] = await Promise.all([
@@ -816,12 +838,13 @@ async function loadStories(){
  const strip=$('#stories-strip');
  const {data,error}=await supabase.from('stories').select('id,user_id,media_url,media_type,caption,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(40);
  if(error){strip.insertAdjacentHTML('beforeend','<small class="story-error">Stories unavailable</small>');return;}
- const ids=[...new Set((data||[]).map(x=>x.user_id))];
+ const signedStories=await Promise.all((data||[]).map(async story=>({...story,media_url:await getPrivateMediaUrl(story.media_url,'stories-media')})));
+ const ids=[...new Set(signedStories.map(x=>x.user_id))];
  const {data:people}=ids.length?await supabase.from('profiles').select('id,full_name,username').in('id',ids):{data:[]};
  const map=new Map((people||[]).map(x=>[x.id,x]));
- strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></small></label>'+(data||[]).map(story=>{const p=map.get(story.user_id)||{};return '<button class="story-item" type="button" data-story="'+story.id+'"><span>'+escapeHTML(initials(p.full_name))+'</span><small>'+escapeHTML(p.username?'@'+p.username:'Member')+'</small></button>';}).join('');
+ strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></small></label>'+signedStories.map(story=>{const p=map.get(story.user_id)||{};return '<button class="story-item" type="button" data-story="'+story.id+'"><span>'+escapeHTML(initials(p.full_name))+'</span><small>'+escapeHTML(p.username?'@'+p.username:'Member')+'</small></button>';}).join('');
  $('#story-file').addEventListener('change',uploadStory);
- strip.querySelectorAll('[data-story]').forEach(button=>button.addEventListener('click',()=>viewStory(data.find(x=>x.id===button.dataset.story),map.get(data.find(x=>x.id===button.dataset.story)?.user_id))));
+ strip.querySelectorAll('[data-story]').forEach(button=>button.addEventListener('click',()=>viewStory(signedStories.find(x=>x.id===button.dataset.story),map.get(signedStories.find(x=>x.id===button.dataset.story)?.user_id))));
 }
 async function uploadStory(event){
  const file=event.target.files?.[0];if(!file)return;
@@ -850,7 +873,7 @@ async function loadReels(){
  const box=$('#reels-list');
  const {data:videos,error}=await supabase.from('posts').select('id,user_id,content,media_url,thumbnail_url,created_at').eq('media_type','video').not('media_url','is',null).order('created_at',{ascending:false}).limit(30);
  if(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
- const visibleVideos=(videos||[]).filter(v=>!mutedUserIds.has(v.user_id));
+ const visibleVideos=await Promise.all((videos||[]).filter(v=>!mutedUserIds.has(v.user_id)).map(signPostMedia));
  if(!visibleVideos.length){box.innerHTML='<div class="empty-state">No Reels to show right now.</div>';return;}
  const {data:profiles}=await supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(visibleVideos.map(v=>v.user_id))]);
  const map=new Map((profiles||[]).map(p=>[p.id,p]));
