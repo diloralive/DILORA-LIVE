@@ -8,6 +8,7 @@ let currentUser = null;
 let currentProfile = null;
 let postsCache = [];
 let followingIds = new Set();
+let bookmarkedPostIds = new Set();
 let selectedFile = null;
 let chatPeer = null;
 let chatPoll = null;
@@ -54,28 +55,32 @@ async function loadFollowing(){
   if(error) throw error;
   followingIds=new Set((data||[]).map(row=>row.following_id));
 }
-async function loadFeed(target='#feed-list', ownOnly=false){
+async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
   const container=$(target);
   container.innerHTML='<div class="empty-state">Loading posts…</div>';
   let query=supabase.from('posts').select('id,user_id,content,media_url,media_type,created_at').order('created_at',{ascending:false}).limit(50);
   if(ownOnly) query=query.eq('user_id',currentUser.id);
+  if(savedOnly){const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});if(savedError){container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';return;}const ids=(saved||[]).map(row=>row.post_id);if(!ids.length){container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';return;}query=query.in('id',ids);}
   const {data:posts,error}=await query;
   if(error){container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';return;}
   postsCache=posts||[];
   if(!postsCache.length){container.innerHTML='<div class="empty-state"><b>Abhi feed khaali hai.</b><br>Apni pehli post share karke DILORA LIVE ki shuruaat karein!</div>';return;}
   const userIds=[...new Set(postsCache.map(post=>post.user_id))];
-  const [{data:profiles},{data:likes},{data:comments}] = await Promise.all([
+  const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}] = await Promise.all([
     supabase.from('profiles').select('id,full_name,username').in('id',userIds),
     supabase.from('post_likes').select('post_id,user_id').in('post_id',postsCache.map(p=>p.id)),
-    supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postsCache.map(p=>p.id)).order('created_at',{ascending:true})
+    supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postsCache.map(p=>p.id)).order('created_at',{ascending:true}),
+    supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postsCache.map(p=>p.id))
   ]);
   const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
   const likeRows=likes||[], commentRows=comments||[];
+  bookmarkedPostIds=new Set((bookmarks||[]).map(row=>row.post_id));
   container.innerHTML=postsCache.map(post=>{
     const author=profileMap.get(post.user_id)||{full_name:'DILORA Member',username:'member'};
     const postLikes=likeRows.filter(row=>row.post_id===post.id);
     const postComments=commentRows.filter(row=>row.post_id===post.id);
     const liked=postLikes.some(row=>row.user_id===currentUser.id);
+    const saved=bookmarkedPostIds.has(post.id);
     const postUrl=window.location.origin+window.location.pathname+'#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
     const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="metadata" src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
@@ -145,9 +150,11 @@ async function sharePost(button){
 }
 async function handleFeedClick(event){
   const shareButton=event.target.closest('[data-share]');
+  const bookmarkButton=event.target.closest('[data-bookmark]');
   const likeButton=event.target.closest('[data-like]');
   const followButton=event.target.closest('[data-follow]');
   if(shareButton){await sharePost(shareButton);return;}
+  if(bookmarkButton){const postId=bookmarkButton.dataset.bookmark;bookmarkButton.disabled=true;const isSaved=bookmarkedPostIds.has(postId);const result=isSaved?await supabase.from('post_bookmarks').delete().eq('user_id',currentUser.id).eq('post_id',postId):await supabase.from('post_bookmarks').insert({user_id:currentUser.id,post_id:postId});if(result.error){message(status,result.error.message,true);bookmarkButton.disabled=false;}else{message(status,isSaved?'Post removed from Saved Posts.':'Post saved for later.');if(!$('#view-saved').hidden)await loadFeed('#saved-posts',false,true);else await loadFeed(bookmarkButton.closest('#my-posts')?'#my-posts':'#feed-list',bookmarkButton.closest('#my-posts')!==null); }return;}
   const reportPost=event.target.closest('[data-report-post]');
   const reportProfile=event.target.closest('[data-report-profile]');
   if(reportPost){openReportModal('post',reportPost.dataset.reportPost);return;}
@@ -207,6 +214,7 @@ function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
+  if(name==='saved')loadFeed('#saved-posts',false,true);
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();}
   if(name==='live') loadLiveRooms();
   if(name==='notifications'){loadNotifications();loadNotificationBadge();}
