@@ -82,12 +82,12 @@
       return;
     }
     if (event.target.closest('[data-mobile-logout]')) { showDrawer(false); $('#member-logout')?.click(); return; }
-    const reelVideo = event.target.closest('#reels-list .reel-card video');
-    if (reelVideo) {
+    const reelTrigger = event.target.closest('#reels-list .reel-card video, #reels-list .reel-card .reel-open-fullscreen');
+    if (reelTrigger) {
       event.preventDefault();
-      reelOpener = reelVideo;
-      const card = reelVideo.closest('.reel-card');
-      const cards = $$('#reels-list .reel-card');
+      const card = reelTrigger.closest('.reel-card');
+      reelOpener = $('video', card);
+      const cards = $('#reels-list .reel-card');
       openReel(cards.indexOf(card));
       return;
     }
