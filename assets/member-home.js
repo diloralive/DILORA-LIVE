@@ -540,6 +540,75 @@ async function loadMarketplace(){
 async function saveBusinessProfile(event){event.preventDefault();const button=$('#business-save');button.disabled=true;try{const website=$('#business-website').value.trim();if(website&&!safeMarketplaceUrl(website))throw new Error('Website must start with http:// or https://');const payload={owner_id:currentUser.id,business_name:$('#business-name').value.trim(),category:$('#business-category').value.trim(),description:$('#business-description').value.trim(),location:$('#business-location').value.trim(),website,contact_email:$('#business-email').value.trim(),contact_phone:$('#business-phone').value.trim()};if(currentBusinessProfile){const {error}=await supabase.from('business_profiles').update(payload).eq('id',currentBusinessProfile.id);if(error)throw error;}else{const {error}=await supabase.from('business_profiles').insert(payload);if(error)throw error;}marketplaceMessage($('#business-status'),'Business profile saved. It is awaiting admin review.');await loadMarketplace();}catch(error){marketplaceMessage($('#business-status'),error.message,true);}finally{button.disabled=false;}}
 async function createMarketplaceListing(event){event.preventDefault();if(!currentBusinessProfile||currentBusinessProfile.status!=='approved'){marketplaceMessage($('#listing-status'),'Your business must be approved first.',true);return;}const button=event.submitter;button.disabled=true;try{const payload={business_id:currentBusinessProfile.id,owner_id:currentUser.id,title:$('#listing-title').value.trim(),description:$('#listing-description').value.trim(),listing_type:$('#listing-type').value,category:$('#listing-category').value.trim(),price_label:$('#listing-price').value.trim()||'Contact for price',location:$('#listing-location').value.trim(),contact_method:$('#listing-contact').value,status:'pending'};const {error}=await supabase.from('marketplace_listings').insert(payload);if(error)throw error;event.target.reset();marketplaceMessage($('#listing-status'),'Listing submitted. It will appear after admin approval.');await loadMarketplace();}catch(error){marketplaceMessage($('#listing-status'),error.message,true);}finally{button.disabled=false;}}
 
+
+let currentBrandProfile=null;
+function brandHubMsg(id,text,bad=false){const node=$('#'+id);if(node){node.textContent=text;node.classList.toggle('error',bad);}}
+async function loadBrandCollaborationHub(){
+ const campaignBox=$('#brand-campaign-list'),mineBox=$('#brand-my-campaigns'),appsBox=$('#brand-my-applications'),brandAppsBox=$('#brand-applicants'),supportBox=$('#creator-support-list');
+ [campaignBox,mineBox,appsBox,brandAppsBox,supportBox].forEach(n=>{if(n)n.innerHTML='<div class="empty-state">Loading…</div>';});
+ try{
+  const [profileRes,campaignRes,appRes,supportRes]=await Promise.all([
+   supabase.from('brand_profiles').select('*').eq('owner_id',currentUser.id).maybeSingle(),
+   supabase.from('brand_campaigns').select('id,brand_id,owner_id,title,category,brief,deliverables,budget_label,creator_requirements,location,application_deadline,status,created_at').order('created_at',{ascending:false}).limit(100),
+   supabase.from('brand_campaign_applications').select('id,campaign_id,creator_id,pitch,portfolio_url,status,brand_note,created_at').order('created_at',{ascending:false}).limit(100),
+   supabase.from('creator_support_tickets').select('id,topic,subject,message,status,admin_reply,created_at,updated_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30)
+  ]);
+  for(const r of [profileRes,campaignRes,appRes,supportRes])if(r.error)throw r.error;
+  currentBrandProfile=profileRes.data||null;const b=currentBrandProfile;
+  $('#brand-name').value=b?.brand_name||'';$('#brand-category').value=b?.category||'';$('#brand-description').value=b?.description||'';$('#brand-website').value=b?.website||'';$('#brand-location').value=b?.location||'';$('#brand-contact-email').value=b?.contact_email||'';
+  $('#brand-profile-state').textContent=b?('Profile status: '+b.status.toUpperCase()+(b.review_note?' — '+b.review_note:'')):'No brand profile submitted yet.';
+  $('#brand-campaign-form').querySelectorAll('input,textarea,button').forEach(el=>el.disabled=!b||b.status!=='approved');
+  const campaigns=campaignRes.data||[],apps=appRes.data||[];
+  const publicCampaigns=campaigns.filter(c=>c.status==='approved'&&c.owner_id!==currentUser.id);
+  const brandIds=[...new Set(publicCampaigns.map(c=>c.brand_id))];
+  let brands=[];
+  if(brandIds.length){const q=await supabase.from('brand_profiles').select('id,brand_name,category,website,location').in('id',brandIds);if(q.error)throw q.error;brands=q.data||[];}
+  const brandMap=new Map(brands.map(x=>[x.id,x]));
+  const appCampaignIds=new Set(apps.map(a=>a.campaign_id));
+  campaignBox.innerHTML=publicCampaigns.length?publicCampaigns.map(c=>{const brand=brandMap.get(c.brand_id);const applied=appCampaignIds.has(c.id);return '<article class="community-card"><div class="community-card-top"><span>'+escapeHTML(c.category)+'</span><small>'+(c.application_deadline?'Deadline: '+escapeHTML(c.application_deadline):'Open campaign')+'</small></div><h4>'+escapeHTML(c.title)+'</h4><small>By '+escapeHTML(brand?.brand_name||'DILORA Brand')+(brand?.location?' · '+escapeHTML(brand.location):'')+'</small><p>'+escapeHTML(c.brief)+'</p><p><b>Deliverables:</b> '+escapeHTML(c.deliverables||'To be discussed')+'<br><b>Budget / reward:</b> '+escapeHTML(c.budget_label)+'</p><small>'+escapeHTML(c.creator_requirements||'Open to interested creators')+'</small><div class="community-card-actions">'+(applied?'<span class="community-role">Applied</span>':'<button class="button button-small" data-brand-apply="'+c.id+'">Apply as Creator</button>')+'</div></article>';}).join(''):'<div class="empty-state">No approved campaigns are available right now. Check back soon.</div>';
+  const mine=campaigns.filter(c=>c.owner_id===currentUser.id);
+  mineBox.innerHTML=mine.length?'<h4>Your Brand Campaigns</h4>'+mine.map(c=>'<article class="community-card"><div class="community-card-top"><span>'+escapeHTML(c.category)+'</span><span class="community-state">'+escapeHTML(c.status)+'</span></div><h4>'+escapeHTML(c.title)+'</h4><p>'+escapeHTML(c.brief)+'</p>'+(c.review_note?'<small>Review note: '+escapeHTML(c.review_note)+'</small>':'')+'</article>').join(''):'';
+  const myApps=apps.filter(a=>!campaigns.some(c=>c.id===a.campaign_id&&c.owner_id===currentUser.id));
+  appsBox.innerHTML=myApps.length?'<h4>Your Creator Applications</h4>'+myApps.map(a=>{const c=campaigns.find(x=>x.id===a.campaign_id);return '<article class="community-card"><div class="community-card-top"><b>'+escapeHTML(c?.title||'Brand campaign')+'</b><span class="community-state">'+escapeHTML(a.status)+'</span></div><p>'+escapeHTML(a.pitch)+'</p>'+(a.status==='submitted'?'<button class="button button-small" data-brand-withdraw="'+a.id+'">Withdraw application</button>':'')+(a.brand_note?'<small>Brand note: '+escapeHTML(a.brand_note)+'</small>':'')+'</article>';}).join(''):'<p class="empty-state">Your campaign applications will appear here.</p>';
+  const ownedIds=mine.map(c=>c.id);let received=[];
+  if(ownedIds.length){const q=await supabase.from('brand_campaign_applications').select('id,campaign_id,creator_id,pitch,portfolio_url,status,created_at').in('campaign_id',ownedIds).order('created_at',{ascending:false});if(q.error)throw q.error;received=q.data||[];}
+  brandAppsBox.innerHTML=received.length?'<h4>Applications to Your Campaigns</h4>'+received.map(a=>{const c=mine.find(x=>x.id===a.campaign_id);return '<article class="community-card"><div class="community-card-top"><b>'+escapeHTML(c?.title||'Campaign')+'</b><span class="community-state">'+escapeHTML(a.status)+'</span></div><small>Creator ID: '+escapeHTML(a.creator_id.slice(0,8))+'</small><p>'+escapeHTML(a.pitch)+'</p>'+(a.portfolio_url?'<a href="'+escapeHTML(safeMarketplaceUrl(a.portfolio_url))+'" target="_blank" rel="noopener">Open portfolio ↗</a>':'')+'<div class="community-card-actions">'+['shortlisted','accepted','rejected'].map(s=>'<button class="button button-small" data-brand-review="'+a.id+'" data-status="'+s+'">'+s+'</button>').join('')+'</div></article>';}).join(''):'';
+  const tickets=supportRes.data||[];
+  supportBox.innerHTML=tickets.length?tickets.map(t=>'<article class="community-card"><div class="community-card-top"><b>'+escapeHTML(t.subject)+'</b><span class="community-state">'+escapeHTML(t.status)+'</span></div><small>'+escapeHTML(t.topic)+' · '+new Date(t.created_at).toLocaleString()+'</small><p>'+escapeHTML(t.message)+'</p>'+(t.admin_reply?'<div class="marketplace-review-note"><b>DILORA Support:</b> '+escapeHTML(t.admin_reply)+'</div>':'<small>Waiting for support response.</small>')+'</article>').join(''):'<p class="empty-state">No support requests yet.</p>';
+ }catch(error){[campaignBox,mineBox,appsBox,brandAppsBox,supportBox].forEach(n=>{if(n)n.innerHTML='<p class="empty-state">'+escapeHTML(error.message)+'</p>';});}
+}
+async function saveBrandProfile(event){
+ event.preventDefault();const payload={owner_id:currentUser.id,brand_name:$('#brand-name').value.trim(),category:$('#brand-category').value.trim(),description:$('#brand-description').value.trim(),website:safeMarketplaceUrl($('#brand-website').value.trim())||null,location:$('#brand-location').value.trim()||null,contact_email:$('#brand-contact-email').value.trim()||null};
+ const button=event.submitter;button.disabled=true;
+ try{let q;if(currentBrandProfile)q=await supabase.from('brand_profiles').update(payload).eq('id',currentBrandProfile.id);else q=await supabase.from('brand_profiles').insert(payload);if(q.error)throw q.error;brandHubMsg('brand-profile-status','Brand profile submitted. DILORA admin review is pending.');await loadBrandCollaborationHub();}
+ catch(error){brandHubMsg('brand-profile-status',error.message,true);}finally{button.disabled=false;}
+}
+async function createBrandCampaign(event){
+ event.preventDefault();if(!currentBrandProfile||currentBrandProfile.status!=='approved')return;
+ const button=event.submitter;button.disabled=true;
+ const payload={brand_id:currentBrandProfile.id,owner_id:currentUser.id,title:$('#brand-campaign-title').value.trim(),category:$('#brand-campaign-category').value.trim(),brief:$('#brand-campaign-brief').value.trim(),deliverables:$('#brand-campaign-deliverables').value.trim(),budget_label:$('#brand-campaign-budget').value.trim()||'Discuss with brand',creator_requirements:$('#brand-campaign-requirements').value.trim(),location:$('#brand-campaign-location').value.trim()||null,application_deadline:$('#brand-campaign-deadline').value||null,status:'pending'};
+ try{const {error}=await supabase.from('brand_campaigns').insert(payload);if(error)throw error;event.target.reset();brandHubMsg('brand-campaign-status','Campaign submitted for DILORA review.');await loadBrandCollaborationHub();}catch(error){brandHubMsg('brand-campaign-status',error.message,true);}finally{button.disabled=false;}
+}
+async function applyBrandCampaign(id){
+ const pitch=prompt('Tell the brand why you are a good fit (at least 20 characters):');if(!pitch||pitch.trim().length<20)return;
+ const portfolio=prompt('Portfolio link (optional):')||null;
+ const {error}=await supabase.from('brand_campaign_applications').insert({campaign_id:id,creator_id:currentUser.id,pitch:pitch.trim(),portfolio_url:safeMarketplaceUrl(portfolio||'')||null});
+ if(error)brandHubMsg('brand-campaign-status',error.message,true);else{brandHubMsg('brand-campaign-status','Application sent to the brand.');await loadBrandCollaborationHub();}
+}
+async function reviewBrandApplication(id,nextStatus){
+ const {error}=await supabase.from('brand_campaign_applications').update({status:nextStatus}).eq('id',id);
+ if(error)brandHubMsg('brand-campaign-status',error.message,true);else await loadBrandCollaborationHub();
+}
+async function withdrawBrandApplication(id){
+ const {error}=await supabase.from('brand_campaign_applications').update({status:'withdrawn'}).eq('id',id);
+ if(error)brandHubMsg('brand-campaign-status',error.message,true);else await loadBrandCollaborationHub();
+}
+async function submitCreatorSupport(event){
+ event.preventDefault();const button=event.submitter;button.disabled=true;
+ try{const {error}=await supabase.from('creator_support_tickets').insert({user_id:currentUser.id,topic:$('#creator-support-topic').value,subject:$('#creator-support-subject').value.trim(),message:$('#creator-support-message').value.trim()});if(error)throw error;event.target.reset();brandHubMsg('creator-support-status','Your private support request has been sent.');await loadBrandCollaborationHub();}
+ catch(error){brandHubMsg('creator-support-status',error.message,true);}finally{button.disabled=false;}
+}
+
 function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
@@ -548,7 +617,8 @@ function showView(name){
   if(name==='friends'){loadFriendData().then(loadFriendsCenter).catch(error=>message($('#friends-status'),error.message,true));}
   if(name==='safety')loadSafetySettings();
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();loadCreatorGrowth();loadMonetizationPro();loadAcademyHub();}
-  if(name==='marketplace')loadMarketplace();\n  if(name==='live'){loadLiveRooms();loadLiveGuestInvites();loadLiveHighlights();}
+  if(name==='marketplace')loadMarketplace();
+  if(name==='brand-hub')loadBrandCollaborationHub();\n  if(name==='live'){loadLiveRooms();loadLiveGuestInvites();loadLiveHighlights();}
   if(name==='notifications'){loadNotifications();loadNotificationBadge();loadNotificationPreferences();}
   if(name==='messages')loadMessageInbox();
   if(name==='discover'){ $('#discover-search-input').focus(); runCreatorSearch($('#discover-search-input').value); }
@@ -1469,6 +1539,13 @@ async function init(){
 
   $('#academy-refresh').addEventListener('click',loadAcademyHub);
   $('#academy-courses').addEventListener('click',event=>{const b=event.target.closest('[data-academy-complete]');if(b)completeAcademyLesson(b.dataset.academyComplete,b);});
+  $('#brand-profile-form').addEventListener('submit',saveBrandProfile);
+  $('#brand-campaign-form').addEventListener('submit',createBrandCampaign);
+  $('#creator-support-form').addEventListener('submit',submitCreatorSupport);
+  $('#brand-hub-refresh').addEventListener('click',loadBrandCollaborationHub);
+  $('#brand-campaign-list').addEventListener('click',event=>{const b=event.target.closest('[data-brand-apply]');if(b)applyBrandCampaign(b.dataset.brandApply);});
+  $('#brand-my-applications').addEventListener('click',event=>{const b=event.target.closest('[data-brand-withdraw]');if(b)withdrawBrandApplication(b.dataset.brandWithdraw);});
+  $('#brand-applicants').addEventListener('click',event=>{const b=event.target.closest('[data-brand-review]');if(b)reviewBrandApplication(b.dataset.brandReview,b.dataset.status);});
   $('#business-profile-form').addEventListener('submit',saveBusinessProfile);\n  $('#marketplace-listing-form').addEventListener('submit',createMarketplaceListing);\n  $('#marketplace-refresh').addEventListener('click',loadMarketplace);\n  $('#member-logout').addEventListener('click',async()=>{const button=$('#member-logout');button.disabled=true;const {error}=await supabase.auth.signOut();if(error){message(status,error.message,true);button.disabled=false;}else location.replace('member.html');});
 }
 init();
