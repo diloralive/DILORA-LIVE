@@ -41,3 +41,9 @@ button,a{touch-action:manipulation}
 
 /* Creator Studio analytics */
 .studio-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}.studio-stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px #34245b08}.studio-stat b{display:block;font:800 28px Manrope,sans-serif;color:var(--purple);margin-bottom:5px}.studio-stat small{color:var(--muted);font-size:12px;font-weight:700}.studio-panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}.studio-panel h3{font:800 17px Manrope,sans-serif;margin:0 0 12px}.studio-table-wrap{overflow-x:auto}.studio-table{width:100%;border-collapse:collapse;min-width:480px}.studio-table th,.studio-table td{text-align:left;padding:12px 9px;border-bottom:1px solid var(--line);font-size:13px}.studio-table th{font-size:11px;color:var(--muted);text-transform:uppercase}.studio-note{color:var(--muted);font-size:12px;line-height:1.6;margin-top:15px}@media(max-width:650px){.studio-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.studio-stat{padding:14px}.studio-stat b{font-size:24px}}
+
+/* Notifications activity list */
+.notification-list{display:grid;gap:10px;margin-top:16px}
+.notification-item{display:flex;align-items:flex-start;gap:13px;padding:15px;background:#fff;border:1px solid var(--line);border-radius:14px}
+.notification-icon{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:13px;background:#f1ecff;color:var(--purple);font-weight:900;font-size:18px}
+.notification-copy{min-width:0}.notification-copy b{font-size:14px}.notification-copy p{margin:4px 0 5px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.notification-copy small{color:var(--muted);font-size:11px}
