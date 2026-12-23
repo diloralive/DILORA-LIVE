@@ -87,7 +87,7 @@
       event.preventDefault();
       const card = reelTrigger.closest('.reel-card');
       reelOpener = $('video', card);
-      const cards = $('#reels-list .reel-card');
+      const cards = $$('#reels-list .reel-card');
       openReel(cards.indexOf(card));
       return;
     }
