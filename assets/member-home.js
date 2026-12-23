@@ -28,7 +28,7 @@ let liveLocalTracks = [];
 let liveMicMuted = false;
 let liveCameraOff = false;
 let liveIsHost = false;
-let liveHostId = null;
+let liveHostId = null;\nlet liveRoomName = null;\nlet liveRoomRole = null;\nlet liveStartedAt = 0;\nlet liveFeatureChannel = null;
 let liveGiftWallet = {coins:0,received_coins:0};
 let plannerEditingId = null;
 
@@ -415,7 +415,7 @@ function showView(name){
   if(name==='friends'){loadFriendData().then(loadFriendsCenter).catch(error=>message($('#friends-status'),error.message,true));}
   if(name==='safety')loadSafetySettings();
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();loadCreatorGrowth();loadMonetizationPro();}
-  if(name==='live') loadLiveRooms();
+  if(name==='live'){loadLiveRooms();loadLiveGuestInvites();loadLiveHighlights();}
   if(name==='notifications'){loadNotifications();loadNotificationBadge();loadNotificationPreferences();}
   if(name==='messages')loadMessageInbox();
   if(name==='discover'){ $('#discover-search-input').focus(); runCreatorSearch($('#discover-search-input').value); }
@@ -671,7 +671,57 @@ async function submitReport(event){
 
 
 
-async function loadLiveRooms(){
+
+async function loadLiveGuestInvites(){
+ const list=$('#live-invite-list');if(!list||!currentUser)return;
+ try{const {data,error}=await supabase.from('live_guest_invites').select('id,host_id,guest_id,room_name,status,expires_at,created_at').or('host_id.eq.'+currentUser.id+',guest_id.eq.'+currentUser.id).order('created_at',{ascending:false}).limit(20);if(error)throw error;
+ const rows=data||[];const ids=[...new Set(rows.map(x=>x.host_id===currentUser.id?x.guest_id:x.host_id))];const {data:profiles,error:pErr}=ids.length?await supabase.from('profiles').select('id,full_name,username').in('id',ids):{data:[],error:null};if(pErr)throw pErr;const map=new Map((profiles||[]).map(p=>[p.id,p]));
+ list.innerHTML=rows.length?rows.map(x=>{const other=map.get(x.host_id===currentUser.id?x.guest_id:x.host_id)||{};const incoming=x.guest_id===currentUser.id&&x.status==='pending'&&new Date(x.expires_at)>new Date();const actions=incoming?'<button type="button" class="button button-small" data-live-invite-accept="'+x.id+'">Accept & join</button><button type="button" class="button button-small" data-live-invite-decline="'+x.id+'">Decline</button>':x.host_id===currentUser.id&&x.status==='pending'?'<button type="button" class="button button-small" data-live-invite-revoke="'+x.id+'">Cancel</button>':'';return '<article class="live-pro-item"><div><b>'+(x.host_id===currentUser.id?'Invite to @':'Invitation from @')+escapeHTML(other.username||'member')+'</b><small>'+escapeHTML(x.status)+(new Date(x.expires_at)<new Date()&&x.status==='pending'?' · expired':'')+'</small></div><div class="live-pro-actions">'+actions+'</div></article>';}).join(''):'<p class="live-empty">No guest invitations yet.</p>';
+ }catch(error){list.innerHTML='<p class="live-empty">'+escapeHTML(error.message||'Could not load invitations.')+'</p>';}
+}
+async function sendLiveGuestInvite(event){
+ event.preventDefault();const username=$('#live-invite-username').value.trim().replace(/^@/,'').toLowerCase(),button=event.submitter;if(!username||!liveIsHost)return;button.disabled=true;
+ try{const {data:guest,error}=await supabase.from('profiles').select('id,username').eq('username',username).maybeSingle();if(error)throw error;if(!guest){message($('#live-invite-status'),'Member not found.',true);return;}if(guest.id===currentUser.id){message($('#live-invite-status'),'You cannot invite yourself.',true);return;}const {error:insertError}=await supabase.from('live_guest_invites').upsert({host_id:currentUser.id,guest_id:guest.id,room_name:liveRoomName,status:'pending',expires_at:new Date(Date.now()+10*60*1000).toISOString()},{onConflict:'host_id,guest_id'});if(insertError)throw insertError;message($('#live-invite-status'),'Invitation sent to @'+guest.username+'. It expires in 10 minutes.');$('#live-invite-form').reset();await loadLiveGuestInvites();}catch(error){message($('#live-invite-status'),error.message||'Could not send invitation.',true);}finally{button.disabled=false;}
+}
+async function handleLiveInviteAction(event){
+ const accept=event.target.closest('[data-live-invite-accept]'),decline=event.target.closest('[data-live-invite-decline]'),revoke=event.target.closest('[data-live-invite-revoke]');const button=accept||decline||revoke;if(!button)return;button.disabled=true;
+ try{if(accept){const {data:invite,error}=await supabase.from('live_guest_invites').select('room_name').eq('id',accept.dataset.liveInviteAccept).single();if(error)throw error;const {error:updateError}=await supabase.from('live_guest_invites').update({status:'accepted'}).eq('id',accept.dataset.liveInviteAccept);if(updateError)throw updateError;await loadLiveGuestInvites();$('#live-room-code').value=invite.room_name;await connectLive(invite.room_name,'guest');}
+ else{const id=decline?decline.dataset.liveInviteDecline:revoke.dataset.liveInviteRevoke;const status=decline?'declined':'revoked';const {error}=await supabase.from('live_guest_invites').update({status}).eq('id',id);if(error)throw error;await loadLiveGuestInvites();}}
+ catch(error){message($('#live-invite-status'),error.message||'Could not process invitation.',true);button.disabled=false;}
+}
+async function loadLivePolls(roomName=liveRoomName){
+ const list=$('#live-polls-list');if(!list||!roomName)return;const {data:polls,error}=await supabase.from('live_polls').select('id,host_id,question,options,status,created_at').eq('room_name',roomName).order('created_at',{ascending:false}).limit(5);if(error){list.innerHTML='<p class="live-empty">'+escapeHTML(error.message)+'</p>';return;}if(!polls?.length){list.innerHTML='<p class="live-empty">No polls yet.</p>';return;}
+ const ids=polls.map(p=>p.id);const {data:votes,error:vErr}=await supabase.from('live_poll_votes').select('poll_id,voter_id,option_index').in('poll_id',ids);if(vErr){list.innerHTML='<p class="live-empty">'+escapeHTML(vErr.message)+'</p>';return;}const mine=new Set((votes||[]).filter(v=>v.voter_id===currentUser.id).map(v=>v.poll_id));
+ list.innerHTML=polls.map(p=>{const opts=Array.isArray(p.options)?p.options:[];const counts=opts.map((_,i)=>(votes||[]).filter(v=>v.poll_id===p.id&&v.option_index===i).length);const total=counts.reduce((a,b)=>a+b,0);return '<article class="live-pro-item live-poll-item"><b>'+escapeHTML(p.question)+'</b>'+opts.map((o,i)=>'<div class="live-poll-option"><span>'+escapeHTML(o)+'</span><strong>'+counts[i]+'</strong>'+(p.status==='active'&&!mine.has(p.id)&&liveRoomRole==='viewer'?'<button type="button" data-live-poll-vote="'+p.id+'" data-live-option="'+i+'">Vote</button>':'')+'</div>').join('')+'<small>'+total+' vote(s) · '+escapeHTML(p.status)+'</small>'+(p.host_id===currentUser.id&&p.status==='active'?'<button type="button" class="button button-small" data-live-poll-close="'+p.id+'">Close poll</button>':mine.has(p.id)?'<small>You have voted.</small>':'')+'</article>';}).join('');
+}
+async function submitLivePoll(event){
+ event.preventDefault();if(!liveIsHost||!liveRoomName)return;const question=$('#live-poll-question').value.trim(),options=[$('#live-poll-option-a').value.trim(),$('#live-poll-option-b').value.trim()],button=event.submitter;if(!question||options.some(x=>!x))return;button.disabled=true;
+ try{const {error}=await supabase.from('live_polls').insert({host_id:currentUser.id,room_name:liveRoomName,question,options,status:'active'});if(error)throw error;$('#live-poll-form').reset();await loadLivePolls();}catch(error){message($('#live-status'),error.message||'Could not start poll.',true);}finally{button.disabled=false;}
+}
+async function handleLivePollAction(event){
+ const vote=event.target.closest('[data-live-poll-vote]'),close=event.target.closest('[data-live-poll-close]');if(!vote&&!close)return;const button=vote||close;button.disabled=true;
+ try{if(vote){const {error}=await supabase.from('live_poll_votes').insert({poll_id:vote.dataset.livePollVote,voter_id:currentUser.id,option_index:Number(vote.dataset.liveOption)});if(error)throw error;}else{const {error}=await supabase.from('live_polls').update({status:'closed',closed_at:new Date().toISOString()}).eq('id',close.dataset.livePollClose);if(error)throw error;}await loadLivePolls();}catch(error){message($('#live-status'),error.message||'Poll action failed.',true);button.disabled=false;}
+}
+async function loadLiveQuestions(roomName=liveRoomName){
+ const list=$('#live-questions-list');if(!list||!roomName)return;const {data:rows,error}=await supabase.from('live_questions').select('id,asker_id,question,is_answered,created_at').eq('room_name',roomName).order('created_at',{ascending:false}).limit(30);if(error){list.innerHTML='<p class="live-empty">'+escapeHTML(error.message)+'</p>';return;}if(!rows?.length){list.innerHTML='<p class="live-empty">No questions yet.</p>';return;}const ids=[...new Set(rows.map(x=>x.asker_id))];const {data:profiles}=await supabase.from('profiles').select('id,username').in('id',ids);const names=new Map((profiles||[]).map(x=>[x.id,x.username]));list.innerHTML=rows.map(x=>'<article class="live-pro-item"><div><b>@'+escapeHTML(names.get(x.asker_id)||'member')+'</b><p>'+escapeHTML(x.question)+'</p><small>'+(x.is_answered?'Answered':'Waiting for answer')+'</small></div>'+(liveIsHost&&!x.is_answered?'<button type="button" data-live-question-answer="'+x.id+'">Mark answered</button>':'')+'</article>').join('');
+}
+async function submitLiveQuestion(event){
+ event.preventDefault();if(!liveRoomName||!liveRoom)return;const question=$('#live-question-input').value.trim(),button=event.submitter;if(!question)return;button.disabled=true;
+ try{const {error}=await supabase.from('live_questions').insert({host_id:liveHostId,asker_id:currentUser.id,room_name:liveRoomName,question});if(error)throw error;$('#live-question-form').reset();message($('#live-question-status'),'Your question was sent to the host.');await loadLiveQuestions();}catch(error){message($('#live-question-status'),error.message||'Could not send question.',true);}finally{button.disabled=false;}
+}
+async function handleLiveQuestionAction(event){
+ const button=event.target.closest('[data-live-question-answer]');if(!button)return;button.disabled=true;try{const {error}=await supabase.from('live_questions').update({is_answered:true,answered_at:new Date().toISOString()}).eq('id',button.dataset.liveQuestionAnswer);if(error)throw error;await loadLiveQuestions();}catch(error){message($('#live-question-status'),error.message||'Could not update question.',true);button.disabled=false;}
+}
+async function loadLiveHighlights(){
+ const list=$('#live-highlight-list');if(!list||!currentUser)return;const {data,error}=await supabase.from('live_highlight_markers').select('id,label,elapsed_seconds,created_at').eq('host_id',currentUser.id).order('created_at',{ascending:false}).limit(30);if(error){list.innerHTML='<p class="live-empty">'+escapeHTML(error.message)+'</p>';return;}list.innerHTML=(data||[]).map(x=>'<article class="live-pro-item"><b>'+escapeHTML(x.label)+'</b><small>'+Math.floor(x.elapsed_seconds/60)+':'+String(x.elapsed_seconds%60).padStart(2,'0')+' into live</small></article>').join('')||'<p class="live-empty">No highlight markers saved yet.</p>';
+}
+async function markLiveHighlight(){
+ if(!liveIsHost||!liveStartedAt)return;const elapsed=Math.min(7200,Math.floor((Date.now()-liveStartedAt)/1000));const label=prompt('Highlight label (optional):','Highlight moment');if(label===null)return;try{const {error}=await supabase.from('live_highlight_markers').insert({host_id:currentUser.id,room_name:liveRoomName,label:label.trim().slice(0,80)||'Highlight',elapsed_seconds:elapsed});if(error)throw error;message($('#live-highlight-status'),'Highlight marker saved at '+Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0')+'.');await loadLiveHighlights();}catch(error){message($('#live-highlight-status'),error.message||'Could not save highlight.',true);}
+}
+function subscribeLiveFeatures(roomName){
+ if(liveFeatureChannel)supabase.removeChannel(liveFeatureChannel);liveFeatureChannel=supabase.channel('live-pro-'+roomName).on('postgres_changes',{event:'*',schema:'public',table:'live_polls',filter:'room_name=eq.'+roomName},()=>loadLivePolls(roomName)).on('postgres_changes',{event:'*',schema:'public',table:'live_poll_votes'},()=>loadLivePolls(roomName)).on('postgres_changes',{event:'*',schema:'public',table:'live_questions',filter:'room_name=eq.'+roomName},()=>loadLiveQuestions(roomName)).subscribe();
+}
+\nasync function loadLiveRooms(){
   const list=$('#live-discovery');
   if(!list)return;
   list.innerHTML='<p class="live-empty">Checking who is live…</p>';
@@ -995,7 +1045,7 @@ async function connectLive(roomName, role){
     $('#live-host-controls').hidden=true;
     $('#live-host-moderation').hidden=true;
     refreshLiveParticipants();
-    $('#live-room-share').hidden=true;message(liveStatus,'Connected as a viewer.');
+    $('#live-room-share').hidden=true;message(liveStatus,'Connected as a viewer. You can vote in polls and ask questions.');
   }
 }
 async function startLive(){
@@ -1044,7 +1094,7 @@ async function leaveLive(){
   liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
   liveLocalTracks=[];
   if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
-  setLiveChatEnabled(false);liveIsHost=false;liveHostId=null;
+  setLiveChatEnabled(false);liveIsHost=false;liveHostId=null;liveRoomName=null;liveRoomRole=null;liveStartedAt=0;if(liveFeatureChannel){supabase.removeChannel(liveFeatureChannel);liveFeatureChannel=null;}
   const participantList=$('#live-participant-list');if(participantList){participantList.hidden=true;participantList.innerHTML='';}
   const participantCount=$('#live-participant-count');if(participantCount)participantCount.hidden=true;
   $('#live-host-controls').hidden=true;$('#live-mic-toggle').disabled=false;$('#live-camera-toggle').disabled=false;$('#live-host-moderation').hidden=true;liveMicMuted=false;liveCameraOff=false;
@@ -1094,7 +1144,7 @@ async function init(){
   $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
   $('#refresh-friends').addEventListener('click',async()=>{try{await loadFriendData();await loadFriendsCenter();}catch(error){message($('#friends-status'),error.message,true);}});
   ['friend-requests-incoming','friend-requests-outgoing','friends-list'].forEach(id=>$('#'+id).addEventListener('click',async event=>{const button=event.target.closest('[data-friend-action]');if(!button)return;await handleFriendAction(button.dataset.friendAction,button.dataset.friendRequest,null);}));
-  $('#live-start').addEventListener('click',startLive);
+  $('#live-start').addEventListener('click',startLive);\n  $('#live-invite-form').addEventListener('submit',sendLiveGuestInvite);\n  $('#live-invite-list').addEventListener('click',handleLiveInviteAction);\n  $('#live-poll-form').addEventListener('submit',submitLivePoll);\n  $('#live-polls-list').addEventListener('click',handleLivePollAction);\n  $('#live-question-form').addEventListener('submit',submitLiveQuestion);\n  $('#live-questions-list').addEventListener('click',handleLiveQuestionAction);\n  $('#live-highlight-mark').addEventListener('click',markLiveHighlight);
   $('#live-refresh').addEventListener('click',loadLiveRooms);
   $('#live-discovery').addEventListener('click',event=>{const button=event.target.closest('[data-live-room]');if(button){$('#live-room-code').value=button.dataset.liveRoom;joinLive();}});
   $('#live-join').addEventListener('click',joinLive);
