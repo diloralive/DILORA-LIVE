@@ -761,15 +761,12 @@ async function loadCreatorUSDEarnings(){
   history.innerHTML='<tr><td colspan="4">Loading verified earnings…</td></tr>';
   if(note)note.textContent='';
   try{
-    const {data,error}=await supabase.from('creator_earnings').select('id,source,net_amount,currency,status,description,created_at').eq('creator_id',currentUser.id).order('created_at',{ascending:false}).limit(200);
+    const {data,error}=await supabase.rpc('get_creator_usd_earnings_summary');
     if(error)throw error;
-    const rows=data||[];
-    const valid=rows.filter(row=>row.status!=='reversed'&&row.currency==='USD');
-    const sum=statuses=>valid.filter(row=>statuses.includes(row.status)).reduce((total,row)=>total+Number(row.net_amount||0),0);
-    const total=sum(['pending','approved','paid']),approved=sum(['approved']),pending=sum(['pending']),paid=sum(['paid']);
-    stats.innerHTML='<div class="studio-stat"><b>'+money(total)+'</b><small>Total earnings</small></div><div class="studio-stat"><b>'+money(approved)+'</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>'+money(pending)+'</b><small>Pending earnings</small></div><div class="studio-stat"><b>'+money(paid)+'</b><small>Paid to creator</small></div>';
+    const summary=data||{},rows=Array.isArray(summary.history)?summary.history:[];
+    stats.innerHTML='<div class="studio-stat"><b>'+money(summary.total)+'</b><small>Total earnings</small></div><div class="studio-stat"><b>'+money(summary.approved)+'</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>'+money(summary.pending)+'</b><small>Pending earnings</small></div><div class="studio-stat"><b>'+money(summary.paid)+'</b><small>Paid to creator</small></div>';
     const labels={live_gifts:'Live gifts',video_reels:'Video / Reels monetization',ad_revenue:'Ad revenue share',subscriptions:'Creator subscriptions',brand_collaboration:'Brand collaboration',fan_support:'Fan support',creator_bonus:'Creator bonus',other:'Other income'};
-    history.innerHTML=valid.map(row=>'<tr><td>'+escapeHTML(row.description||labels[row.source]||'Creator income')+'</td><td><b>'+money(row.net_amount)+'</b></td><td>'+escapeHTML(row.status==='approved'?'Approved':row.status==='paid'?'Paid':row.status==='pending'?'Pending':'—')+'</td><td>'+new Date(row.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="4">$0.00 — No verified monetization income yet.</td></tr>';
+    history.innerHTML=rows.map(row=>'<tr><td>'+escapeHTML(row.description||labels[row.source]||'Creator income')+'</td><td><b>'+money(row.net_amount)+'</b></td><td>'+escapeHTML(row.status==='approved'?'Approved':row.status==='paid'?'Paid':row.status==='pending'?'Pending':'—')+'</td><td>'+new Date(row.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="4">$0.00 — No verified monetization income yet.</td></tr>';
   }catch(error){
     stats.innerHTML='<div class="studio-stat"><b>$0.00</b><small>Total earnings</small></div><div class="studio-stat"><b>$0.00</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>$0.00</b><small>Pending earnings</small></div><div class="studio-stat"><b>$0.00</b><small>Paid to creator</small></div>';
     history.innerHTML='<tr><td colspan="4">Earnings ledger is temporarily unavailable. Please refresh.</td></tr>';
