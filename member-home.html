@@ -81,6 +81,17 @@
         <section id="live-host-moderation" class="live-host-moderation" hidden><h3>Manage viewers</h3><div id="live-participant-list" class="live-participant-list" hidden></div><h3 class="live-blocked-heading">Blocked viewers</h3><div id="live-blocked-list" class="live-participant-list"><p class="live-empty">No blocked viewers.</p></div></section>
         <div id="live-stage" class="live-stage"><div class="live-placeholder">Your live video will appear here.</div></div>
         <div id="live-reactions" class="live-reactions" aria-label="Send a live reaction"><span>Send a reaction</span><button type="button" data-live-reaction="❤️" aria-label="Send heart reaction">❤️</button><button type="button" data-live-reaction="👏" aria-label="Send applause reaction">👏</button><button type="button" data-live-reaction="😂" aria-label="Send laughing reaction">😂</button><button type="button" data-live-reaction="🔥" aria-label="Send fire reaction">🔥</button><button type="button" data-live-reaction="😍" aria-label="Send love eyes reaction">😍</button></div>
+        <section id="live-gifts" class="live-gifts" aria-label="Send virtual gifts">
+          <div class="live-gifts-heading"><strong>🎁 Send a gift</strong><span id="live-gift-balance">Gift coins: loading…</span></div>
+          <div class="live-gift-options">
+            <button type="button" data-live-gift="rose"><span>🌹</span><b>Rose</b><small>10 coins</small></button>
+            <button type="button" data-live-gift="heart"><span>💝</span><b>Heart</b><small>50 coins</small></button>
+            <button type="button" data-live-gift="star"><span>⭐</span><b>Star</b><small>100 coins</small></button>
+            <button type="button" data-live-gift="crown"><span>👑</span><b>Crown</b><small>500 coins</small></button>
+          </div>
+          <p id="live-gift-status" class="inline-status" aria-live="polite">Starter balance: 500 free virtual coins. These points have no cash value.</p>
+          <p id="live-gift-received" class="inline-status" hidden></p>
+        </section>
         <section class="live-chat-panel" aria-label="Live chat"><h3>Live chat</h3><div id="live-chat-messages" class="live-chat-messages" aria-live="polite"><p class="live-empty">Join a live room to chat.</p></div><form id="live-chat-form" class="live-chat-form"><input id="live-chat-input" maxlength="300" placeholder="Write a message…" autocomplete="off" disabled><button class="button button-small" id="live-chat-send" type="submit" disabled>Send</button></form></section>
       </div>
       <p class="studio-note">Camera and microphone permissions are required to host. Viewers can watch but cannot publish audio or video. Keep your room code private to control who joins.</p>
