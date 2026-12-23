@@ -105,3 +105,57 @@ button,a{touch-action:manipulation}
 .live-unblock-viewer{border-color:#cce7d6;background:#f0fbf4;color:#247343}
 .live-blocked-heading{margin-top:14px!important;padding-top:12px;border-top:1px solid #eeeaf4}
 .live-moderation-actions button:disabled,.live-unblock-viewer:disabled{opacity:.55;cursor:wait}
+
+
+/* DILORA LIVE streaming layout polish */
+#view-live .section-title{margin-bottom:16px}
+#view-live .section-title h2{display:flex;align-items:center;gap:9px}
+#view-live .section-title h2:before{content:"";width:9px;height:9px;border-radius:50%;background:#e83b57;box-shadow:0 0 0 5px #ffe8ed}
+#view-live .live-panel{padding:clamp(12px,2.2vw,22px);box-shadow:0 12px 35px #34245b08}
+#view-live .live-actions>.button{min-height:44px;cursor:pointer}
+#view-live .live-actions #live-start{background:linear-gradient(110deg,#e83b57,#bd2856);box-shadow:0 8px 20px #e83b5730}
+#view-live .live-join input{min-height:44px;font-size:14px;outline:none}
+#view-live .live-join input:focus,#view-live .live-chat-form input:focus{border-color:#9576e9;box-shadow:0 0 0 3px #9576e91a}
+#view-live .inline-status{line-height:1.55;overflow-wrap:anywhere}
+#view-live #live-status{padding:9px 11px;border-radius:10px;background:#f8f5ff}
+#view-live #live-status.error{background:#fff1f2;color:#b4233b}
+#view-live .live-discovery-card{min-width:0;box-shadow:0 4px 14px #34245b06}
+#view-live .live-discovery-card .button{white-space:nowrap;min-height:38px}
+#view-live .live-stage{min-height:clamp(230px,42vw,520px);grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));background:radial-gradient(ellipse at 50% 0%,#30264c,#100d1b 75%);border:1px solid #2d2542}
+#view-live .live-tile{min-height:220px;aspect-ratio:16/9;box-shadow:0 8px 25px #0005}
+#view-live .live-tile video{min-height:220px;object-fit:contain}
+#view-live .live-chat-panel{box-shadow:0 5px 18px #34245b06}
+#view-live .live-chat-messages{overscroll-behavior:contain;scrollbar-width:thin}
+#view-live .live-chat-form input{min-height:44px;font-size:14px}
+#view-live .live-chat-form button{min-width:76px;cursor:pointer}
+#view-live .live-host-controls button,#view-live .live-host-moderation button,#view-live #live-copy-code,#view-live #live-refresh{min-height:40px;cursor:pointer}
+#view-live .live-room-share{border:1px solid #e4d9ff}
+#view-live .live-room-share strong{font-family:monospace;letter-spacing:.3px}
+#view-live .live-host-moderation{background:#fcfbff}
+#view-live .live-participant-row{min-width:0;flex-wrap:wrap}
+#view-live button:focus-visible{outline:3px solid #9b7bed;outline-offset:2px}
+@media(max-width:700px){
+  #view-live .section-title{align-items:flex-start}
+  #view-live .live-panel{border-radius:14px}
+  #view-live .live-actions{display:grid;grid-template-columns:1fr}
+  #view-live .live-actions>.button{width:100%;justify-content:center}
+  #view-live .live-join{display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%;min-width:0}
+  #view-live .live-join .button{min-width:88px;padding-left:12px;padding-right:12px}
+  #view-live .live-discovery{grid-template-columns:1fr}
+  #view-live .live-discovery-card{padding:10px}
+  #view-live .live-room-share{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  #view-live .live-room-share span{grid-column:1/-1}
+  #view-live .live-room-share strong{font-size:11px;overflow-wrap:anywhere;min-width:0}
+  #view-live .live-room-share button{min-height:40px}
+  #view-live .live-stage{min-height:220px;grid-template-columns:minmax(0,1fr);padding:7px}
+  #view-live .live-tile{min-height:190px;aspect-ratio:4/3}
+  #view-live .live-tile video{min-height:190px;max-height:55vh}
+  #view-live .live-chat-panel{padding:11px}
+  #view-live .live-chat-messages{height:min(34vh,260px)}
+}
+@media(max-width:380px){
+  #view-live .live-join{grid-template-columns:1fr}
+  #view-live .live-join .button{width:100%}
+  #view-live .live-room-share{grid-template-columns:1fr}
+  #view-live .live-room-share span{grid-column:auto}
+}
