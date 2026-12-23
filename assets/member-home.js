@@ -510,9 +510,24 @@ async function connectLive(roomName, role){
   liveIsHost=role==='host';
   updateLiveParticipantCount();
   $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);
+  let hostMediaNotice='';
   if(role==='host'){
-    liveLocalTracks=await createLocalTracks({audio:true,video:{facingMode:'user'}});
-    for(const track of liveLocalTracks){await room.localParticipant.publishTrack(track);addTrack(track,room.localParticipant,true);}
+    try{
+      liveLocalTracks=await createLocalTracks({audio:true,video:{facingMode:'user'}});
+    }catch(videoError){
+      try{
+        liveLocalTracks=await createLocalTracks({audio:true,video:false});
+        hostMediaNotice='Camera unavailable or permission denied. You are live with audio only.';
+      }catch(audioError){
+        liveLocalTracks=[];
+        hostMediaNotice='Camera and microphone are unavailable. You joined the room without broadcasting media.';
+      }
+    }
+    for(const track of liveLocalTracks){
+      try{await room.localParticipant.publishTrack(track);addTrack(track,room.localParticipant,true);}
+      catch(publishError){try{track.stop();}catch{};liveLocalTracks=liveLocalTracks.filter(item=>item!==track);}
+    }
+    if(!liveLocalTracks.length&&!hostMediaNotice)hostMediaNotice='Could not start camera or microphone. Check device permissions.';
   }
   $('#live-leave').disabled=false;
   if(role==='host'){
@@ -524,7 +539,7 @@ async function connectLive(roomName, role){
     $('#live-mic-toggle').textContent='Mute microphone';$('#live-mic-toggle').setAttribute('aria-pressed','true');
     $('#live-camera-toggle').textContent='Turn camera off';$('#live-camera-toggle').setAttribute('aria-pressed','true');
     $('#live-room-share').hidden=false;$('#live-room-code-display').textContent=roomName;
-    message(liveStatus,'You are live! Share the room code so members can join.');
+    message(liveStatus,hostMediaNotice||'You are live! Share the room code so members can join.',!!hostMediaNotice);
   }else{
     $('#live-host-controls').hidden=true;
     $('#live-host-moderation').hidden=true;
