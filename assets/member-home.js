@@ -1904,7 +1904,8 @@ async function init(){
   $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
   $('#reel-upload-file').addEventListener('change',uploadReel);
   $('#stories-load-more').addEventListener('click',()=>loadStories(false));
-  $('#story-highlights-refresh').addEventListener('click',loadStoryHighlights);\n  $('#story-highlights-list').addEventListener('click',event=>{const button=event.target.closest('[data-story-highlight]');if(button)openStoryHighlight(button.dataset.storyHighlight);});
+  $('#story-highlights-refresh').addEventListener('click',loadStoryHighlights);
+  $('#story-highlights-list').addEventListener('click',event=>{const button=event.target.closest('[data-story-highlight]');if(button)openStoryHighlight(button.dataset.storyHighlight);});
   $('#reels-load-more').addEventListener('click',()=>loadReels(false));
   $('#feed-refresh').addEventListener('click',async()=>{const b=$('#feed-refresh');b.disabled=true;b.textContent='Refreshing…';try{await loadFeed();}finally{b.disabled=false;b.textContent='↻ Refresh';}});
   $('#reels-refresh').addEventListener('click',async()=>{const b=$('#reels-refresh');b.disabled=true;b.textContent='Refreshing…';try{await loadReels(true);}finally{b.disabled=false;b.textContent='↻ Refresh';}});
