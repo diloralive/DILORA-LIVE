@@ -543,6 +543,14 @@ async function createMarketplaceListing(event){event.preventDefault();if(!curren
 
 let currentBrandProfile=null;
 function brandHubMsg(id,text,bad=false){const node=$('#'+id);if(node){node.textContent=text;node.classList.toggle('error',bad);}}
+async function saveCreatorMatchProfile(event){
+ event.preventDefault();const button=event.submitter;button.disabled=true;
+ const split=v=>v.split(',').map(x=>x.trim()).filter(Boolean).slice(0,12);
+ const payload={user_id:currentUser.id,categories:split($('#creator-match-categories').value),collaboration_types:split($('#creator-match-types').value).slice(0,8),preferred_location:$('#creator-match-location').value.trim()||null,audience_language:$('#creator-match-language').value.trim()||null,portfolio_url:safeMarketplaceUrl($('#creator-match-portfolio').value.trim())||null,about:$('#creator-match-about').value.trim()};
+ try{const {error}=await supabase.from('creator_match_preferences').upsert(payload,{onConflict:'user_id'});if(error)throw error;brandHubMsg('creator-match-status','Your creator match profile has been saved.');await loadBrandCollaborationHub();}
+ catch(error){brandHubMsg('creator-match-status',error.message,true);}finally{button.disabled=false;}
+}
+
 async function loadBrandCollaborationHub(){
  const campaignBox=$('#brand-campaign-list'),mineBox=$('#brand-my-campaigns'),appsBox=$('#brand-my-applications'),brandAppsBox=$('#brand-applicants'),supportBox=$('#creator-support-list');
  [campaignBox,mineBox,appsBox,brandAppsBox,supportBox].forEach(n=>{if(n)n.innerHTML='<div class="empty-state">Loading…</div>';});
@@ -618,7 +626,8 @@ function showView(name){
   if(name==='safety')loadSafetySettings();
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();loadCreatorGrowth();loadMonetizationPro();loadAcademyHub();}
   if(name==='marketplace')loadMarketplace();
-  if(name==='brand-hub')loadBrandCollaborationHub();\n  if(name==='live'){loadLiveRooms();loadLiveGuestInvites();loadLiveHighlights();}
+  if(name==='brand-hub')loadBrandCollaborationHub();
+  if(name==='live'){loadLiveRooms();loadLiveGuestInvites();loadLiveHighlights();}
   if(name==='notifications'){loadNotifications();loadNotificationBadge();loadNotificationPreferences();}
   if(name==='messages')loadMessageInbox();
   if(name==='discover'){ $('#discover-search-input').focus(); runCreatorSearch($('#discover-search-input').value); }
@@ -1539,6 +1548,7 @@ async function init(){
 
   $('#academy-refresh').addEventListener('click',loadAcademyHub);
   $('#academy-courses').addEventListener('click',event=>{const b=event.target.closest('[data-academy-complete]');if(b)completeAcademyLesson(b.dataset.academyComplete,b);});
+  $('#creator-match-form').addEventListener('submit',saveCreatorMatchProfile);
   $('#brand-profile-form').addEventListener('submit',saveBrandProfile);
   $('#brand-campaign-form').addEventListener('submit',createBrandCampaign);
   $('#creator-support-form').addEventListener('submit',submitCreatorSupport);
