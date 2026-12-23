@@ -174,7 +174,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
   if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';return;}
   const userIds=[...new Set(postsCache.map(post=>post.user_id))];
   const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}] = await Promise.all([
-    supabase.from('profiles').select('id,full_name,username').in('id',userIds),
+    supabase.from('profiles').select('id,full_name,username,is_private').in('id',userIds),
     supabase.from('post_likes').select('post_id,user_id').in('post_id',postsCache.map(p=>p.id)),
     supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postsCache.map(p=>p.id)).order('created_at',{ascending:true}),
     supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postsCache.map(p=>p.id))
@@ -195,7 +195,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
     }).join('');
-    return '<article class="feed-post" data-post="'+post.id+'"><div class="post-author"><div class="profile-avatar small">'+escapeHTML(initials(author.full_name))+'</div><div class="post-author-info"><b>'+escapeHTML(author.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(author.username||'member')+' · '+new Date(post.created_at).toLocaleString()+'</small></div>'+(post.user_id!==currentUser.id?'<button class="follow-button '+(followingIds.has(post.user_id)?'following':'')+'" data-follow="'+post.user_id+'">'+(followingIds.has(post.user_id)?'Following':'Follow')+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+post.user_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+post.user_id+'">Block</button>':'')+'</div>'+(post.content?'<p class="post-copy">'+escapeHTML(post.content).replace(/\n/g,'<br>')+'</p>':'')+media+'<div class="post-actions"><button class="post-action '+(liked?'is-liked':'')+'" data-like="'+post.id+'">'+(liked?'♥':'♡')+' <span>'+postLikes.length+'</span> Like</button><span class="post-action-static">▢ '+postComments.length+' Comments</span><button class="post-action" type="button" data-share="'+post.id+'" data-share-text="'+escapeHTML(shareText)+'" data-share-url="'+escapeHTML(postUrl)+'">↗ Share</button><button class="post-action" type="button" data-remix="'+post.id+'">↻ Remix / Duet</button><button class="post-action" type="button" data-report-post="'+post.id+'">⚑ Report</button></div><div class="post-comments">'+commentsMarkup+'</div><form class="comment-form" data-comment="'+post.id+'"><input name="comment" maxlength="1000" placeholder="Write a comment…" required><button type="submit">Send</button></form></article>';
+    return '<article class="feed-post" data-post="'+post.id+'"><div class="post-author"><div class="profile-avatar small">'+escapeHTML(initials(author.full_name))+'</div><div class="post-author-info"><b>'+escapeHTML(author.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(author.username||'member')+' · '+new Date(post.created_at).toLocaleString()+'</small></div>'+(post.user_id!==currentUser.id?'<button class="follow-button '+(followingIds.has(post.user_id)?'following':'')+'" data-follow="'+post.user_id+'">'+(followingIds.has(post.user_id)?'Following':followRequestPendingIds.has(post.user_id)?'Cancel Request':profileMap.get(post.user_id)?.is_private?'Request to Follow':'Follow')+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+post.user_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+post.user_id+'">Block</button>':'')+'</div>'+(post.content?'<p class="post-copy">'+escapeHTML(post.content).replace(/\n/g,'<br>')+'</p>':'')+media+'<div class="post-actions"><button class="post-action '+(liked?'is-liked':'')+'" data-like="'+post.id+'">'+(liked?'♥':'♡')+' <span>'+postLikes.length+'</span> Like</button><span class="post-action-static">▢ '+postComments.length+' Comments</span><button class="post-action" type="button" data-share="'+post.id+'" data-share-text="'+escapeHTML(shareText)+'" data-share-url="'+escapeHTML(postUrl)+'">↗ Share</button><button class="post-action" type="button" data-remix="'+post.id+'">↻ Remix / Duet</button><button class="post-action" type="button" data-report-post="'+post.id+'">⚑ Report</button></div><div class="post-comments">'+commentsMarkup+'</div><form class="comment-form" data-comment="'+post.id+'"><input name="comment" maxlength="1000" placeholder="Write a comment…" required><button type="submit">Send</button></form></article>';
   }).join('');
 }
 
@@ -315,6 +315,7 @@ async function handleFeedClick(event){
   const bookmarkButton=event.target.closest('[data-bookmark]');
   const likeButton=event.target.closest('[data-like]');
   const followButton=event.target.closest('[data-follow]');
+  const remixButton=event.target.closest('[data-remix]');
   if(shareButton){await sharePost(shareButton);return;}
   if(event.target.closest('[data-follow-request-action]')){await handleFollowRequestAction(event);return;}
   if(remixButton){const post=postsCache.find(item=>item.id===remixButton.dataset.remix);if(!post)return;const caption=window.prompt('Add your own thoughts to this remix:');if(caption===null)return;if(!caption.trim()){message(status,'Write something to add to your remix.',true);return;}remixButton.disabled=true;try{const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:caption.trim(),media_url:null,media_type:null,remix_of:post.id});if(error)throw error;message(status,'Your remix has been shared!');await loadFeed();await loadFeed('#my-posts',true);}catch(error){message(status,error.message||'Remix could not be shared.',true);}finally{remixButton.disabled=false;}return;}
@@ -341,7 +342,7 @@ async function handleFeedClick(event){
     if(followRequestPendingIds.has(id)){
       const cancelled=await supabase.rpc('cancel_follow_request',{p_recipient:id});
       if(cancelled.error){message(status,cancelled.error.message,true);followButton.disabled=false;return;}
-      message(status,'Follow request cancelled.');await loadFollowRequests();await runCreatorSearch($('#discover-search-input').value);return;
+      message(status,'Follow request cancelled.');await loadFollowRequests();if(!$('#view-discover').hidden)await runCreatorSearch($('#discover-search-input').value);else await loadFeed(followButton.closest('#my-posts')?'#my-posts':'#feed-list',followButton.closest('#my-posts')!==null);return;
     }
     if(!wasFollowing){
       const request=await supabase.rpc('request_to_follow',{p_recipient:id});
@@ -1500,7 +1501,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{await loadProfile();await loadFollowing();await loadSafetyLists();await loadFriendData();await loadFeed();await loadStories();await loadCommunities();}catch(error){message(status,error.message,true);}
+  try{await loadProfile();await loadFollowing();await loadSafetyLists();await loadFriendData();await loadFollowRequests();await loadFeed();await loadStories();await loadCommunities();}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   $('#post-form').addEventListener('submit',publishPost);
   $('#story-close').addEventListener('click',()=>{$('#story-viewer').hidden=true;$('#story-viewer-content').innerHTML='';});
