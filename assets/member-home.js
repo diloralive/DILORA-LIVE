@@ -386,7 +386,7 @@ function addLiveChatMessage(name, body, mine=false, sentAt=Date.now()){
   const content=document.createElement('p');content.textContent=body.slice(0,300);
   const time=document.createElement('time');
   const stamp=Number(sentAt);
-  const date=Number.isFinite(stamp)&&stamp>0?new Date(stamp):new Date();
+  const date=Number.isFinite(stamp)&&stamp>0&&stamp<=8640000000000000?new Date(stamp):new Date();
   time.dateTime=date.toISOString();time.textContent=date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
   item.append(author,content,time);list.append(item);
   while(list.querySelectorAll('.live-chat-message').length>100)list.querySelector('.live-chat-message')?.remove();
