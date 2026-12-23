@@ -754,9 +754,9 @@ async function submitCreatorSupportTicket(event){
 }
 
 async function loadCreatorUSDEarnings(){
-  const stats=$('#creator-inr-earning-stats'),history=$('#creator-inr-earning-history'),note=$('#creator-inr-earning-status');
+  const stats=$('#creator-usd-earning-stats'),history=$('#creator-usd-earning-history'),note=$('#creator-usd-earning-status');
   if(!currentUser||!stats||!history)return;
-  const money=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0);
+  const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0);
   stats.innerHTML='<div class="studio-stat"><b>…</b><small>Total earnings</small></div><div class="studio-stat"><b>…</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>…</b><small>Pending earnings</small></div><div class="studio-stat"><b>…</b><small>Paid to creator</small></div>';
   history.innerHTML='<tr><td colspan="4">Loading verified earnings…</td></tr>';
   if(note)note.textContent='';
