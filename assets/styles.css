@@ -89,3 +89,13 @@ button,a{touch-action:manipulation}
 .live-host-controls[hidden]{display:none}
 .live-host-controls button{border:1px solid #e8e1f1;border-radius:9px;background:#f8f5ff;color:#6542c3;padding:9px 13px;font:700 11px 'DM Sans';cursor:pointer}
 .live-host-controls button[aria-pressed="false"]{background:#fff1f2;border-color:#ffd5da;color:#bd344b}
+
+.live-host-moderation{margin:12px 0;padding:12px;border:1px solid #eeeaf4;border-radius:12px;background:#fff}
+.live-host-moderation[hidden]{display:none}
+.live-host-moderation h3{font-size:12px;color:#302442;margin:0 0 8px}
+.live-participant-list{display:grid;gap:7px}
+.live-participant-list[hidden]{display:none}
+.live-participant-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:9px;background:#faf9fc}
+.live-participant-row span{font-size:11px;color:#302442;overflow-wrap:anywhere}
+.live-remove-viewer{border:1px solid #f2cbd1;border-radius:8px;background:#fff3f4;color:#b52e45;padding:7px 11px;font:700 10px 'DM Sans';cursor:pointer}
+.live-remove-viewer:disabled{opacity:.55;cursor:wait}
