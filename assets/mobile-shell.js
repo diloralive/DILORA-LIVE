@@ -116,6 +116,17 @@
     });
   }).observe(reels, { childList: true, subtree: true });
 
+  function pauseAllMemberVideos() {
+    $('#reels-list .reel-card video').forEach(video => video.pause());
+    if (playerVideo && !player.hidden) playerVideo.pause();
+    const storyVideo = $('#story-viewer-content video');
+    if (storyVideo) storyVideo.pause();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pauseAllMemberVideos();
+  });
+  window.addEventListener('pagehide', pauseAllMemberVideos);
+
   window.addEventListener('resize', () => {
     if (window.innerWidth > 700) showDrawer(false);
   });
