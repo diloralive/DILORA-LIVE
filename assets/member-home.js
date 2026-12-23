@@ -40,7 +40,7 @@ const $ = (selector, root=document) => root.querySelector(selector);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const status = $('#member-status');
 function isSocialContentVideo(video){
- return video.matches('.post-media,#reels-list video,#story-viewer-content video');
+ return video.matches('.post-media,#reels-list video,#reel-fullscreen-video,#story-viewer-content video');
 }
 document.addEventListener('play',event=>{
  const active=event.target;
