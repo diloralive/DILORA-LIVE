@@ -110,7 +110,7 @@
 
   const reels = $('#reels-list');
   if (reels) new MutationObserver(() => {
-    $$$('#reels-list .reel-card video').forEach(video => {
+    $('#reels-list .reel-card video').forEach(video => {
       video.setAttribute('aria-label', 'Tap to open this real video full screen');
       video.setAttribute('playsinline', '');
     });
