@@ -98,7 +98,7 @@
     <section id="view-friends" class="social-view" hidden>
       <div class="section-title"><div><h2>Friends & Requests</h2><p>Build your DILORA community with mutual connections.</p></div><button class="button button-small" id="refresh-friends" type="button">Refresh</button></div>
       <div class="friends-summary" id="friends-summary"></div>
-      <div class="friends-panel"><h3>Friend Requests Received</h3><div id="friend-requests-incoming" class="friends-list"><div class="empty-state">Loading requests…</div></div></div>
+      <div class="friends-panel"><h3>Follow Requests</h3><div id="follow-requests-incoming" class="friends-list"><div class="empty-state">Loading follow requests…</div></div></div><div class="friends-panel"><h3>Friend Requests Received</h3><div id="friend-requests-incoming" class="friends-list"><div class="empty-state">Loading requests…</div></div></div>
       <div class="friends-panel"><h3>Requests Sent</h3><div id="friend-requests-outgoing" class="friends-list"><div class="empty-state">Loading sent requests…</div></div></div>
       <div class="friends-panel"><h3>My Friends</h3><div id="friends-list" class="friends-list"><div class="empty-state">Loading friends…</div></div></div>
       <p id="friends-status" class="inline-status" aria-live="polite"></p>
@@ -133,7 +133,7 @@
         <div class="field"><label for="profile-bio">Creator bio <small>(up to 280 characters)</small></label><textarea id="profile-bio" maxlength="280" rows="3" placeholder="Tell the DILORA community about yourself…"></textarea><small class="profile-help">A short introduction helps people discover your content.</small></div>
         <div class="field"><label for="profile-location">Location</label><input id="profile-location" maxlength="80" placeholder="City, State"></div>
         <div class="field"><label for="profile-website">Website / Portfolio</label><input id="profile-website" type="url" maxlength="200" placeholder="https://example.com"></div>
-        <div class="field profile-visibility-field"><label><input id="profile-discoverable" type="checkbox" checked> Show my profile in Discover</label><small>Your profile will not appear in creator search when this is off. Existing followers can still find you.</small></div>
+        <div class="field profile-visibility-field"><label><input id="profile-discoverable" type="checkbox" checked> Show my profile in Discover</label><small>Your profile will not appear in creator search when this is off. Existing followers can still find you.</small></div><div class="field profile-visibility-field"><label><input id="profile-private" type="checkbox"> Private account</label><small>New followers must be approved. Existing followers remain connected.</small></div>
         <div class="profile-locked"><small>YOUR USERNAME</small><strong id="profile-handle">@member</strong><span>Usernames are automatically assigned and cannot be changed here.</span></div>
         <button class="button button-small" type="submit">Save profile</button><p id="profile-status" class="inline-status" aria-live="polite"></p>
       </form>
