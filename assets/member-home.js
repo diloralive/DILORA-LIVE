@@ -197,37 +197,50 @@ async function loadProfileStats(){
 
  
 async function loadCreatorStudio(){
-  const stats=$('#studio-stats'), table=$('#studio-posts');
+  const stats=$('#studio-stats'), period=$('#studio-period-stats'), table=$('#studio-posts'), topTable=$('#studio-top-posts');
   stats.innerHTML='<div class="studio-stat"><b>…</b><small>Posts</small></div><div class="studio-stat"><b>…</b><small>Followers</small></div><div class="studio-stat"><b>…</b><small>Likes</small></div><div class="studio-stat"><b>…</b><small>Comments</small></div>';
+  period.innerHTML='<div class="studio-stat"><b>…</b><small>New posts</small></div><div class="studio-stat"><b>…</b><small>New followers</small></div><div class="studio-stat"><b>…</b><small>Likes received</small></div><div class="studio-stat"><b>…</b><small>Comments received</small></div>';
   table.innerHTML='<tr><td colspan="4">Loading your content…</td></tr>';
+  topTable.innerHTML='<tr><td colspan="4">Loading performance…</td></tr>';
   try{
-    const [{count:followers},{data:ownPosts,error:postError}]=await Promise.all([
+    const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
+    const [{count:followers,error:followersError},{count:newFollowers,error:newFollowersError},{data:ownPosts,error:postError}]=await Promise.all([
       supabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',currentUser.id),
+      supabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',currentUser.id).gte('created_at',since),
       supabase.from('posts').select('id,content,created_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(1000)
     ]);
-    if(postError) throw postError;
-    const ids=(ownPosts||[]).map(p=>p.id);
+    if(followersError)throw followersError;
+    if(newFollowersError)throw newFollowersError;
+    if(postError)throw postError;
+    const posts=ownPosts||[], ids=posts.map(p=>p.id), postMap=new Map(posts.map(p=>[p.id,p]));
     let likeRows=[],commentRows=[];
     if(ids.length){
       const [likes,comments]=await Promise.all([
-        supabase.from('post_likes').select('post_id').in('post_id',ids).limit(10000),
-        supabase.from('comments').select('post_id').in('post_id',ids).limit(10000)
+        supabase.from('post_likes').select('post_id,created_at').in('post_id',ids).limit(10000),
+        supabase.from('comments').select('post_id,created_at').in('post_id',ids).limit(10000)
       ]);
-      if(likes.error) throw likes.error;
-      if(comments.error) throw comments.error;
+      if(likes.error)throw likes.error;
+      if(comments.error)throw comments.error;
       likeRows=likes.data||[];commentRows=comments.data||[];
     }
     const likeCounts=new Map(),commentCounts=new Map();
     likeRows.forEach(x=>likeCounts.set(x.post_id,(likeCounts.get(x.post_id)||0)+1));
     commentRows.forEach(x=>commentCounts.set(x.post_id,(commentCounts.get(x.post_id)||0)+1));
-    stats.innerHTML='<div class="studio-stat"><b>'+ids.length+'</b><small>Posts</small></div><div class="studio-stat"><b>'+(followers||0)+'</b><small>Followers</small></div><div class="studio-stat"><b>'+likeRows.length+'</b><small>Likes</small></div><div class="studio-stat"><b>'+commentRows.length+'</b><small>Comments</small></div>';
-    table.innerHTML=(ownPosts||[]).slice(0,20).map(p=>'<tr><td>'+escapeHTML((p.content||'Media post').slice(0,90))+'</td><td>'+new Date(p.created_at).toLocaleDateString()+'</td><td>'+(likeCounts.get(p.id)||0)+'</td><td>'+(commentCounts.get(p.id)||0)+'</td></tr>').join('')||'<tr><td colspan="4">You have not published any posts yet.</td></tr>';
+    const recentPosts=posts.filter(p=>p.created_at>=since).length;
+    const recentLikes=likeRows.filter(x=>x.created_at>=since).length;
+    const recentComments=commentRows.filter(x=>x.created_at>=since).length;
+    stats.innerHTML='<div class="studio-stat"><b>'+posts.length+'</b><small>Posts</small></div><div class="studio-stat"><b>'+(followers||0)+'</b><small>Followers</small></div><div class="studio-stat"><b>'+likeRows.length+'</b><small>Likes</small></div><div class="studio-stat"><b>'+commentRows.length+'</b><small>Comments</small></div>';
+    period.innerHTML='<div class="studio-stat"><b>'+recentPosts+'</b><small>New posts</small></div><div class="studio-stat"><b>'+(newFollowers||0)+'</b><small>New followers</small></div><div class="studio-stat"><b>'+recentLikes+'</b><small>Likes received</small></div><div class="studio-stat"><b>'+recentComments+'</b><small>Comments received</small></div>';
+    const ranked=posts.map(p=>({post:p,likes:likeCounts.get(p.id)||0,comments:commentCounts.get(p.id)||0})).sort((a,b)=>(b.likes+b.comments)-(a.likes+a.comments)).slice(0,5);
+    topTable.innerHTML=ranked.map(x=>'<tr><td>'+escapeHTML((x.post.content||'Media post').slice(0,90))+'</td><td><b>'+(x.likes+x.comments)+'</b></td><td>'+x.likes+'</td><td>'+x.comments+'</td></tr>').join('')||'<tr><td colspan="4">Publish a post to see performance here.</td></tr>';
+    table.innerHTML=posts.slice(0,20).map(p=>'<tr><td>'+escapeHTML((p.content||'Media post').slice(0,90))+'</td><td>'+new Date(p.created_at).toLocaleDateString()+'</td><td>'+(likeCounts.get(p.id)||0)+'</td><td>'+(commentCounts.get(p.id)||0)+'</td></tr>').join('')||'<tr><td colspan="4">You have not published any posts yet.</td></tr>';
   }catch(error){
     stats.innerHTML='<div class="empty-state">Creator stats could not be loaded: '+escapeHTML(error.message)+'</div>';
+    period.innerHTML='<div class="empty-state">Period analytics unavailable.</div>';
     table.innerHTML='<tr><td colspan="4">Please try again later.</td></tr>';
+    topTable.innerHTML='<tr><td colspan="4">Performance data unavailable.</td></tr>';
   }
 }
-
 
 async function loadNotifications(){
  const box=$('#notification-list');
