@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#100b24">
 <title>DILORA LIVE | Your Community</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/styles.css?v=8">
-<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=31"></script>
+<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=32"></script>
 </head>
 <body class="social-page">
 <header class="social-header">
@@ -22,6 +22,7 @@
       <button class="social-nav-item" data-view="messages">✉ <span>Messages</span><b class="nav-count" id="message-unread-badge" hidden>0</b></button>
       <button class="social-nav-item" data-view="notifications">♧ <span>Notifications</span><b class="nav-count" id="notification-unread-badge" hidden>0</b></button>
       <button class="social-nav-item" data-view="saved">▣ <span>Saved Posts</span></button>
+      <button class="social-nav-item" data-view="safety">⛨ <span>Safety & Privacy</span></button>
       <button class="social-nav-item" data-view="profile">♡ <span>My Profile</span></button>
       <button class="social-nav-item" data-view="studio">▥ <span>Creator Studio</span></button>
       <button class="social-nav-item" data-view="live">● <span>Live Streaming</span></button>
@@ -50,6 +51,12 @@
       <div id="creator-results" class="creator-results"><div class="empty-state">Search for a creator to get started.</div></div>
     </section>
     <section id="view-saved" class="social-view" hidden><div class="section-title"><div><h2>Saved Posts</h2><p>Posts you bookmarked for later.</p></div></div><div id="saved-posts" class="feed-list"><div class="empty-state">Loading saved posts…</div></div></section>
+    <section id="view-safety" class="social-view" hidden>
+      <div class="section-title"><div><h2>Safety & Privacy</h2><p>Manage accounts you have blocked or muted.</p></div></div>
+      <div class="safety-panel"><h3>Blocked accounts</h3><p>Blocked members cannot follow, message, like or comment on your posts, and neither of you will see each other’s posts.</p><div id="blocked-members-list" class="safety-list"><div class="empty-state">Loading blocked accounts…</div></div></div>
+      <div class="safety-panel"><h3>Muted accounts</h3><p>Muted members’ posts are hidden from your feed. They are not notified that you muted them.</p><div id="muted-members-list" class="safety-list"><div class="empty-state">Loading muted accounts…</div></div></div>
+      <p id="safety-status" class="inline-status" aria-live="polite"></p>
+    </section>
     <section id="view-notifications" class="social-view" hidden>
       <div class="section-title"><div><h2>Notifications</h2><p>Recent activity from your DILORA LIVE community.</p></div><div class="notification-actions"><button class="button button-small" id="mark-all-notifications-read" type="button">Mark all as read</button><button class="button button-small" id="refresh-notifications" type="button">Refresh</button></div></div>
       <div id="notification-list" class="notification-list"><div class="empty-state">Loading notifications…</div></div>
