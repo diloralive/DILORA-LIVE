@@ -159,3 +159,12 @@ button,a{touch-action:manipulation}
   #view-live .live-room-share{grid-template-columns:1fr}
   #view-live .live-room-share span{grid-column:auto}
 }
+
+
+/* Live chat readability and timestamps */
+#view-live .live-chat-message{position:relative;min-width:0;padding:9px 11px 7px}
+#view-live .live-chat-message p{line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+#view-live .live-chat-message time{display:block;text-align:right;font-size:9px;line-height:1.3;color:#9a93a7;margin-top:5px}
+#view-live .live-chat-message.mine time{color:#8173a7}
+#view-live .live-chat-messages{scroll-behavior:smooth}
+#view-live .live-chat-form button:disabled{opacity:.55;cursor:wait}
