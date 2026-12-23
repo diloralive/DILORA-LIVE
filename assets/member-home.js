@@ -456,6 +456,39 @@ async function handlePlannerAction(event){
 }
 
 
+
+async function loadAcademyHub(){
+ const coursesBox=$('#academy-courses'),missionsBox=$('#creator-missions'),badgesBox=$('#creator-achievements');
+ if(!coursesBox)return;
+ coursesBox.innerHTML='<div class="empty-state">Loading learning paths…</div>';
+ try{
+  const [courseRes,lessonRes,progressRes,missionRes,missionProgressRes,achievementRes,earnedRes]=await Promise.all([
+   supabase.from('creator_academy_courses').select('id,title,description,level,category,sort_order').eq('is_published',true).order('sort_order'),
+   supabase.from('creator_academy_lessons').select('id,course_id,title,content,sort_order,estimated_minutes').order('sort_order'),
+   supabase.from('creator_learning_progress').select('lesson_id,completed_at').eq('user_id',currentUser.id),
+   supabase.from('creator_missions').select('id,mission_key,title,description,event_key,target_count,points').eq('is_active',true),
+   supabase.from('creator_mission_progress').select('mission_id,progress_count,completed_at').eq('user_id',currentUser.id),
+   supabase.from('creator_achievements').select('id,achievement_key,title,description,icon,points,criteria_key,threshold').eq('is_active',true),
+   supabase.from('creator_user_achievements').select('achievement_id,awarded_at').eq('user_id',currentUser.id)
+  ]);
+  for(const x of [courseRes,lessonRes,progressRes,missionRes,missionProgressRes,achievementRes,earnedRes])if(x.error)throw x.error;
+  const courses=courseRes.data||[],lessons=lessonRes.data||[],done=new Set((progressRes.data||[]).map(x=>x.lesson_id)),missionMap=new Map((missionProgressRes.data||[]).map(x=>[x.mission_id,x])),earned=new Map((earnedRes.data||[]).map(x=>[x.achievement_id,x]));
+  const total=lessons.length,completed=done.size,points=[...(earnedRes.data||[])].reduce((sum,x)=>{const a=(achievementRes.data||[]).find(y=>y.id===x.achievement_id);return sum+Number(a?.points||0);},0),missionDone=(missionProgressRes.data||[]).filter(x=>x.completed_at).length;
+  $('#academy-overview').innerHTML='<div class="studio-stat"><b>'+completed+'/'+total+'</b><small>Lessons completed</small></div><div class="studio-stat"><b>'+points+'</b><small>Achievement points</small></div><div class="studio-stat"><b>'+missionDone+'/'+(missionRes.data||[]).length+'</b><small>Missions completed</small></div>';
+  coursesBox.innerHTML=courses.map(course=>{
+   const list=lessons.filter(l=>l.course_id===course.id),finished=list.filter(l=>done.has(l.id)).length;
+   return '<section class="academy-course"><div class="academy-course-head"><div><span class="academy-tag">'+escapeHTML(course.level)+' · '+escapeHTML(course.category)+'</span><h4>'+escapeHTML(course.title)+'</h4><p>'+escapeHTML(course.description)+'</p></div><strong>'+finished+'/'+list.length+'</strong></div><div class="academy-progress"><span style="width:'+(list.length?Math.round(finished/list.length*100):0)+'%"></span></div><div class="academy-lessons">'+list.map(l=>'<article class="academy-lesson"><div><b>'+escapeHTML(l.title)+'</b><small>'+Number(l.estimated_minutes)+' min</small><p>'+escapeHTML(l.content)+'</p></div><button type="button" class="button button-small" data-academy-complete="'+l.id+'" '+(done.has(l.id)?'disabled':'')+'>'+(done.has(l.id)?'Completed ✓':'Mark complete')+'</button></article>').join('')+'</div></section>';
+  }).join('')||'<div class="empty-state">Academy lessons will appear here soon.</div>';
+  missionsBox.innerHTML=(missionRes.data||[]).map(m=>{const p=missionMap.get(m.id),count=Math.min(Number(p?.progress_count||0),Number(m.target_count));return '<article class="growth-item"><b>'+escapeHTML(m.title)+'</b><p>'+escapeHTML(m.description)+'</p><div class="academy-progress"><span style="width:'+Math.round(count/Number(m.target_count)*100)+'%"></span></div><small>'+count+'/'+m.target_count+' · '+m.points+' recognition points</small><div class="growth-actions">'+(p?.completed_at?'<span class="growth-joined">Completed ✓</span>':'<span class="academy-tag">In progress</span>')+'</div></article>';}).join('')||'<div class="empty-state">No active missions.</div>';
+  badgesBox.innerHTML=(achievementRes.data||[]).map(a=>{const has=earned.has(a.id);return '<article class="academy-badge '+(has?'earned':'locked')+'"><span>'+escapeHTML(a.icon)+'</span><div><b>'+escapeHTML(a.title)+'</b><p>'+escapeHTML(a.description)+'</p><small>'+(has?'Unlocked '+new Date(earned.get(a.id).awarded_at).toLocaleDateString():('Goal: '+a.threshold+' '+(a.criteria_key==='lessons_completed'?'lessons':'challenges')))+' · '+a.points+' points</small></div></article>';}).join('')||'<div class="empty-state">Achievements coming soon.</div>';
+ }catch(error){coursesBox.innerHTML='<div class="empty-state">Could not load Academy: '+escapeHTML(error.message)+'</div>';missionsBox.textContent='Could not load missions.';badgesBox.textContent='Could not load achievements.';}
+}
+async function completeAcademyLesson(id,button){
+ button.disabled=true;
+ try{const {error}=await supabase.from('creator_learning_progress').insert({user_id:currentUser.id,lesson_id:id});if(error&&error.code!=='23505')throw error;message($('#challenge-status'),'Lesson completed. Your missions and achievements have been updated.');await loadAcademyHub();}
+ catch(error){button.disabled=false;message($('#challenge-status'),error.message,true);}
+}
+
 async function loadCreatorGrowth(){
  const incoming=$('#collab-incoming'),outgoing=$('#collab-outgoing'),challenges=$('#creator-challenges');incoming.textContent='Loading…';outgoing.textContent='Loading…';challenges.textContent='Loading challenges…';
  try{
@@ -514,7 +547,7 @@ function showView(name){
   if(name==='saved')loadFeed('#saved-posts',false,true);
   if(name==='friends'){loadFriendData().then(loadFriendsCenter).catch(error=>message($('#friends-status'),error.message,true));}
   if(name==='safety')loadSafetySettings();
-  if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();loadCreatorGrowth();loadMonetizationPro();}
+  if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();loadCreatorGrowth();loadMonetizationPro();loadAcademyHub();}
   if(name==='marketplace')loadMarketplace();\n  if(name==='live'){loadLiveRooms();loadLiveGuestInvites();loadLiveHighlights();}
   if(name==='notifications'){loadNotifications();loadNotificationBadge();loadNotificationPreferences();}
   if(name==='messages')loadMessageInbox();
@@ -1433,6 +1466,9 @@ async function init(){
   $('#community-pending-requests').addEventListener('click',event=>{const b=event.target.closest('[data-community-approve]');if(b)approveCommunityRequest(b.dataset.communityApprove);});
   $('#community-event-list').addEventListener('click',event=>{const b=event.target.closest('[data-event-rsvp]');if(b)rsvpCommunityEvent(b.dataset.eventRsvp,b.dataset.response);});
   $('#community-detail-close').addEventListener('click',()=>{$('#community-detail').hidden=true;activeCommunity=null;});
+
+  $('#academy-refresh').addEventListener('click',loadAcademyHub);
+  $('#academy-courses').addEventListener('click',event=>{const b=event.target.closest('[data-academy-complete]');if(b)completeAcademyLesson(b.dataset.academyComplete,b);});
   $('#business-profile-form').addEventListener('submit',saveBusinessProfile);\n  $('#marketplace-listing-form').addEventListener('submit',createMarketplaceListing);\n  $('#marketplace-refresh').addEventListener('click',loadMarketplace);\n  $('#member-logout').addEventListener('click',async()=>{const button=$('#member-logout');button.disabled=true;const {error}=await supabase.auth.signOut();if(error){message(status,error.message,true);button.disabled=false;}else location.replace('member.html');});
 }
 init();
