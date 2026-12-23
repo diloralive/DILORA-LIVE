@@ -397,6 +397,7 @@ button,a{touch-action:manipulation}
   .reel-player-close{top:max(14px,env(safe-area-inset-top));left:14px}
   .reel-player-expand{right:14px;top:max(14px,env(safe-area-inset-top))}
   .reel-player-next{right:14px;bottom:max(24px,env(safe-area-inset-bottom));font-size:12px;padding:0 15px}
+  .reel-player-prev{position:absolute;z-index:3;left:14px;bottom:max(24px,env(safe-area-inset-bottom));border:1px solid #ffffff45;background:#1119;color:#fff;border-radius:999px;min-height:42px;font-size:12px;padding:0 15px;backdrop-filter:blur(8px)}
   .reel-player-caption{position:absolute;z-index:2;left:14px;right:75px;bottom:max(26px,env(safe-area-inset-bottom));color:#fff;font-size:13px;line-height:1.45;text-shadow:0 2px 8px #000;pointer-events:none}
   body.reel-playing{overflow:hidden}
   .story-viewer{padding:0}
