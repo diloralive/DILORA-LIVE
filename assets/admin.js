@@ -100,11 +100,10 @@ async function loadMonetization(){
  $('#mon-wallet-coins').textContent=Number(d.wallet_coins||0).toLocaleString();
  const rows=Array.isArray(d.recent_gifts)?d.recent_gifts:[];
  body.innerHTML=rows.map(g=>'<tr><td>'+esc((g.gift_emoji||'🎁')+' '+(g.gift_code||'gift'))+'</td><td>'+esc(g.sender_name||'Member')+(g.sender_username?'<br><small>@'+esc(g.sender_username)+'</small>':'')+'</td><td>'+esc(g.receiver_name||'Creator')+(g.receiver_username?'<br><small>@'+esc(g.receiver_username)+'</small>':'')+'</td><td>'+Number(g.coins||0).toLocaleString()+'</td><td>'+new Date(g.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">No gift transactions yet.</td></tr>';
- const [{count:supportCount,error:supportError},{data:supportRows,error:supportRowsError},{count:interestCount,error:interestError}]=await Promise.all([db.from('creator_supports').select('*',{count:'exact',head:true}),db.from('creator_supports').select('coins').limit(10000),db.from('creator_membership_interest').select('*',{count:'exact',head:true})]);
- if(supportError||supportRowsError||interestError){status('Gift data loaded, but support summary is unavailable: '+(supportError||supportRowsError||interestError).message,true);return;}
- $('#mon-support-count').textContent=Number(supportCount||0).toLocaleString();
- $('#mon-support-points').textContent=(supportRows||[]).reduce((sum,row)=>sum+Number(row.coins||0),0).toLocaleString();
- $('#mon-membership-interest').textContent=Number(interestCount||0).toLocaleString();
+ $('#mon-support-count').textContent=Number(d.support_count||0).toLocaleString();
+ $('#mon-support-points').textContent=Number(d.support_points||0).toLocaleString();
+ $('#mon-membership-interest').textContent=Number(d.membership_interest_count||0).toLocaleString();
+
  status('Monetization data updated.');
 }
 
