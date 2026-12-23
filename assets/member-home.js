@@ -210,27 +210,54 @@ async function applySafetyAction(userId,action){
   await loadFollowing();
   if(!$('#view-safety').hidden)await loadSafetySettings();
 }
-async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
+const FEED_PAGE_SIZE=12;
+const feedPageState=new Map();
+async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, append=false){
   const container=$(target);
-  container.innerHTML='<div class="empty-state">Loading posts…</div>';
-  let query=supabase.from('posts').select('id,user_id,content,media_url,media_type,thumbnail_url,remix_of,created_at').order('created_at',{ascending:false}).limit(50);
-  if(ownOnly) query=query.eq('user_id',currentUser.id);
-  if(savedOnly){const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});if(savedError){container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';return;}const ids=(saved||[]).map(row=>row.post_id);if(!ids.length){container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';return;}query=query.in('id',ids);}
+  let moreButton=document.querySelector('[data-feed-load-more="'+container.id+'"]');
+  if(!moreButton){
+    moreButton=document.createElement('button');
+    moreButton.type='button';
+    moreButton.className='button button-small feed-load-more';
+    moreButton.dataset.feedLoadMore=container.id;
+    moreButton.textContent='Load more posts';
+    moreButton.hidden=true;
+    container.insertAdjacentElement('afterend',moreButton);
+  }
+  const state=feedPageState.get(container.id)||{offset:0};
+  if(!append){state.offset=0;container.innerHTML='<div class="empty-state">Loading posts…</div>';moreButton.hidden=true;}
+  moreButton.disabled=true;
+  moreButton.textContent='Loading…';
+  let query=supabase.from('posts').select('id,user_id,content,media_url,media_type,thumbnail_url,remix_of,created_at').order('created_at',{ascending:false}).range(state.offset,state.offset+FEED_PAGE_SIZE-1);
+  if(ownOnly)query=query.eq('user_id',currentUser.id);
+  if(savedOnly){
+    const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});
+    if(savedError){if(!append)container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';moreButton.hidden=append;moreButton.disabled=false;moreButton.textContent='Retry loading';return;}
+    const ids=(saved||[]).map(row=>row.post_id);
+    if(!ids.length){if(!append)container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';moreButton.hidden=true;return;}
+    query=query.in('id',ids);
+  }
   const {data:posts,error}=await query;
-  if(error){container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';return;}
-  postsCache=await Promise.all((posts||[]).filter(post=>!mutedUserIds.has(post.user_id)).map(signPostMedia));
-  if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';return;}
-  const userIds=[...new Set(postsCache.map(post=>post.user_id))];
+  if(error){if(!append)container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';moreButton.hidden=append;moreButton.disabled=false;moreButton.textContent='Retry loading';return;}
+  const pagePosts=(posts||[]).filter(post=>!mutedUserIds.has(post.user_id));
+  const signedPage=await Promise.all(pagePosts.map(signPostMedia));
+  postsCache=append?postsCache.concat(signedPage):signedPage;
+  state.offset+=(posts||[]).length;
+  feedPageState.set(container.id,state);
+  if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';moreButton.hidden=true;return;}
+  const userIds=[...new Set(pagePosts.map(post=>post.user_id))];
+  const postIds=pagePosts.map(post=>post.id);
   const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}] = await Promise.all([
-    supabase.from('profiles').select('id,full_name,username,is_private').in('id',userIds),
-    supabase.from('post_likes').select('post_id,user_id').in('post_id',postsCache.map(p=>p.id)),
-    supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postsCache.map(p=>p.id)).order('created_at',{ascending:true}),
-    supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postsCache.map(p=>p.id))
+    userIds.length?supabase.from('profiles').select('id,full_name,username,is_private').in('id',userIds):Promise.resolve({data:[]}),
+    postIds.length?supabase.from('post_likes').select('post_id,user_id').in('post_id',postIds):Promise.resolve({data:[]}),
+    postIds.length?supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}):Promise.resolve({data:[]}),
+    postIds.length?supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds):Promise.resolve({data:[]})
   ]);
   const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
   const likeRows=likes||[], commentRows=comments||[];
-  bookmarkedPostIds=new Set((bookmarks||[]).map(row=>row.post_id));
-  container.innerHTML=postsCache.map(post=>{
+  if(!append)bookmarkedPostIds=new Set();
+  (bookmarks||[]).forEach(row=>bookmarkedPostIds.add(row.post_id));
+  const markup=signedPage.map(post=>{
     const author=profileMap.get(post.user_id)||{full_name:'DILORA Member',username:'member'};
     const postLikes=likeRows.filter(row=>row.post_id===post.id);
     const postComments=commentRows.filter(row=>row.post_id===post.id);
@@ -238,15 +265,20 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
     const saved=bookmarkedPostIds.has(post.id);
     const postUrl=window.location.origin+window.location.pathname+'#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
-    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="metadata" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'" ':'')+'src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
+    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="none" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'" ':'')+'src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
     }).join('');
-    return '<article class="feed-post" data-post="'+post.id+'"><div class="post-author"><div class="profile-avatar small">'+escapeHTML(initials(author.full_name))+'</div><div class="post-author-info"><b>'+escapeHTML(author.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(author.username||'member')+' · '+new Date(post.created_at).toLocaleString()+'</small></div>'+(post.user_id!==currentUser.id?'<button class="follow-button '+(followingIds.has(post.user_id)?'following':'')+'" data-follow="'+post.user_id+'">'+(followingIds.has(post.user_id)?'Following':followRequestPendingIds.has(post.user_id)?'Cancel Request':profileMap.get(post.user_id)?.is_private?'Request to Follow':'Follow')+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+post.user_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+post.user_id+'">Block</button>':'')+'</div>'+(post.content?'<p class="post-copy">'+escapeHTML(post.content).replace(/\n/g,'<br>')+'</p>':'')+media+'<div class="post-actions"><button class="post-action '+(liked?'is-liked':'')+'" data-like="'+post.id+'">'+(liked?'♥':'♡')+' <span>'+postLikes.length+'</span> Like</button><span class="post-action-static">▢ '+postComments.length+' Comments</span><button class="post-action" type="button" data-share="'+post.id+'" data-share-text="'+escapeHTML(shareText)+'" data-share-url="'+escapeHTML(postUrl)+'">↗ Share</button><button class="post-action" type="button" data-remix="'+post.id+'">↻ Remix / Duet</button><button class="post-action" type="button" data-report-post="'+post.id+'">⚑ Report</button></div><div class="post-comments">'+commentsMarkup+'</div><form class="comment-form" data-comment="'+post.id+'"><input name="comment" maxlength="1000" placeholder="Write a comment…" required><button type="submit">Send</button></form></article>';
+    return '<article class="feed-post" data-post="'+post.id+'"><div class="post-author"><div class="profile-avatar small">'+escapeHTML(initials(author.full_name))+'</div><div class="post-author-info"><b>'+escapeHTML(author.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(author.username||'member')+' · '+new Date(post.created_at).toLocaleString()+'</small></div>'+(post.user_id!==currentUser.id?'<button class="follow-button '+(followingIds.has(post.user_id)?'following':'')+'" data-follow="'+post.user_id+'">'+(followingIds.has(post.user_id)?'Following':followRequestPendingIds.has(post.user_id)?'Cancel Request':profileMap.get(post.user_id)?.is_private?'Request to Follow':'Follow')+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+post.user_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+post.user_id+'">Block</button>':'')+'</div>'+(post.content?'<p class="post-copy">'+escapeHTML(post.content).replace(/\\n/g,'<br>')+'</p>':'')+media+'<div class="post-actions"><button class="post-action '+(liked?'is-liked':'')+'" data-like="'+post.id+'">'+(liked?'♥':'♡')+' <span>'+postLikes.length+'</span> Like</button><span class="post-action-static">▢ '+postComments.length+' Comments</span><button class="post-action" type="button" data-share="'+post.id+'" data-share-text="'+escapeHTML(shareText)+'" data-share-url="'+escapeHTML(postUrl)+'">↗ Share</button><button class="post-action" type="button" data-remix="'+post.id+'">↻ Remix / Duet</button><button class="post-action" type="button" data-report-post="'+post.id+'">⚑ Report</button></div><div class="post-comments">'+commentsMarkup+'</div><form class="comment-form" data-comment="'+post.id+'"><input name="comment" maxlength="1000" placeholder="Write a comment…" required><button type="submit">Send</button></form></article>';
   }).join('');
+  if(append){if(markup)container.insertAdjacentHTML('beforeend',markup);}
+  else container.innerHTML=markup||'<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';
+  const hasMore=(posts||[]).length===FEED_PAGE_SIZE;
+  moreButton.hidden=!hasMore;
+  moreButton.disabled=false;
+  moreButton.textContent='Load more posts';
 }
-
 function setVideoEditorStatus(text,error=false){message($('#video-editor-status'),text,error);}
 
 function makeCaptionIdeas(){const raw=$('#post-content').value.trim();if(!raw){$('#caption-suggestions').innerHTML='<span class="editor-help">Pehle apne post ke baare mein kuch likhein.</span>';return;}const tone=$('#caption-tone').value,clean=raw.replace(/\\s+/g,' ').slice(0,220),stop=new Set(['this','that','with','from','your','have','will','just','about','into','mera','meri','mere','hai','hain','aur','the','and','for','you','are','our','new','post']),keywords=[...new Set((raw.toLowerCase().match(/[a-z0-9]{3,}/g)||[]).filter(word=>!stop.has(word)))].slice(0,4),hashtags=[...new Set(['#DiloraLive','#CreateConnectGrowEarn',...keywords.map(word=>'#'+word)])].slice(0,6);const ideas={engaging:['Aapka kya kehna hai? 💬 '+clean,'Is moment ko miss mat kariye! ✨ '+clean,'Aapki rai zaroor batayein 👇 '+clean],inspiring:['Har din ek nayi shuruaat hai. 🌱 '+clean,'Sapne dekho, create karo aur aage badho. 🚀 '+clean,'Aapki kahani kisi ko inspire kar sakti hai. 💜 '+clean],fun:['Mood: Create karo aur enjoy karo! 😄 '+clean,'Thoda fun, thoda creativity! 🎉 '+clean,'Ye wala moment alag hi hai! 😂 '+clean],professional:['A new update from DILORA LIVE: '+clean,'Sharing an update with the community: '+clean,'Here is something worth sharing: '+clean],short:[clean.slice(0,100)+' ✨',clean.slice(0,90)+' 💜','New on DILORA LIVE 🚀 '+clean.slice(0,80)]};$('#caption-suggestions').innerHTML=ideas[tone].map((idea,i)=>'<button type="button" class="caption-suggestion" data-caption-choice="'+i+'"><span>'+escapeHTML(idea)+'</span><small>Use caption</small></button>').join('')+'<span class="editor-help">Suggested hashtags: '+hashtags.join(' ')+'</span>';}async function captureVideoThumbnail(){const video=$('#video-editor-preview'),button=$('#thumbnail-capture');if(!editorSourceFile||!video.videoWidth){message($('#thumbnail-status'),'Choose a video and wait until its preview is ready.',true);return;}const time=Math.max(0,Math.min(editorDuration,Number($('#thumbnail-time').value)||0)),old=video.currentTime;button.disabled=true;try{if(Math.abs(old-time)>.05)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Could not seek to the selected frame.')),5000);video.addEventListener('seeked',()=>{clearTimeout(timer);resolve();},{once:true});video.currentTime=time;});const canvas=document.createElement('canvas'),scale=Math.min(1,1280/video.videoWidth,1280/video.videoHeight);canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);const ctx=canvas.getContext('2d');ctx.filter=$('#video-editor-filter').value||'none';ctx.drawImage(video,0,0,canvas.width,canvas.height);const title=$('#thumbnail-title').value.trim();if(title){const font=Math.max(20,Math.round(canvas.width*.055)),pad=18;ctx.font='800 '+font+'px system-ui';const max=canvas.width-pad*2,lines=[];let line='';for(const word of title.split(/\\s+/)){const test=line?line+' '+word:word;if(ctx.measureText(test).width>max&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);const rows=lines.slice(0,2),height=rows.length*(font+7)+pad*2;ctx.fillStyle='rgba(0,0,0,.68)';ctx.fillRect(0,canvas.height-height,canvas.width,height);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';rows.forEach((row,i)=>ctx.fillText(row,canvas.width/2,canvas.height-height/2+i*(font+7),max));}const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.88));if(!blob)throw new Error('Could not create thumbnail image.');editorThumbnailBlob=blob;const wrap=$('#thumbnail-preview-wrap');if(editorThumbnailUrl)URL.revokeObjectURL(editorThumbnailUrl);editorThumbnailUrl=URL.createObjectURL(blob);$('#thumbnail-preview').src=editorThumbnailUrl;wrap.hidden=false;message($('#thumbnail-status'),'Thumbnail ready. It will be saved with your video post.');}catch(error){message($('#thumbnail-status'),error.message||'Thumbnail creation failed.',true);}finally{if(Math.abs(video.currentTime-old)>.05)video.currentTime=old;button.disabled=false;}}async function uploadVideoThumbnail(){if(!editorThumbnailBlob)return null;const path=currentUser.id+'/thumb-'+crypto.randomUUID()+'.jpg';const {error}=await supabase.storage.from('post-media').upload(path,editorThumbnailBlob,{contentType:'image/jpeg',upsert:false});if(error)throw error;return {path,url:supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl};}
@@ -1736,6 +1768,7 @@ async function init(){
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
   try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFriendData(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories(),loadCommunities()]);}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
+  document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;loadFeed(target,target==='#my-posts',target==='#saved-posts',true);});
   $('#post-form').addEventListener('submit',publishPost);
    $('#preview-post').addEventListener('click',previewPostDraft);
    $('#edit-post').addEventListener('click',closePostPreview);
