@@ -163,7 +163,7 @@ async function runCreatorSearch(term){
   if(error){container.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
   const people=(data||[]).filter(person=>person.id!==currentUser.id);
   if(!people.length){container.innerHTML='<div class="empty-state">No creators found. Try another name.</div>';return;}
-  container.innerHTML=people.map(person=>'<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username)+'</small></div><button class="follow-button '+(followingIds.has(person.id)?'following':'')+'" data-follow="'+person.id+'">'+(followingIds.has(person.id)?'Following':'Follow')+'</button></div>').join('');
+  container.innerHTML=people.map(person=>'<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username)+'</small></div><button class="follow-button '+(followingIds.has(person.id)?'following':'')+'" data-follow="'+person.id+'">'+(followingIds.has(person.id)?'Following':'Follow')+'</button><button class="post-action" type="button" data-report-profile="'+person.id+'">⚑ Report</button></div>').join('');
 }
 function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
