@@ -543,6 +543,7 @@ async function connectLive(roomName, role){
     if(!liveLocalTracks.length&&!hostMediaNotice)hostMediaNotice='Could not start camera or microphone. Check device permissions.';
   }
   $('#live-leave').disabled=false;
+  $('#live-leave').textContent=role==='host'?'End live':'Leave live';
   if(role==='host'){
     liveMicMuted=false;liveCameraOff=false;
     $('#live-host-controls').hidden=false;
@@ -593,6 +594,18 @@ async function toggleLiveCamera(){
   }catch(error){message($('#live-status'),error.message||'Could not change camera state.',true);}
 }
 async function leaveLive(){
+  const endingHost=liveIsHost&&!!liveRoom;
+  if(endingHost){
+    message($('#live-status'),'Ending your live and disconnecting viewers…');
+    try{
+      const {data,error}=await supabase.functions.invoke('livekit-end-room',{body:{room:'dilora-'+currentUser.id}});
+      if(error)throw error;
+      if(data?.error)throw new Error(data.error);
+    }catch(error){
+      message($('#live-status'),error.message||'Could not end the live room. Please try again.',true);
+      return;
+    }
+  }
   liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
   liveLocalTracks=[];
   if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
@@ -601,9 +614,10 @@ async function leaveLive(){
   const participantCount=$('#live-participant-count');if(participantCount)participantCount.hidden=true;
   $('#live-host-controls').hidden=true;$('#live-mic-toggle').disabled=false;$('#live-camera-toggle').disabled=false;$('#live-host-moderation').hidden=true;liveMicMuted=false;liveCameraOff=false;
   const chat=$('#live-chat-messages');if(chat)chat.innerHTML='<p class="live-empty">Join a live room to chat.</p>';
-  const leave=$('#live-leave');if(leave)leave.disabled=true;
+  const leave=$('#live-leave');if(leave){leave.disabled=true;leave.textContent='Leave live';}
   const share=$('#live-room-share');if(share)share.hidden=true;
   const stage=$('#live-stage');if(stage)stage.innerHTML='<div class="live-placeholder">Your live video will appear here.</div>';
+  if(endingHost)message($('#live-status'),'Your live has ended. All viewers were disconnected.');
 }
 
 async function init(){
