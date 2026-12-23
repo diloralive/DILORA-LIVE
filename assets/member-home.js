@@ -19,6 +19,9 @@ let friendIds = new Set();
 let selectedFile = null;
 let editorSourceFile = null;
 let editorPreviewUrl = null;
+let editorThumbnailUrl = null;
+let editorThumbnailBlob = null;
+let autoSubtitleRecognition = null;
 let editorDuration = 0;
 let editorSubtitleCues = [];
 let editorAudioFile = null;
@@ -137,7 +140,7 @@ async function applySafetyAction(userId,action){
 async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
   const container=$(target);
   container.innerHTML='<div class="empty-state">Loading posts…</div>';
-  let query=supabase.from('posts').select('id,user_id,content,media_url,media_type,remix_of,created_at').order('created_at',{ascending:false}).limit(50);
+  let query=supabase.from('posts').select('id,user_id,content,media_url,media_type,thumbnail_url,remix_of,created_at').order('created_at',{ascending:false}).limit(50);
   if(ownOnly) query=query.eq('user_id',currentUser.id);
   if(savedOnly){const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});if(savedError){container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';return;}const ids=(saved||[]).map(row=>row.post_id);if(!ids.length){container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';return;}query=query.in('id',ids);}
   const {data:posts,error}=await query;
@@ -162,7 +165,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
     const saved=bookmarkedPostIds.has(post.id);
     const postUrl=window.location.origin+window.location.pathname+'#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
-    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="metadata" src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
+    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="metadata" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'"':'')+' src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
@@ -174,6 +177,13 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
 
 
 function setVideoEditorStatus(text,error=false){message($('#video-editor-status'),text,error);}
+
+function makeCaptionIdeas(){const raw=$('#post-content').value.trim();if(!raw){$('#caption-suggestions').innerHTML='<span class="editor-help">Pehle apne post ke baare mein kuch likhein.</span>';return;}const tone=$('#caption-tone').value,clean=raw.replace(/\s+/g,' ').slice(0,220),hashtags=['#DiloraLive','#CreateConnectGrowEarn'];const ideas={engaging:['Aapka kya kehna hai? 💬 '+clean,'Is moment ko miss mat kariye! ✨ '+clean,'Aapki rai zaroor batayein 👇 '+clean],inspiring:['Har din ek nayi shuruaat hai. 🌱 '+clean,'Sapne dekho, create karo aur aage badho. 🚀 '+clean,'Aapki kahani kisi ko inspire kar sakti hai. 💜 '+clean],fun:['Mood: Create karo aur enjoy karo! 😄 '+clean,'Thoda fun, thoda creativity! 🎉 '+clean,'Ye wala moment alag hi hai! 😂 '+clean],professional:['A new update from DILORA LIVE: '+clean,'Sharing an update with the community: '+clean,'Here is something worth sharing: '+clean],short:[clean.slice(0,100)+' ✨',clean.slice(0,90)+' 💜','New on DILORA LIVE 🚀 '+clean.slice(0,80)]};$('#caption-suggestions').innerHTML=ideas[tone].map((idea,i)=>'<button type="button" class="caption-suggestion" data-caption-choice="'+i+'"><span>'+escapeHTML(idea)+'</span><small>Use caption</small></button>').join('')+'<span class="editor-help">Suggested hashtags: '+hashtags.join(' ')+'</span>'; }
+async function captureVideoThumbnail(){const video=$('#video-editor-preview'),button=$('#thumbnail-capture');if(!editorSourceFile||!video.videoWidth){message($('#thumbnail-status'),'Choose a video and wait until its preview is ready.',true);return;}const time=Math.max(0,Math.min(editorDuration,Number($('#thumbnail-time').value)||0)),old=video.currentTime;button.disabled=true;try{if(Math.abs(old-time)>.05)await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error('Could not seek to the selected frame.')),5000);video.addEventListener('seeked',()=>{clearTimeout(timer);resolve();},{once:true});video.currentTime=time;});const canvas=document.createElement('canvas'),scale=Math.min(1,1280/video.videoWidth,1280/video.videoHeight);canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);const ctx=canvas.getContext('2d');ctx.filter=$('#video-editor-filter').value||'none';ctx.drawImage(video,0,0,canvas.width,canvas.height);const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.88));if(!blob)throw new Error('Could not create thumbnail image.');editorThumbnailBlob=blob;const wrap=$('#thumbnail-preview-wrap');if(editorThumbnailUrl)URL.revokeObjectURL(editorThumbnailUrl);editorThumbnailUrl=URL.createObjectURL(blob);$('#thumbnail-preview').src=editorThumbnailUrl;wrap.hidden=false;message($('#thumbnail-status'),'Thumbnail ready. It will be saved with your video post.');}catch(error){message($('#thumbnail-status'),error.message||'Thumbnail creation failed.',true);}finally{if(Math.abs(video.currentTime-old)>.05)video.currentTime=old;button.disabled=false;}}
+async function uploadVideoThumbnail(){if(!editorThumbnailBlob)return null;const path=currentUser.id+'/thumb-'+crypto.randomUUID()+'.jpg';const {error}=await supabase.storage.from('post-media').upload(path,editorThumbnailBlob,{contentType:'image/jpeg',upsert:false});if(error)throw error;return supabase.storage.from('post-media').getPublicUrl(path).data.publicUrl;}
+function startAutoSubtitles(){const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Recognition){message($('#auto-subtitle-status'),'Speech recognition is not supported in this browser. Import SRT/VTT or type subtitles instead.',true);return;}if(autoSubtitleRecognition){try{autoSubtitleRecognition.stop();}catch{}autoSubtitleRecognition=null;}const recognition=new Recognition();recognition.lang=$('#auto-subtitle-language').value;recognition.continuous=true;recognition.interimResults=false;recognition.maxAlternatives=1;recognition.onresult=event=>{for(let i=event.resultIndex;i<event.results.length;i++){const result=event.results[i];if(!result.isFinal)continue;const text=result[0]?.transcript?.trim();if(!text)continue;const start=Math.max(0,$('#video-editor-preview').currentTime||0),duration=Math.max(1.6,Math.min(5,text.split(/\s+/).length*.32));editorSubtitleCues.push({start,end:Math.min(editorDuration||start+duration,start+duration),text:text.slice(0,300)});editorSubtitleCues.sort((a,b)=>a.start-b.start);$('#video-editor-subtitles').value=formatSubtitleCues(editorSubtitleCues);updateSubtitlePreview();}};recognition.onerror=event=>message($('#auto-subtitle-status'),'Speech recognition: '+(event.error||'unavailable')+'. You can still import or type subtitles.',true);recognition.onend=()=>{$('#auto-subtitle-start').disabled=false;$('#auto-subtitle-stop').disabled=true;if(autoSubtitleRecognition===recognition)autoSubtitleRecognition=null;};try{recognition.start();autoSubtitleRecognition=recognition;$('#auto-subtitle-start').disabled=true;$('#auto-subtitle-stop').disabled=false;message($('#auto-subtitle-status'),'Listening… play the clip aloud or speak along near your microphone.');}catch(error){message($('#auto-subtitle-status'),error.message||'Could not start speech recognition.',true);}}
+function stopAutoSubtitles(){if(autoSubtitleRecognition){try{autoSubtitleRecognition.stop();}catch{}autoSubtitleRecognition=null;}$('#auto-subtitle-start').disabled=false;$('#auto-subtitle-stop').disabled=true;message($('#auto-subtitle-status'),'Stopped. '+editorSubtitleCues.length+' subtitle cues captured.');}
+
 function parseSubtitleTime(value){const m=value.trim().replace(',','.').match(/^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})\.(\d{1,3})$/);if(!m)return NaN;return Number(m[1]||0)*3600+Number(m[2])*60+Number(m[3])+Number((m[4]+'00').slice(0,3))/1000;}
 function parseSubtitleText(raw){const text=raw.replace(/\r/g,'').trim();if(!text)return[];const blocks=text.replace(/^WEBVTT[^\n]*\n/,'').split(/\n\s*\n/),cues=[];for(const block of blocks){const lines=block.split('\n').filter(Boolean),index=lines.findIndex(line=>line.includes('-->'));if(index<0)continue;const times=lines[index].split('-->').map(x=>x.trim().split(/\s+/)[0]),a=parseSubtitleTime(times[0]),b=parseSubtitleTime(times[1]),caption=lines.slice(index+1).join(' ').replace(/<[^>]*>/g,'').trim();if(Number.isFinite(a)&&Number.isFinite(b)&&b>a&&caption)cues.push({start:a,end:b,text:caption.slice(0,300)});}return cues.sort((a,b)=>a.start-b.start).slice(0,250);}
 function formatSubtitleCues(cues){return cues.map(c=>{const stamp=s=>{const ms=Math.round(s*1000),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),sec=Math.floor(ms%60000/1000),milli=ms%1000;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')+'.'+String(milli).padStart(3,'0');};return stamp(c.start)+' --> '+stamp(c.end)+'\n'+c.text;}).join('\n\n');}
@@ -237,9 +247,10 @@ async function publishPost(event){
       const {data}=supabase.storage.from('post-media').getPublicUrl(path);
       mediaUrl=data.publicUrl;mediaType=file.type.startsWith('video/')?'video':'image';
     }
-    const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:text,media_url:mediaUrl,media_type:mediaType});
+    const thumbnailUrl=file?.type.startsWith('video/')?await uploadVideoThumbnail():null;
+    const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:text,media_url:mediaUrl,media_type:mediaType,thumbnail_url:thumbnailUrl});
     if(error) throw error;
-    $('#post-content').value='';$('#post-media').value='';selectedFile=null;editorSourceFile=null;$('#media-preview').hidden=true;$('#media-preview').innerHTML='';$('#video-editor-panel').hidden=true;
+    $('#post-content').value='';$('#post-media').value='';selectedFile=null;editorSourceFile=null;editorThumbnailBlob=null;if(editorThumbnailUrl){URL.revokeObjectURL(editorThumbnailUrl);editorThumbnailUrl=null;}$('#thumbnail-preview-wrap').hidden=true;$('#media-preview').hidden=true;$('#media-preview').innerHTML='';$('#video-editor-panel').hidden=true;
     message($('#post-status'),'Your post is live on DILORA LIVE!');
     await loadFeed();await loadFeed('#my-posts',true);
   }catch(error){message($('#post-status'),error.message||'Post share nahi hui.',true);}
@@ -1251,6 +1262,14 @@ async function init(){
     if(selectedFile){if(selectedFile.type.startsWith('video/')){preview.hidden=true;loadVideoEditor(selectedFile);}else{loadVideoEditor(null);const url=URL.createObjectURL(selectedFile);const element=document.createElement('img');element.src=url;preview.append(element);}}else{loadVideoEditor(null);}
   });
   $('#video-editor-export').addEventListener('click',exportEditedVideo);
+  $('#caption-generate').addEventListener('click',makeCaptionIdeas);
+  $('#caption-suggestions').addEventListener('click',event=>{const button=event.target.closest('[data-caption-choice]');if(!button)return;const chosen=button.querySelector('span')?.textContent||'';$('#post-content').value=chosen;$('#post-content').focus();});
+  $('#thumbnail-use-current').addEventListener('click',()=>{$('#thumbnail-time').value=($('#video-editor-preview').currentTime||0).toFixed(1);});
+  $('#thumbnail-capture').addEventListener('click',captureVideoThumbnail);
+  $('#thumbnail-clear').addEventListener('click',()=>{editorThumbnailBlob=null;if(editorThumbnailUrl)URL.revokeObjectURL(editorThumbnailUrl);editorThumbnailUrl=null;$('#thumbnail-preview-wrap').hidden=true;message($('#thumbnail-status'),'Thumbnail removed.');});
+  $('#auto-subtitle-start').addEventListener('click',startAutoSubtitles);
+  $('#auto-subtitle-stop').addEventListener('click',stopAutoSubtitles);
+
   $('#video-editor-reset').addEventListener('click',resetVideoEditor);
   ['video-editor-filter','video-editor-caption'].forEach(id=>$('#'+id).addEventListener('input',applyVideoEditorPreview));
   $('#video-editor-subtitle-file').addEventListener('change',async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>256*1024)throw new Error('Subtitle file must be 256 KB or less.');const cues=parseSubtitleText(await file.text());if(!cues.length)throw new Error('No valid SRT/VTT subtitles were found.');editorSubtitleCues=cues;$('#video-editor-subtitles').value=formatSubtitleCues(cues);updateSubtitlePreview();setVideoEditorStatus(cues.length+' subtitle cues imported.');}catch(error){setVideoEditorStatus(error.message,true);}});
