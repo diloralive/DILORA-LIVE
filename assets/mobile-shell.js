@@ -24,13 +24,8 @@
     showDrawer(false);
     if (view === 'feed') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
-  function openWallet() {
-    navigate('studio');
-    window.setTimeout(() => {
-      const panel = $('#gift-earnings-panel') || $('#gift-earnings-stats');
-      panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 180);
-  }
+  function openWallet() { navigate('wallet'); }
+
   function getReels() {
     return $$('#reels-list .reel-card').map(card => ({
       src: $('video', card)?.currentSrc || $('video', card)?.src,
