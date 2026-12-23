@@ -217,7 +217,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
   if(savedOnly){const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});if(savedError){container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';return;}const ids=(saved||[]).map(row=>row.post_id);if(!ids.length){container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';return;}query=query.in('id',ids);}
   const {data:posts,error}=await query;
   if(error){container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';return;}
-  postsCache=await Promise.all((posts||[]).filter(post=>!mutedUserIds.has(post.user_id)).map(signPostMedia));
+  postsCache=(posts||[]).filter(post=>!mutedUserIds.has(post.user_id));
   if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';return;}
   const userIds=[...new Set(postsCache.map(post=>post.user_id))];
   const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}] = await Promise.all([
@@ -237,14 +237,41 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
     const saved=bookmarkedPostIds.has(post.id);
     const postUrl=window.location.origin+window.location.pathname+'#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
-    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="none" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'"':'')+' src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
+    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="none" data-media-src="'+escapeHTML(post.media_url)+'" '+(post.thumbnail_url?'data-poster-src="'+escapeHTML(post.thumbnail_url)+'"':'')+'></video>':'<img class="post-media" loading="lazy" data-media-src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
     }).join('');
     return '<article class="feed-post" data-post="'+post.id+'"><div class="post-author"><div class="profile-avatar small">'+escapeHTML(initials(author.full_name))+'</div><div class="post-author-info"><b>'+escapeHTML(author.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(author.username||'member')+' · '+new Date(post.created_at).toLocaleString()+'</small></div>'+(post.user_id!==currentUser.id?'<button class="follow-button '+(followingIds.has(post.user_id)?'following':'')+'" data-follow="'+post.user_id+'">'+(followingIds.has(post.user_id)?'Following':followRequestPendingIds.has(post.user_id)?'Cancel Request':profileMap.get(post.user_id)?.is_private?'Request to Follow':'Follow')+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+post.user_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+post.user_id+'">Block</button>':'')+'</div>'+(post.content?'<p class="post-copy">'+escapeHTML(post.content).replace(/\n/g,'<br>')+'</p>':'')+media+'<div class="post-actions"><button class="post-action '+(liked?'is-liked':'')+'" data-like="'+post.id+'">'+(liked?'♥':'♡')+' <span>'+postLikes.length+'</span> Like</button><span class="post-action-static">▢ '+postComments.length+' Comments</span><button class="post-action" type="button" data-share="'+post.id+'" data-share-text="'+escapeHTML(shareText)+'" data-share-url="'+escapeHTML(postUrl)+'">↗ Share</button><button class="post-action" type="button" data-remix="'+post.id+'">↻ Remix / Duet</button><button class="post-action" type="button" data-report-post="'+post.id+'">⚑ Report</button></div><div class="post-comments">'+commentsMarkup+'</div><form class="comment-form" data-comment="'+post.id+'"><input name="comment" maxlength="1000" placeholder="Write a comment…" required><button type="submit">Send</button></form></article>';
   }).join('');
+  setupLazyPostMedia(container);
 }
+
+function setupLazyPostMedia(root){
+ const media=[...root.querySelectorAll('[data-media-src]')];
+ if(!media.length)return;
+ const load=async element=>{
+  if(element.dataset.mediaLoading==='1'||element.dataset.mediaReady==='1')return;
+  element.dataset.mediaLoading='1';
+  try{
+   const url=await getPrivateMediaUrl(element.dataset.mediaSrc,'post-media');
+   if(!url)throw new Error('Media URL unavailable');
+   if(element.tagName==='VIDEO'){
+    const poster=element.dataset.posterSrc;
+    if(poster){const posterUrl=await getPrivateMediaUrl(poster,'post-media');if(posterUrl)element.poster=posterUrl;}
+    element.src=url;element.load();
+   }else element.src=url;
+   element.dataset.mediaReady='1';
+  }catch(error){console.warn('Lazy media load failed:',error);}
+  finally{delete element.dataset.mediaLoading;}
+ };
+ if(!('IntersectionObserver' in window)){media.forEach(load);return;}
+ const observer=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{if(entry.isIntersecting){observer.unobserve(entry.target);load(entry.target);}});
+ },{rootMargin:'500px 0px',threshold:0.01});
+ media.forEach(element=>observer.observe(element));
+}
+
 
 
 
@@ -1054,14 +1081,16 @@ async function viewStory(story,person){
 }
 async function loadReels(){
  const box=$('#reels-list');
- const {data:videos,error}=await supabase.from('posts').select('id,user_id,content,media_url,thumbnail_url,created_at').eq('media_type','video').not('media_url','is',null).order('created_at',{ascending:false}).limit(30);
+ const {data:videos,error}=await supabase.from('posts').select('id,user_id,content,media_url,thumbnail_url,created_at').eq('media_type','video').not('media_url','is',null).order('created_at',{ascending:false}).limit(12);
  if(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
- const visibleVideos=await Promise.all((videos||[]).filter(v=>!mutedUserIds.has(v.user_id)).map(signPostMedia));
+ const visibleVideos=(videos||[]).filter(v=>!mutedUserIds.has(v.user_id));
  if(!visibleVideos.length){box.innerHTML='<div class="empty-state">No Reels to show right now.</div>';return;}
  const {data:profiles}=await supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(visibleVideos.map(v=>v.user_id))]);
  const map=new Map((profiles||[]).map(p=>[p.id,p]));
- box.innerHTML=visibleVideos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><div class="reel-card-media"><video muted playsinline preload="metadata" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
+ box.innerHTML=visibleVideos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><div class="reel-card-media"><video muted playsinline preload="none" data-media-src="'+escapeHTML(v.media_url)+'" '+(v.thumbnail_url?'data-poster-src="'+escapeHTML(v.thumbnail_url)+'" ':'')+'></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
+ setupLazyPostMedia(box);
 }
+
 async function uploadReel(){
  const input=$('#reel-upload-file'),file=input?.files?.[0];if(!file)return;
  const ext=(file.name.split('.').pop()||'').toLowerCase();
@@ -1715,7 +1744,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{await loadProfile();await loadFollowing();await loadSafetyLists();await loadFriendData();await loadFollowRequests();await loadFeed();await loadStories();await loadCommunities();}catch(error){message(status,error.message,true);}
+  try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFriendData(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories(),loadCommunities()]);}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   $('#post-form').addEventListener('submit',publishPost);
    $('#preview-post').addEventListener('click',previewPostDraft);
