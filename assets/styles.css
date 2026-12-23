@@ -47,3 +47,19 @@ button,a{touch-action:manipulation}
 .notification-item{display:flex;align-items:flex-start;gap:13px;padding:15px;background:#fff;border:1px solid var(--line);border-radius:14px}
 .notification-icon{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:13px;background:#f1ecff;color:var(--purple);font-weight:900;font-size:18px}
 .notification-copy{min-width:0}.notification-copy b{font-size:14px}.notification-copy p{margin:4px 0 5px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.notification-copy small{color:var(--muted);font-size:11px}
+
+
+/* Live streaming */
+.live-panel{background:#fff;border:1px solid #eeeaf4;border-radius:18px;padding:18px;margin-top:16px}
+.live-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.live-join{display:flex;gap:8px;flex:1;min-width:230px}
+.live-join input{flex:1;min-width:0;border:1px solid #e8e1f1;border-radius:10px;padding:11px 13px;font:12px 'DM Sans'}
+.live-leave:disabled{opacity:.45;cursor:not-allowed}
+.live-room-share{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#f3efff;border-radius:12px;padding:12px;margin-top:14px}
+.live-room-share span{font-size:10px;color:#766e85}.live-room-share strong{font-size:12px;overflow-wrap:anywhere;color:#34234d}.live-room-share button{border:0;background:#fff;border-radius:8px;padding:8px 11px;font:700 10px 'DM Sans';color:#7654dc}
+.live-stage{margin-top:15px;min-height:280px;background:#171329;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px;overflow:hidden}
+.live-placeholder{color:#c8c0d8;font-size:12px;text-align:center;padding:40px 12px}
+.live-tile{position:relative;flex:1 1 280px;max-width:100%;min-width:0;background:#090711;border-radius:12px;overflow:hidden;min-height:240px}
+.live-tile video{display:block;width:100%;height:320px;object-fit:contain}
+.live-tile span{position:absolute;left:10px;bottom:10px;color:#fff;background:#100b24b8;border-radius:8px;padding:6px 9px;font-size:10px}
+@media(max-width:600px){.live-panel{padding:12px}.live-actions{align-items:stretch}.live-actions>.button{width:100%}.live-join{min-width:100%}.live-stage{min-height:230px}.live-tile video{height:260px}}
