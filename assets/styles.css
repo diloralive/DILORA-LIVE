@@ -222,3 +222,14 @@ button,a{touch-action:manipulation}
 #view-messages .message-inbox-meta{display:flex;flex-shrink:0;align-items:center;gap:8px}
 #view-messages .unread-pill{display:inline-flex;min-width:20px;height:20px;align-items:center;justify-content:center;padding:0 5px;border-radius:20px;background:var(--accent,#7654b8);color:#fff;font-size:10px}
 @media(max-width:520px){#view-messages .message-inbox{padding:10px}#view-messages .message-inbox-item{padding:9px}}
+
+
+/* Creator discovery filters and follower counts */
+#view-discover .discover-sort{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+#view-discover .discover-sort button{padding:8px 14px;border:1px solid #e8e3ef;border-radius:20px;background:#fff;color:#756b83;font-size:11px;font-weight:700;cursor:pointer}
+#view-discover .discover-sort button.active{border-color:#7654dc;background:#f2edff;color:#6745c7}
+#view-discover .creator-result{min-width:0}
+#view-discover .creator-result-info{flex:1}
+#view-discover .creator-result-info .creator-followers{color:#7654dc;font-weight:700}
+#view-discover .creator-result .follow-button{flex-shrink:0}
+@media(max-width:520px){#view-discover .creator-result{gap:8px;padding:10px}#view-discover .creator-result .post-action{font-size:10px;padding:6px}}
