@@ -215,6 +215,7 @@ async function applySafetyAction(userId,action){
 }
 const FEED_PAGE_SIZE=12;
 const feedPageState=new Map();
+const feedPostCache=new Map();
 async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, append=false){
   const container=$(target);
   let moreButton=document.querySelector('[data-feed-load-more="'+container.id+'"]');
@@ -237,14 +238,15 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
     const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});
     if(savedError){if(!append)container.innerHTML='<div class="empty-state">Saved posts could not be loaded: '+escapeHTML(savedError.message)+'</div>';moreButton.hidden=false;moreButton.disabled=false;moreButton.textContent='Retry loading';return;}
     const ids=(saved||[]).map(row=>row.post_id);
-    if(!ids.length){if(!append)container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';moreButton.hidden=true;return;}
+    if(!ids.length){if(!append)container.innerHTML='<div class="empty-state">No saved posts yet. Use the Save button on a post to keep it here.</div>';moreButton.hidden=true;moreButton.disabled=false;return;}
     query=query.in('id',ids);
   }
   const {data:posts,error}=await query;
-  if(error){if(!append)container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';moreButton.hidden=append;moreButton.disabled=false;moreButton.textContent='Retry loading';return;}
+  if(error){if(!append)container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';moreButton.hidden=false;moreButton.disabled=false;moreButton.textContent='Retry loading';return;}
   const pagePosts=(posts||[]).filter(post=>!mutedUserIds.has(post.user_id));
   const signedPage=await Promise.all(pagePosts.map(signPostMedia));
-  postsCache=append?postsCache.concat(signedPage):signedPage;
+  postsCache=(append?(feedPostCache.get(container.id)||[]):[]).concat(signedPage);
+  feedPostCache.set(container.id,postsCache);
   state.offset+=(posts||[]).length;
   feedPageState.set(container.id,state);
   if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';}
@@ -426,7 +428,7 @@ async function handleFeedClick(event){
   const remixButton=event.target.closest('[data-remix]');
   if(shareButton){await sharePost(shareButton);return;}
   if(event.target.closest('[data-follow-request-action]')){await handleFollowRequestAction(event);return;}
-  if(remixButton){const post=postsCache.find(item=>item.id===remixButton.dataset.remix);if(!post)return;const caption=window.prompt('Add your own thoughts to this remix:');if(caption===null)return;if(!caption.trim()){message(status,'Write something to add to your remix.',true);return;}remixButton.disabled=true;try{const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:caption.trim(),media_url:null,media_type:null,remix_of:post.id});if(error)throw error;message(status,'Your remix has been shared!');await loadFeed();await loadFeed('#my-posts',true);}catch(error){message(status,error.message||'Remix could not be shared.',true);}finally{remixButton.disabled=false;}return;}
+  if(remixButton){const cacheId=remixButton.closest('#my-posts')?'my-posts':'feed-list';const post=(feedPostCache.get(cacheId)||postsCache).find(item=>item.id===remixButton.dataset.remix);if(!post)return;const caption=window.prompt('Add your own thoughts to this remix:');if(caption===null)return;if(!caption.trim()){message(status,'Write something to add to your remix.',true);return;}remixButton.disabled=true;try{const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:caption.trim(),media_url:null,media_type:null,remix_of:post.id});if(error)throw error;message(status,'Your remix has been shared!');await loadFeed();await loadFeed('#my-posts',true);}catch(error){message(status,error.message||'Remix could not be shared.',true);}finally{remixButton.disabled=false;}return;}
   if(bookmarkButton){const postId=bookmarkButton.dataset.bookmark;bookmarkButton.disabled=true;const isSaved=bookmarkedPostIds.has(postId);const result=isSaved?await supabase.from('post_bookmarks').delete().eq('user_id',currentUser.id).eq('post_id',postId):await supabase.from('post_bookmarks').insert({user_id:currentUser.id,post_id:postId});if(result.error){message(status,result.error.message,true);bookmarkButton.disabled=false;}else{message(status,isSaved?'Post removed from Saved Posts.':'Post saved for later.');if(!$('#view-saved').hidden)await loadFeed('#saved-posts',false,true);else await loadFeed(bookmarkButton.closest('#my-posts')?'#my-posts':'#feed-list',bookmarkButton.closest('#my-posts')!==null); }return;}
   const friendButton=event.target.closest('[data-friend-action]');
   if(friendButton){const action=friendButton.dataset.friendAction;if(action==='open'){showView('friends');return;}await handleFriendAction(action,friendButton.dataset.friendRequest||null,friendButton.dataset.friendUser);return;}
