@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const db=createClient('https://trxwzrdwessbcqfujswm.supabase.co','sb_publishable_foBb5oAjTpr3vL2nfzwoiw_HOnsYCNa');
 const $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let people=[],posts=[],adminUser=null,reports=[];
+let people=[],posts=[],adminUser=null,reports=[],reporterMap=new Map(),reportedPostMap=new Map(),reportedProfileMap=new Map();
 function status(msg,bad=false){$('#status').textContent=msg;$('#status').classList.toggle('error',bad);}
 async function isAdmin(user){const {data,error}=await db.from('admin_users').select('user_id').eq('user_id',user.id).maybeSingle();if(error)throw error;return !!data;}
 async function login(e){e.preventDefault();const b=$('#login-button');b.disabled=true;$('#login-message').textContent='Verifying…';try{const {data,error}=await db.auth.signInWithPassword({email:$('#email').value.trim().toLowerCase(),password:$('#password').value});if(error)throw error;if(!await isAdmin(data.user)){await db.auth.signOut();throw new Error('This account is not an admin yet. Create the member account with this email first; admin access will be activated after that.');}await enter(data.user);}catch(err){$('#login-message').textContent=err.message;$('#login-message').classList.add('error');}finally{b.disabled=false;}}
@@ -15,11 +15,37 @@ async function loadReports(){
  const body=$('#reports-table');body.innerHTML='<tr><td colspan="5" class="empty">Loading reports…</td></tr>';
  const {data,error}=await db.from('content_reports').select('id,reporter_id,target_type,target_id,reason,details,status,admin_note,created_at').order('created_at',{ascending:false}).limit(300);
  if(error){body.innerHTML='<tr><td colspan="5" class="empty">'+esc(error.message)+'</td></tr>';return;}
- reports=data||[];drawReports();
+ reports=data||[];
+ const userIds=[...new Set(reports.flatMap(r=>[r.reporter_id,r.target_type==='profile'?r.target_id:null].filter(Boolean)))];
+ const postIds=[...new Set(reports.filter(r=>r.target_type==='post').map(r=>r.target_id))];
+ const [{data:profileRows},{data:postRows}]=await Promise.all([
+  userIds.length?db.from('profiles').select('id,full_name,username').in('id',userIds):Promise.resolve({data:[]}),
+  postIds.length?db.from('posts').select('id,content,media_type').in('id',postIds):Promise.resolve({data:[]})
+ ]);
+ reporterMap=new Map((profileRows||[]).map(p=>[p.id,p]));
+ reportedProfileMap=new Map((profileRows||[]).map(p=>[p.id,p]));
+ reportedPostMap=new Map((postRows||[]).map(p=>[p.id,p]));
+ drawReports();
 }
 function drawReports(){
- const body=$('#reports-table');
- body.innerHTML=reports.map(r=>'<tr data-report-row="'+esc(r.id)+'"><td><b>'+esc(r.target_type.toUpperCase())+'</b><br><small>'+esc(r.target_id)+'</small></td><td>'+esc(r.reason)+'<br><small>'+esc(r.details||'No extra details')+'</small></td><td><small>'+esc(r.reporter_id)+'</small></td><td>'+new Date(r.created_at).toLocaleString()+'</td><td><select data-report-status class="search"><option value="pending" '+(r.status==='pending'?'selected':'')+'>Pending</option><option value="reviewed" '+(r.status==='reviewed'?'selected':'')+'>Reviewed</option><option value="resolved" '+(r.status==='resolved'?'selected':'')+'>Resolved</option><option value="dismissed" '+(r.status==='dismissed'?'selected':'')+'>Dismissed</option></select><textarea data-report-note class="search" rows="2" placeholder="Admin note">'+esc(r.admin_note||'')+'</textarea><button class="action" data-save-report="'+esc(r.id)+'">Save</button></td></tr>').join('')||'<tr><td colspan="5" class="empty">No reports submitted yet.</td></tr>';
+ const body=$('#reports-table'),filter=$('#reports-filter')?.value||'all';
+ const visible=reports.filter(r=>filter==='all'||r.status===filter);
+ body.innerHTML=visible.map(r=>{
+  const reporter=reporterMap.get(r.reporter_id)||{};
+  const target=r.target_type==='post'?reportedPostMap.get(r.target_id):reportedProfileMap.get(r.target_id);
+  const targetLabel=r.target_type==='post'?(target?.content||target?.media_type||'Post unavailable'):(target?.full_name||target?.username||'Profile');
+  return '<tr data-report-row="'+esc(r.id)+'"><td><b>'+esc(r.target_type.toUpperCase())+'</b><br>'+esc(targetLabel.slice(0,90))+'<br><small>'+esc(r.target_id)+'</small></td><td>'+esc(r.reason)+'<br><small>'+esc(r.details||'No extra details')+'</small></td><td>'+esc(reporter.full_name||'Member')+'<br><small>@'+esc(reporter.username||'unknown')+'</small></td><td>'+new Date(r.created_at).toLocaleString()+'</td><td><select data-report-status class="search"><option value="pending" '+(r.status==='pending'?'selected':'')+'>Pending</option><option value="reviewed" '+(r.status==='reviewed'?'selected':'')+'>Reviewed</option><option value="resolved" '+(r.status==='resolved'?'selected':'')+'>Resolved</option><option value="dismissed" '+(r.status==='dismissed'?'selected':'')+'>Dismissed</option></select><textarea data-report-note class="search" rows="2" maxlength="1000" placeholder="Admin note">'+esc(r.admin_note||'')+'</textarea><button class="action" data-save-report="'+esc(r.id)+'">Save</button>'+(r.target_type==='post'&&target?'<button class="action danger" data-report-delete="'+esc(r.id)+'">Delete post</button>':'')+'</td></tr>';
+ }).join('')||'<tr><td colspan="5" class="empty">'+(reports.length?'No reports match this filter.':'No reports submitted yet.')+'</td></tr>';
+}
+async function deleteReportedPost(id,button){
+ const report=reports.find(r=>r.id===id);if(!report||report.target_type!=='post')return;
+ if(!confirm('Permanently delete the reported post?'))return;
+ button.disabled=true;
+ const {error:deleteError}=await db.from('posts').delete().eq('id',report.target_id);
+ if(deleteError){button.disabled=false;status(deleteError.message,true);return;}
+ const {error:updateError}=await db.from('content_reports').update({status:'resolved',admin_note:report.admin_note||'Reported post removed by admin.',reviewed_by:adminUser.id,reviewed_at:new Date().toISOString()}).eq('id',id);
+ if(updateError){button.disabled=false;status('Post deleted, but report status could not be updated: '+updateError.message,true);await loadReports();await refresh();return;}
+ status('Reported post deleted and report marked resolved.');await loadReports();await refresh();
 }
 async function saveReport(id,button){
  const row=button.closest('[data-report-row]');const statusValue=row.querySelector('[data-report-status]').value;const note=row.querySelector('[data-report-note]').value.trim();
@@ -31,4 +57,4 @@ async function saveReport(id,button){
 }
 
 function page(name){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='reports')loadReports();$('#page-title').textContent=({overview:'Dashboard',users:'User Management',posts:'Post Management',creators:'Creators',reports:'Reports',monetization:'Monetization',settings:'Settings'})[name];$('#side').classList.remove('open');}
-document.addEventListener('DOMContentLoaded',async()=>{$('#login-form').addEventListener('submit',login);document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));$('#user-search').addEventListener('input',drawUsers);$('#menu').addEventListener('click',()=>$('#side').classList.toggle('open'));document.addEventListener('click',e=>{const b=e.target.closest('[data-delete]');if(b)removePost(b.dataset.delete);const save=e.target.closest('[data-save-report]');if(save)saveReport(save.dataset.saveReport,save);});$('#logout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});const {data:{session}}=await db.auth.getSession();if(session){try{if(await isAdmin(session.user))await enter(session.user);else await db.auth.signOut();}catch(e){status(e.message,true);}}});
+document.addEventListener('DOMContentLoaded',async()=>{$('#login-form').addEventListener('submit',login);document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));$('#user-search').addEventListener('input',drawUsers);$('#reports-filter').addEventListener('change',drawReports);$('#menu').addEventListener('click',()=>$('#side').classList.toggle('open'));document.addEventListener('click',e=>{const b=e.target.closest('[data-delete]');if(b)removePost(b.dataset.delete);const save=e.target.closest('[data-save-report]');if(save)saveReport(save.dataset.saveReport,save);const remove=e.target.closest('[data-report-delete]');if(remove)deleteReportedPost(remove.dataset.reportDelete,remove);});$('#logout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});const {data:{session}}=await db.auth.getSession();if(session){try{if(await isAdmin(session.user))await enter(session.user);else await db.auth.signOut();}catch(e){status(e.message,true);}}});
