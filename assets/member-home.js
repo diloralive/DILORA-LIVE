@@ -378,13 +378,19 @@ async function loadLiveRooms(){
 }
 
 
-function addLiveChatMessage(name, body, mine=false){
-  const list=$('#live-chat-messages');if(!list)return;
+function addLiveChatMessage(name, body, mine=false, sentAt=Date.now()){
+  const list=$('#live-chat-messages');if(!list||typeof body!=='string')return;
   list.querySelector('.live-empty')?.remove();
   const item=document.createElement('div');item.className='live-chat-message'+(mine?' mine':'');
   const author=document.createElement('strong');author.textContent=mine?'You':(name||'DILORA Member');
-  const content=document.createElement('p');content.textContent=body;
-  item.append(author,content);list.append(item);list.scrollTop=list.scrollHeight;
+  const content=document.createElement('p');content.textContent=body.slice(0,300);
+  const time=document.createElement('time');
+  const stamp=Number(sentAt);
+  const date=Number.isFinite(stamp)&&stamp>0?new Date(stamp):new Date();
+  time.dateTime=date.toISOString();time.textContent=date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  item.append(author,content,time);list.append(item);
+  while(list.querySelectorAll('.live-chat-message').length>100)list.querySelector('.live-chat-message')?.remove();
+  list.scrollTop=list.scrollHeight;
 }
 function setLiveChatEnabled(enabled){
   $('#live-chat-input').disabled=!enabled;$('#live-chat-send').disabled=!enabled;
@@ -451,14 +457,16 @@ async function removeLiveViewer(identity,button){
 }
 async function sendLiveChatMessage(event){
   event.preventDefault();
-  const input=$('#live-chat-input'), body=input.value.trim();
-  if(!body||!liveRoom)return;
+  const input=$('#live-chat-input'), button=$('#live-chat-send'), body=input.value.trim();
+  if(!body||!liveRoom||button.disabled)return;
+  button.disabled=true;
   try{
-    const packet={type:'chat',body:body.slice(0,300),name:currentProfile?.username||currentProfile?.full_name||'DILORA Member'};
+    const packet={type:'chat',body:body.slice(0,300),name:currentProfile?.username||currentProfile?.full_name||'DILORA Member',sentAt:Date.now()};
     const payload=new TextEncoder().encode(JSON.stringify(packet));
     await liveRoom.localParticipant.publishData(payload,{reliable:true,topic:'dilora-live-chat'});
-    addLiveChatMessage(packet.name,packet.body,true);input.value='';
+    addLiveChatMessage(packet.name,packet.body,true,packet.sentAt);input.value='';
   }catch(error){message($('#live-status'),error.message||'Could not send live chat message.',true);}
+  finally{button.disabled=!liveRoom;}
 }
 async function connectLive(roomName, role){
   const liveStatus=$('#live-status'), stage=$('#live-stage');
@@ -478,7 +486,7 @@ async function connectLive(roomName, role){
     }else if(track.kind==='audio'){const audio=track.attach();audio.autoplay=true;stage.append(audio);}
   };
   room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>addTrack(track,participant,false));
-  room.on(RoomEvent.DataReceived,(payload,participant,kind,topic)=>{if(topic!=='dilora-live-chat')return;try{const packet=JSON.parse(new TextDecoder().decode(payload));if(packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false);}catch{}});
+  room.on(RoomEvent.DataReceived,(payload,participant,kind,topic)=>{if(topic!=='dilora-live-chat')return;try{const packet=JSON.parse(new TextDecoder().decode(payload));if(packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false,packet.sentAt);}catch{}});
   room.on(RoomEvent.TrackUnsubscribed,(track)=>{
     const elements=track.detach();
     const tile=track.kind==='video'?elements[0]?.closest('.live-tile'):null;
