@@ -998,10 +998,11 @@ async function connectLive(roomName, role){
     liveRoom=null;
     liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
     liveLocalTracks=[];
-    liveIsHost=false;
+    liveIsHost=false;liveHostId=null;liveRoomName=null;liveRoomRole=null;liveStartedAt=0;
+    if(liveFeatureChannel){supabase.removeChannel(liveFeatureChannel);liveFeatureChannel=null;}
     setLiveChatEnabled(false);
     $('#live-host-controls').hidden=true;
-    $('#live-host-moderation').hidden=true;
+    $('#live-host-moderation').hidden=true;$('#live-invite-form').hidden=true;$('#live-poll-form').hidden=true;$('#live-question-form').hidden=false;$('#live-highlights-panel').hidden=true;
     $('#live-room-share').hidden=true;
     const count=$('#live-participant-count');if(count)count.hidden=true;
     const leave=$('#live-leave');if(leave)leave.disabled=true;
