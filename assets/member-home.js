@@ -925,7 +925,7 @@ async function loadReels(){
  if(!visibleVideos.length){box.innerHTML='<div class="empty-state">No Reels to show right now.</div>';return;}
  const {data:profiles}=await supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(visibleVideos.map(v=>v.user_id))]);
  const map=new Map((profiles||[]).map(p=>[p.id,p]));
- box.innerHTML=visibleVideos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><video controls playsinline preload="metadata" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
+ box.innerHTML=visibleVideos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><video controls playsinline preload="none" loading="lazy" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
 }
 async function loadMessageInbox(){
  const box=$('#message-inbox-list'),badge=$('#message-unread-badge');
