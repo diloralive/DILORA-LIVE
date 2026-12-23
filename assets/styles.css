@@ -99,3 +99,9 @@ button,a{touch-action:manipulation}
 .live-participant-row span{font-size:11px;color:#302442;overflow-wrap:anywhere}
 .live-remove-viewer{border:1px solid #f2cbd1;border-radius:8px;background:#fff3f4;color:#b52e45;padding:7px 11px;font:700 10px 'DM Sans';cursor:pointer}
 .live-remove-viewer:disabled{opacity:.55;cursor:wait}
+
+.live-moderation-actions{display:flex;gap:6px;flex-wrap:wrap}
+.live-block-viewer,.live-unblock-viewer{border:1px solid #ead8b1;border-radius:8px;background:#fff9ed;color:#95620a;padding:7px 11px;font:700 10px 'DM Sans';cursor:pointer}
+.live-unblock-viewer{border-color:#cce7d6;background:#f0fbf4;color:#247343}
+.live-blocked-heading{margin-top:14px!important;padding-top:12px;border-top:1px solid #eeeaf4}
+.live-moderation-actions button:disabled,.live-unblock-viewer:disabled{opacity:.55;cursor:wait}
