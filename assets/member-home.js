@@ -173,6 +173,7 @@ function showView(name){
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
   if(name==='studio') loadCreatorStudio();
+  if(name==='live') loadLiveRooms();
   if(name==='notifications') loadNotifications();
   if(name==='discover') $('#discover-search-input').focus();
   if(name==='reels') loadReels();
@@ -359,6 +360,18 @@ async function submitReport(event){
 }
 
 
+
+async function loadLiveRooms(){
+  const list=$('#live-discovery');
+  if(!list)return;
+  list.innerHTML='<p class="live-empty">Checking who is live…</p>';
+  const {data,error}=await supabase.functions.invoke('livekit-rooms',{body:{}});
+  if(error||data?.error){list.innerHTML='<p class="live-empty">Could not load live rooms. '+escapeHTML(error?.message||data?.error||'Please try again.')+'</p>';return;}
+  const rooms=Array.isArray(data?.rooms)?data.rooms:[];
+  if(!rooms.length){list.innerHTML='<p class="live-empty">No one is live right now. Start your live and invite your community.</p>';return;}
+  list.innerHTML=rooms.map(item=>'<article class="live-discovery-card"><div><span class="live-now-dot"></span><strong>Creator is live</strong><small>'+Number(item.participants||0)+' participant(s)</small></div><button type="button" class="button button-small" data-live-room="'+escapeHTML(item.room)+'">Watch live</button></article>').join('');
+}
+
 async function connectLive(roomName, role){
   const liveStatus=$('#live-status'), stage=$('#live-stage');
   if(liveRoom) await leaveLive();
@@ -427,6 +440,8 @@ async function init(){
   $('#message-open').addEventListener('click',openChatByUsername);
   $('#refresh-notifications').addEventListener('click',loadNotifications);
   $('#live-start').addEventListener('click',startLive);
+  $('#live-refresh').addEventListener('click',loadLiveRooms);
+  $('#live-discovery').addEventListener('click',event=>{const button=event.target.closest('[data-live-room]');if(button){$('#live-room-code').value=button.dataset.liveRoom;joinLive();}});
   $('#live-join').addEventListener('click',joinLive);
   $('#live-leave').addEventListener('click',leaveLive);
   $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
