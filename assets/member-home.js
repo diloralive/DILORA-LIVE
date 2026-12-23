@@ -12,6 +12,9 @@ let bookmarkedPostIds = new Set();
 let blockedUserIds = new Set();
 let ownBlockedUserIds = new Set();
 let mutedUserIds = new Set();
+let friendRequests = [];
+let friendRequestMap = new Map();
+let friendIds = new Set();
 let selectedFile = null;
 let chatPeer = null;
 let chatPoll = null;
@@ -215,6 +218,8 @@ async function handleFeedClick(event){
   const followButton=event.target.closest('[data-follow]');
   if(shareButton){await sharePost(shareButton);return;}
   if(bookmarkButton){const postId=bookmarkButton.dataset.bookmark;bookmarkButton.disabled=true;const isSaved=bookmarkedPostIds.has(postId);const result=isSaved?await supabase.from('post_bookmarks').delete().eq('user_id',currentUser.id).eq('post_id',postId):await supabase.from('post_bookmarks').insert({user_id:currentUser.id,post_id:postId});if(result.error){message(status,result.error.message,true);bookmarkButton.disabled=false;}else{message(status,isSaved?'Post removed from Saved Posts.':'Post saved for later.');if(!$('#view-saved').hidden)await loadFeed('#saved-posts',false,true);else await loadFeed(bookmarkButton.closest('#my-posts')?'#my-posts':'#feed-list',bookmarkButton.closest('#my-posts')!==null); }return;}
+  const friendButton=event.target.closest('[data-friend-action]');
+  if(friendButton){const action=friendButton.dataset.friendAction;if(action==='open'){showView('friends');return;}await handleFriendAction(action,null,friendButton.dataset.friendUser);return;}
   const safetyButton=event.target.closest('[data-safety-action]');
   if(safetyButton){await applySafetyAction(safetyButton.dataset.safetyUser,safetyButton.dataset.safetyAction);return;}
   const reportPost=event.target.closest('[data-report-post]');
@@ -251,6 +256,60 @@ async function handleComment(event){
   const {error}=await supabase.from('comments').insert({post_id:form.dataset.comment,user_id:currentUser.id,content});
   if(error) message(status,error.message,true);else{input.value='';await loadFeed(form.closest('#my-posts')?'#my-posts':'#feed-list',form.closest('#my-posts')!==null);}
 }
+async function loadFriendData(){
+  const {data,error}=await supabase.from('friend_requests').select('id,requester_id,recipient_id,status,created_at,responded_at').or('requester_id.eq.'+currentUser.id+',recipient_id.eq.'+currentUser.id).order('created_at',{ascending:false}).limit(500);
+  if(error)throw error;
+  friendRequests=data||[];
+  friendRequestMap=new Map();
+  friendIds=new Set();
+  friendRequests.forEach(row=>{
+    const other=row.requester_id===currentUser.id?row.recipient_id:row.requester_id;
+    const mine=row.requester_id===currentUser.id;
+    if(row.status==='accepted')friendIds.add(other);
+    if(row.status==='pending')friendRequestMap.set(other,{id:row.id,status:mine?'outgoing':'incoming',mine});
+  });
+}
+async function loadFriendsCenter(){
+  const incoming=friendRequests.filter(r=>r.status==='pending'&&r.recipient_id===currentUser.id);
+  const outgoing=friendRequests.filter(r=>r.status==='pending'&&r.requester_id===currentUser.id);
+  const accepted=friendRequests.filter(r=>r.status==='accepted');
+  const ids=[...new Set(friendRequests.map(r=>r.requester_id===currentUser.id?r.recipient_id:r.requester_id))];
+  let profiles=[];
+  if(ids.length){const {data,error}=await supabase.from('profiles').select('id,full_name,username').in('id',ids);if(error){message($('#friends-status'),error.message,true);return;}profiles=data||[];}
+  const map=new Map(profiles.map(p=>[p.id,p]));
+  const render=(rows,mode)=>rows.length?rows.map(r=>{
+    const id=r.requester_id===currentUser.id?r.recipient_id:r.requester_id;
+    const p=map.get(id)||{full_name:'DILORA Member',username:'member'};
+    const actions=mode==='incoming'?'<button class="button button-small" data-friend-action="accept" data-friend-request="'+r.id+'">Accept</button><button class="post-action" data-friend-action="reject" data-friend-request="'+r.id+'">Decline</button>':mode==='outgoing'?'<button class="post-action" data-friend-action="cancel" data-friend-request="'+r.id+'">Cancel request</button>':'<button class="post-action" data-friend-action="remove" data-friend-request="'+r.id+'">Remove friend</button>';
+    return '<div class="friend-row"><div class="profile-avatar small">'+escapeHTML(initials(p.full_name))+'</div><div class="friend-person"><b>'+escapeHTML(p.full_name)+'</b><small>@'+escapeHTML(p.username)+'</small></div><div class="friend-actions">'+actions+'</div></div>';
+  }).join(''):'<div class="empty-state">'+(mode==='incoming'?'No new friend requests.':mode==='outgoing'?'You have no pending sent requests.':'You have not added any friends yet.')+'</div>';
+  $('#friend-requests-incoming').innerHTML=render(incoming,'incoming');
+  $('#friend-requests-outgoing').innerHTML=render(outgoing,'outgoing');
+  $('#friends-list').innerHTML=render(accepted,'friends');
+  $('#friends-summary').innerHTML='<div><b>'+friendIds.size+'</b><small>Friends</small></div><div><b>'+incoming.length+'</b><small>Requests received</small></div><div><b>'+outgoing.length+'</b><small>Requests sent</small></div>';
+  const badge=$('#friend-request-badge');badge.textContent=String(incoming.length);badge.hidden=!incoming.length;
+}
+async function handleFriendAction(action,requestId,userId){
+  const status=$('#friends-status');
+  if(action==='send'){
+    if(blockedUserIds.has(userId)){message(status,'You cannot send a request to this account because one of you has blocked the other.',true);return;}
+    const {error}=await supabase.from('friend_requests').insert({requester_id:currentUser.id,recipient_id:userId,status:'pending'});
+    if(error)message(status,error.code==='23505'?'A request is already pending.':error.message,true);
+    else message(status,'Friend request sent.');
+  }else if(action==='accept'||action==='reject'){
+    const {error}=await supabase.from('friend_requests').update({status:action==='accept'?'accepted':'rejected',responded_at:new Date().toISOString()}).eq('id',requestId).eq('recipient_id',currentUser.id).eq('status','pending');
+    if(error)message(status,error.message,true);else message(status,action==='accept'?'Friend request accepted.':'Friend request declined.');
+  }else if(action==='cancel'){
+    const {error}=await supabase.from('friend_requests').delete().eq('id',requestId).eq('requester_id',currentUser.id).eq('status','pending');
+    if(error)message(status,error.message,true);else message(status,'Friend request cancelled.');
+  }else if(action==='remove'){
+    const {error}=await supabase.from('friend_requests').delete().eq('id',requestId).eq('status','accepted');
+    if(error)message(status,error.message,true);else message(status,'Friend removed.');
+  }
+  await loadFriendData();
+  await loadFriendsCenter();
+  if(!$('#view-discover').hidden)await runCreatorSearch($('#discover-search-input').value);
+}
 async function runCreatorSearch(term){
   const container=$('#creator-results');
   const raw=(term||'').trim().replace(/^@/,'').slice(0,60);
@@ -268,7 +327,10 @@ async function runCreatorSearch(term){
   if(!people.length){container.innerHTML='<div class="empty-state">No creators found. Try another name or username.</div>';return;}
   container.innerHTML=people.map(person=>{
     const following=followingIds.has(person.creator_id)||person.is_following;
-    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small>'+(person.bio?'<p class="creator-bio">'+escapeHTML(person.bio)+'</p>':'')+(person.location?'<small class="creator-location">⌖ '+escapeHTML(person.location)+'</small>':'')+'<small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':'Follow')+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+person.creator_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+person.creator_id+'">Block</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
+    const friendState=friendRequestMap.get(person.creator_id);
+    const friendLabel=friendIds.has(person.creator_id)?'Friends':friendState?.status==='incoming'?'Respond':friendState?.status==='outgoing'?'Request sent':'Add Friend';
+    const friendAction=friendState?.status==='incoming'?'open':friendState?.status==='outgoing'?'cancel':'send';
+    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small>'+(person.bio?'<p class="creator-bio">'+escapeHTML(person.bio)+'</p>':'')+(person.location?'<small class="creator-location">⌖ '+escapeHTML(person.location)+'</small>':'')+'<small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':'Follow')+'</button><button class="friend-request-button" type="button" data-friend-action="'+friendAction+'" data-friend-user="'+person.creator_id+'" '+(friendIds.has(person.creator_id)||friendAction==='open'?'disabled':'')+'>'+friendLabel+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+person.creator_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+person.creator_id+'">Block</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
   }).join('');
 }
 
@@ -277,6 +339,7 @@ function showView(name){
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
   if(name==='saved')loadFeed('#saved-posts',false,true);
+  if(name==='friends'){loadFriendData().then(loadFriendsCenter).catch(error=>message($('#friends-status'),error.message,true));}
   if(name==='safety')loadSafetySettings();
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();}
   if(name==='live') loadLiveRooms();
@@ -902,7 +965,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{await loadProfile();await loadFollowing();await loadSafetyLists();await loadFeed();await loadStories();}catch(error){message(status,error.message,true);}
+  try{await loadProfile();await loadFollowing();await loadSafetyLists();await loadFriendData();await loadFeed();await loadStories();}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   $('#post-form').addEventListener('submit',publishPost);
   $('#story-close').addEventListener('click',()=>{$('#story-viewer').hidden=true;$('#story-viewer-content').innerHTML='';});
@@ -915,6 +978,8 @@ async function init(){
   $('#mark-all-notifications-read').addEventListener('click',markAllNotificationsRead);
   $('#notification-list').addEventListener('click',event=>{const button=event.target.closest('[data-notification-read]');if(button)markNotificationRead(button.dataset.notificationRead);});
   $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
+  $('#refresh-friends').addEventListener('click',async()=>{try{await loadFriendData();await loadFriendsCenter();}catch(error){message($('#friends-status'),error.message,true);}});
+  ['friend-requests-incoming','friend-requests-outgoing','friends-list'].forEach(id=>$('#'+id).addEventListener('click',async event=>{const button=event.target.closest('[data-friend-action]');if(!button)return;await handleFriendAction(button.dataset.friendAction,button.dataset.friendRequest,null);}));
   $('#live-start').addEventListener('click',startLive);
   $('#live-refresh').addEventListener('click',loadLiveRooms);
   $('#live-discovery').addEventListener('click',event=>{const button=event.target.closest('[data-live-room]');if(button){$('#live-room-code').value=button.dataset.liveRoom;joinLive();}});
