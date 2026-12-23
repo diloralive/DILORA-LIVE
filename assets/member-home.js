@@ -698,6 +698,35 @@ async function submitCreatorSupportTicket(event){
  catch(error){brandHubMsg('creator-support-status',error.message,true);}finally{button.disabled=false;}
 }
 
+async function loadMemberWallet(){
+  const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status');
+  if(!currentUser||!stats||!history)return;
+  stats.innerHTML='<div class="studio-stat"><b>…</b><small>Available virtual coins</small></div><div class="studio-stat"><b>…</b><small>Gift points received</small></div><div class="studio-stat"><b>…</b><small>Recent transactions</small></div>';
+  history.innerHTML='<tr><td colspan="4">Loading wallet activity…</td></tr>';
+  if(note)note.textContent='';
+  try{
+    const [{data:walletData,error:walletError},{data:rows,error:ledgerError}]=await Promise.all([
+      supabase.functions.invoke('live-gifts',{body:{action:'wallet'}}),
+      supabase.from('creator_coin_transactions').select('id,transaction_type,coins,wallet_balance_after,created_at').eq('actor_id',currentUser.id).order('created_at',{ascending:false}).limit(100)
+    ]);
+    if(walletError)throw walletError;
+    if(walletData?.error)throw new Error(walletData.error);
+    if(ledgerError)throw ledgerError;
+    const wallet=walletData?.wallet||{};
+    const coins=Number(wallet.coins)||0,received=Number(wallet.received_coins)||0,transactions=rows||[];
+    stats.innerHTML='<div class="studio-stat"><b>'+coins.toLocaleString()+'</b><small>Available virtual coins</small></div><div class="studio-stat"><b>'+received.toLocaleString()+'</b><small>Gift points received</small></div><div class="studio-stat"><b>'+transactions.length.toLocaleString()+'</b><small>Recent transactions</small></div>';
+    const labels={live_gift_sent:'Live gift sent',live_gift_received:'Live gift received',fan_support_sent:'Fan support sent',fan_support_received:'Fan support received'};
+    history.innerHTML=transactions.map(item=>{
+      const incoming=String(item.transaction_type||'').endsWith('_received');
+      const amount=(incoming?'+':'−')+Number(item.coins||0).toLocaleString();
+      return '<tr><td>'+escapeHTML(labels[item.transaction_type]||'Coin transaction')+'</td><td><b>'+amount+'</b></td><td>'+(item.wallet_balance_after===null?'—':Number(item.wallet_balance_after).toLocaleString())+'</td><td>'+new Date(item.created_at).toLocaleString()+'</td></tr>';
+    }).join('')||'<tr><td colspan="4">No wallet transactions yet. Your coin activity will appear here.</td></tr>';
+  }catch(error){
+    stats.innerHTML='<div class="studio-stat"><b>—</b><small>Available virtual coins</small></div><div class="studio-stat"><b>—</b><small>Gift points received</small></div><div class="studio-stat"><b>—</b><small>Recent transactions</small></div>';
+    history.innerHTML='<tr><td colspan="4">Wallet data could not be loaded.</td></tr>';
+    if(note)note.textContent='Wallet error: '+(error.message||'Please try again.');
+  }
+}
 function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
@@ -705,6 +734,7 @@ function showView(name){
   if(name==='saved')loadFeed('#saved-posts',false,true);
   if(name==='friends'){loadFriendData().then(loadFriendsCenter).catch(error=>message($('#friends-status'),error.message,true));}
   if(name==='safety')loadSafetySettings();
+  if(name==='wallet')loadMemberWallet();
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();loadCreatorGrowth();loadMonetizationPro();loadAcademyHub();}
   if(name==='marketplace')loadMarketplace();
   if(name==='brand-hub')loadBrandCollaborationHub();
@@ -1514,6 +1544,9 @@ async function init(){
   $('#notification-preferences-form').addEventListener('submit',saveNotificationPreferences);
   $('#mark-all-notifications-read').addEventListener('click',markAllNotificationsRead);
   $('#notification-list').addEventListener('click',event=>{const button=event.target.closest('[data-notification-read]');if(button)markNotificationRead(button.dataset.notificationRead);});
+  $('#wallet-refresh').addEventListener('click',loadMemberWallet);
+  $('#wallet-open-studio').addEventListener('click',()=>showView('studio'));
+  $('#wallet-open-live').addEventListener('click',()=>showView('live'));
   $('#studio-range').addEventListener('change',loadCreatorStudio);
   $('#studio-refresh').addEventListener('click',loadCreatorStudio);
   $('#planner-refresh').addEventListener('click',loadContentPlanner);
