@@ -11,6 +11,7 @@ let followingIds = new Set();
 let selectedFile = null;
 let chatPeer = null;
 let chatPoll = null;
+let messageRealtimeChannel = null;
 let reportTarget = null;
 let liveRoom = null;
 let liveLocalTracks = [];
@@ -182,6 +183,7 @@ function showView(name){
   if(name==='studio'){loadCreatorStudio();loadGiftEarnings();}
   if(name==='live') loadLiveRooms();
   if(name==='notifications') loadNotifications();
+  if(name==='messages')loadMessageInbox();
   if(name==='discover') $('#discover-search-input').focus();
   if(name==='reels') loadReels();
   if(name!=='messages'&&chatPoll){clearInterval(chatPoll);chatPoll=null;}
@@ -329,24 +331,46 @@ async function loadReels(){
  const map=new Map((profiles||[]).map(p=>[p.id,p]));
  box.innerHTML=videos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><video controls playsinline preload="metadata" src="'+escapeHTML(v.media_url)+'"></video><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
 }
+async function loadMessageInbox(){
+ const box=$('#message-inbox-list'),badge=$('#message-unread-badge');
+ const [{data:rows,error},{count:unread,error:unreadError}]=await Promise.all([
+  supabase.from('direct_messages').select('id,sender_id,recipient_id,content,created_at,read_at').or('sender_id.eq.'+currentUser.id+',recipient_id.eq.'+currentUser.id).order('created_at',{ascending:false}).limit(100),
+  supabase.from('direct_messages').select('id',{count:'exact',head:true}).eq('recipient_id',currentUser.id).is('read_at',null)
+ ]);
+ if(error||unreadError){box.innerHTML='<div class="empty-state">Inbox could not be loaded: '+escapeHTML((error||unreadError).message)+'</div>';return;}
+ const messages=rows||[],latest=new Map();
+ messages.forEach(m=>{const id=m.sender_id===currentUser.id?m.recipient_id:m.sender_id;if(!latest.has(id))latest.set(id,m);});
+ const ids=[...latest.keys()];let profiles=[];
+ if(ids.length){const result=await supabase.from('profiles').select('id,full_name,username').in('id',ids);if(result.error){box.innerHTML='<div class="empty-state">'+escapeHTML(result.error.message)+'</div>';return;}profiles=result.data||[];}
+ const people=new Map(profiles.map(p=>[p.id,p])),unreadByPeer=new Map();
+ messages.forEach(m=>{if(m.recipient_id===currentUser.id&&!m.read_at)unreadByPeer.set(m.sender_id,(unreadByPeer.get(m.sender_id)||0)+1);});
+ badge.hidden=!(unread>0);badge.textContent=unread>99?'99+':String(unread||0);
+ box.innerHTML=[...latest.entries()].map(([id,m])=>{const p=people.get(id)||{},count=unreadByPeer.get(id)||0;return '<button type="button" class="message-inbox-item" data-chat-peer="'+id+'"><span><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><small>'+escapeHTML((m.content||'').slice(0,72))+'</small></span><span class="message-inbox-meta"><small>'+new Date(m.created_at).toLocaleDateString()+'</small>'+(count?'<b class="unread-pill">'+count+'</b>':'')+'</span></button>';}).join('')||'<div class="empty-state">No conversations yet. Search a username above to start a chat.</div>';
+}
 async function openChatByUsername(){
  const username=$('#message-username').value.trim().replace(/^@/,'').toLowerCase();
  if(!username){message($('#message-status'),'Enter a username first.',true);return;}
  const {data,error}=await supabase.from('profiles').select('id,full_name,username').eq('username',username).maybeSingle();
  if(error||!data){message($('#message-status'),error?.message||'Username not found.',true);return;}
  if(data.id===currentUser.id){message($('#message-status'),'You cannot message yourself.',true);return;}
- chatPeer=data;$('#chat-peer').textContent=(data.full_name||'DILORA Member')+' · @'+data.username;
+ await selectChatPeer(data);
+}
+async function selectChatPeer(peer){
+ chatPeer=peer;$('#chat-peer').textContent=(peer.full_name||'DILORA Member')+' · @'+peer.username;
  await loadChat();
  if(chatPoll)clearInterval(chatPoll);
  chatPoll=setInterval(()=>{if(chatPeer&&!$('#view-messages').hidden)loadChat();},8000);
 }
 async function loadChat(){
  if(!chatPeer)return;
- const {data,error}=await supabase.from('direct_messages').select('id,sender_id,recipient_id,content,created_at').or('and(sender_id.eq.'+currentUser.id+',recipient_id.eq.'+chatPeer.id+'),and(sender_id.eq.'+chatPeer.id+',recipient_id.eq.'+currentUser.id+')').order('created_at',{ascending:true}).limit(100);
+ const {data,error}=await supabase.from('direct_messages').select('id,sender_id,recipient_id,content,created_at,read_at').or('and(sender_id.eq.'+currentUser.id+',recipient_id.eq.'+chatPeer.id+'),and(sender_id.eq.'+chatPeer.id+',recipient_id.eq.'+currentUser.id+')').order('created_at',{ascending:true}).limit(100);
  const box=$('#chat-list');
  if(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
  box.innerHTML=(data||[]).map(m=>'<div class="chat-bubble '+(m.sender_id===currentUser.id?'mine':'theirs')+'">'+escapeHTML(m.content)+'<small>'+new Date(m.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+'</small></div>').join('')||'<div class="empty-state">Say hello to start the conversation.</div>';
  box.scrollTop=box.scrollHeight;
+ const unreadIds=(data||[]).filter(m=>m.recipient_id===currentUser.id&&!m.read_at).map(m=>m.id);
+ if(unreadIds.length){const result=await supabase.from('direct_messages').update({read_at:new Date().toISOString()}).in('id',unreadIds);if(result.error)message($('#message-status'),'Read status could not update: '+result.error.message,true);}
+ await loadMessageInbox();
 }
 async function sendChatMessage(event){
  event.preventDefault();if(!chatPeer){message($('#message-status'),'Open a chat with a username first.',true);return;}
@@ -780,6 +804,7 @@ async function init(){
   $('#report-modal').addEventListener('click',event=>{if(event.target.id==='report-modal'){$('#report-modal').hidden=true;reportTarget=null;}});
   $('#report-form').addEventListener('submit',submitReport);
   $('#message-open').addEventListener('click',openChatByUsername);
+  $('#message-inbox-list').addEventListener('click',async event=>{const button=event.target.closest('[data-chat-peer]');if(!button)return;const {data,error}=await supabase.from('profiles').select('id,full_name,username').eq('id',button.dataset.chatPeer).maybeSingle();if(error||!data){message($('#message-status'),error?.message||'Member not found.',true);return;}await selectChatPeer(data);});
   $('#refresh-notifications').addEventListener('click',loadNotifications);
   $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
   $('#live-start').addEventListener('click',startLive);
@@ -803,9 +828,10 @@ async function init(){
   $('#live-reactions').addEventListener('click',event=>{const button=event.target.closest('[data-live-reaction]');if(button)sendLiveReaction(button.dataset.liveReaction);});
   $('#live-gifts').addEventListener('click',event=>{const button=event.target.closest('[data-live-gift]');if(button)sendLiveGift(button.dataset.liveGift);});
   $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
-  window.addEventListener('beforeunload',()=>{liveLocalTracks.forEach(track=>track.stop());liveRoom?.disconnect();});
+  window.addEventListener('beforeunload',()=>{liveLocalTracks.forEach(track=>track.stop());liveRoom?.disconnect();if(messageRealtimeChannel)supabase.removeChannel(messageRealtimeChannel);});
   $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
   $('#message-form').addEventListener('submit',sendChatMessage);
+  messageRealtimeChannel=supabase.channel('member-direct-messages-'+currentUser.id).on('postgres_changes',{event:'INSERT',schema:'public',table:'direct_messages',filter:'recipient_id=eq.'+currentUser.id},payload=>{loadMessageInbox();if(chatPeer&&payload.new.sender_id===chatPeer.id&&!$('#view-messages').hidden)loadChat();if(!$('#view-notifications').hidden)loadNotifications();}).subscribe();
   $('#post-media').addEventListener('change',event=>{
     selectedFile=event.target.files?.[0]||null;const preview=$('#media-preview');preview.innerHTML='';preview.hidden=!selectedFile;
     if(selectedFile){const url=URL.createObjectURL(selectedFile);const element=document.createElement(selectedFile.type.startsWith('video/')?'video':'img');element.src=url;if(element.tagName==='VIDEO')element.controls=true;preview.append(element);}
