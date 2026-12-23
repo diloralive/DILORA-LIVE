@@ -1051,15 +1051,33 @@ async function viewStory(story,person){
  }
  viewer.hidden=false;
 }
-async function loadReels(){
- const box=$('#reels-list');
- const {data:videos,error}=await supabase.from('posts').select('id,user_id,content,media_url,thumbnail_url,created_at').eq('media_type','video').not('media_url','is',null).order('created_at',{ascending:false}).limit(30);
- if(error){box.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
- const visibleVideos=await Promise.all((videos||[]).filter(v=>!mutedUserIds.has(v.user_id)).map(signPostMedia));
- if(!visibleVideos.length){box.innerHTML='<div class="empty-state">No Reels to show right now.</div>';return;}
- const {data:profiles}=await supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(visibleVideos.map(v=>v.user_id))]);
- const map=new Map((profiles||[]).map(p=>[p.id,p]));
- box.innerHTML=visibleVideos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><div class="reel-card-media"><video muted playsinline preload="metadata" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
+let reelOffset=0;
+const REEL_PAGE_SIZE=6;
+let reelLoading=false;
+async function loadReels(reset=true){
+ const box=$('#reels-list'),more=$('#reels-load-more');
+ if(reelLoading)return;
+ reelLoading=true;
+ if(reset){reelOffset=0;if(box)box.innerHTML='<div class="empty-state">Loading Reels…</div>';}
+ if(more){more.disabled=true;more.hidden=true;more.textContent='Loading…';}
+ try{
+  const start=reelOffset;
+  const {data:videos,error}=await supabase.from('posts').select('id,user_id,content,media_url,thumbnail_url,created_at').eq('media_type','video').not('media_url','is',null).order('created_at',{ascending:false}).range(start,start+REEL_PAGE_SIZE-1);
+  if(error)throw error;
+  reelOffset+=((videos||[]).length);
+  const rows=(videos||[]).filter(v=>!mutedUserIds.has(v.user_id));
+  const profilePromise=rows.length?supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(rows.map(v=>v.user_id))]):Promise.resolve({data:[]});
+  const [visibleVideos,profileResult]=await Promise.all([Promise.all(rows.map(signPostMedia)),profilePromise]);
+  const map=new Map((profileResult.data||[]).map(p=>[p.id,p]));
+  const markup=visibleVideos.filter(v=>v.media_url).map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><div class="reel-card-media"><video muted playsinline preload="none" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
+  if(reset)box.innerHTML=markup||'<div class="empty-state">No Reels to show right now.</div>';
+  else if(markup)box.insertAdjacentHTML('beforeend',markup);
+  const hasMore=(videos||[]).length===REEL_PAGE_SIZE;
+  if(more){more.hidden=!hasMore;more.disabled=false;more.textContent=hasMore?'Load more Reels':'No more Reels';}
+ }catch(error){
+  if(reset)box.innerHTML='<div class="empty-state">'+escapeHTML(error.message||'Reels could not be loaded.')+'</div>';
+  if(more){more.hidden=false;more.disabled=false;more.textContent='Retry loading Reels';}
+ }finally{reelLoading=false;}
 }
 
 async function uploadReel(){
@@ -1756,6 +1774,7 @@ async function init(){
   $('#followers-list').addEventListener('click',handleFollowBackClick);
   $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
   $('#reel-upload-file').addEventListener('change',uploadReel);
+  $('#reels-load-more').addEventListener('click',()=>loadReels(false));
   $('#live-start').addEventListener('click',startLive);
   $('#live-screen-like').addEventListener('click',()=>sendLiveReaction('❤️'));
   $('#live-screen-emoji').addEventListener('click',()=>sendLiveReaction('😍'));
