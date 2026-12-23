@@ -149,8 +149,8 @@ async function loadBrandAdminQueues(){
  status('Brand collaboration and creator support queues updated.');
 }
 async function reviewBrandQueue(kind,id,next,button){
- const note=next==='rejected'?prompt('Reason for rejection (optional):','')||'':'';
- if(next==='rejected'&&!confirm('Reject this '+kind+'?'))return;
+ let note='';
+ if(next==='rejected'){note=prompt('Reason for rejection (optional):','');if(note===null)return;if(!confirm('Reject this '+kind+'?'))return;}
  button.disabled=true;const table=kind==='profile'?'brand_profiles':'brand_campaigns';
  const {error}=await db.from(table).update({status:next,review_note:note,reviewed_by:adminUser.id,reviewed_at:new Date().toISOString()}).eq('id',id);
  button.disabled=false;if(error){status(error.message,true);return;}status(kind+' '+next+'.');await loadBrandAdminQueues();
