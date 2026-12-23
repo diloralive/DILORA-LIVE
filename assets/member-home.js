@@ -9,6 +9,8 @@ let currentUser = null;
 let currentProfile = null;
 let postsCache = [];
 let followingIds = new Set();
+let followRequestPendingIds = new Set();
+let followRequestsIncoming = [];
 let bookmarkedPostIds = new Set();
 let blockedUserIds = new Set();
 let ownBlockedUserIds = new Set();
@@ -54,7 +56,7 @@ const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
 
 async function loadProfile(){
-  const {data,error}=await supabase.from('profiles').select('id,full_name,username,bio,website,location,is_discoverable').eq('id',currentUser.id).single();
+  const {data,error}=await supabase.from('profiles').select('id,full_name,username,bio,website,location,is_discoverable,is_private').eq('id',currentUser.id).single();
   if(error) throw error;
   currentProfile=data;
   const name=data.full_name || currentUser.user_metadata?.full_name || 'Member';
@@ -73,6 +75,7 @@ async function loadProfile(){
   $('#profile-location').value=data.location || '';
   $('#profile-website').value=data.website || '';
   $('#profile-discoverable').checked=data.is_discoverable !== false;
+  $('#profile-private').checked=data.is_private === true;
   $('#profile-handle').textContent=handle;
 }
 async function loadFollowing(){
@@ -291,6 +294,7 @@ async function handleFeedClick(event){
   const likeButton=event.target.closest('[data-like]');
   const followButton=event.target.closest('[data-follow]');
   if(shareButton){await sharePost(shareButton);return;}
+  if(event.target.closest('[data-follow-request-action]')){await handleFollowRequestAction(event);return;}
   if(remixButton){const post=postsCache.find(item=>item.id===remixButton.dataset.remix);if(!post)return;const caption=window.prompt('Add your own thoughts to this remix:');if(caption===null)return;if(!caption.trim()){message(status,'Write something to add to your remix.',true);return;}remixButton.disabled=true;try{const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:caption.trim(),media_url:null,media_type:null,remix_of:post.id});if(error)throw error;message(status,'Your remix has been shared!');await loadFeed();await loadFeed('#my-posts',true);}catch(error){message(status,error.message||'Remix could not be shared.',true);}finally{remixButton.disabled=false;}return;}
   if(bookmarkButton){const postId=bookmarkButton.dataset.bookmark;bookmarkButton.disabled=true;const isSaved=bookmarkedPostIds.has(postId);const result=isSaved?await supabase.from('post_bookmarks').delete().eq('user_id',currentUser.id).eq('post_id',postId):await supabase.from('post_bookmarks').insert({user_id:currentUser.id,post_id:postId});if(result.error){message(status,result.error.message,true);bookmarkButton.disabled=false;}else{message(status,isSaved?'Post removed from Saved Posts.':'Post saved for later.');if(!$('#view-saved').hidden)await loadFeed('#saved-posts',false,true);else await loadFeed(bookmarkButton.closest('#my-posts')?'#my-posts':'#feed-list',bookmarkButton.closest('#my-posts')!==null); }return;}
   const friendButton=event.target.closest('[data-friend-action]');
@@ -312,6 +316,14 @@ async function handleFeedClick(event){
   if(followButton){
     const id=followButton.dataset.follow;followButton.disabled=true;
     const wasFollowing=followingIds.has(id);
+    if(!wasFollowing){
+      const request=await supabase.rpc('request_to_follow',{p_recipient:id});
+      if(request.error){message(status,request.error.message,true);followButton.disabled=false;return;}
+      message(status,request.data==='requested'?'Follow request sent.':'Now following.');
+      await loadFollowing();await loadFollowRequests();
+      if(!$('#view-discover').hidden)await runCreatorSearch($('#discover-search-input').value);else await loadFeed();
+      return;
+    }
     const result=wasFollowing
       ?await supabase.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',id)
       :await supabase.from('follows').insert({follower_id:currentUser.id,following_id:id});
@@ -344,7 +356,28 @@ async function loadFriendData(){
     if(row.status==='pending')friendRequestMap.set(other,{id:row.id,status:mine?'outgoing':'incoming',mine});
   });
 }
+async function loadFollowRequests(){
+ const {data,error}=await supabase.from('follow_requests').select('id,requester_id,created_at').eq('recipient_id',currentUser.id).eq('status','pending').order('created_at',{ascending:false}).limit(100);
+ if(error)throw error;
+ const ids=(data||[]).map(row=>row.requester_id);let profiles=[];
+ if(ids.length){const result=await supabase.from('profiles').select('id,full_name,username').in('id',ids);if(result.error)throw result.error;profiles=result.data||[];}
+ const byId=new Map(profiles.map(p=>[p.id,p]));
+ followRequestsIncoming=(data||[]).map(row=>({...row,...(byId.get(row.requester_id)||{})}));
+ const sent=await supabase.from('follow_requests').select('recipient_id').eq('requester_id',currentUser.id).eq('status','pending');
+ if(sent.error)throw sent.error;
+ followRequestPendingIds=new Set((sent.data||[]).map(row=>row.recipient_id));
+}
+async function handleFollowRequestAction(event){
+ const button=event.target.closest('[data-follow-request-action]');if(!button)return;
+ button.disabled=true;
+ const result=await supabase.rpc('respond_to_follow_request',{p_request:button.dataset.followRequestId,p_accept:button.dataset.followRequestAction==='accept'});
+ if(result.error){message($('#friends-status'),result.error.message,true);button.disabled=false;return;}
+ message($('#friends-status'),result.data==='accepted'?'Follow request approved.':'Follow request declined.');
+ await loadFollowRequests();await loadFollowing();await loadFriendsCenter();
+ if(!$('#view-discover').hidden)await runCreatorSearch($('#discover-search-input').value);
+}
 async function loadFriendsCenter(){
+  await loadFollowRequests();
   const incoming=friendRequests.filter(r=>r.status==='pending'&&r.recipient_id===currentUser.id);
   const outgoing=friendRequests.filter(r=>r.status==='pending'&&r.requester_id===currentUser.id);
   const accepted=friendRequests.filter(r=>r.status==='accepted');
@@ -361,6 +394,7 @@ async function loadFriendsCenter(){
   $('#friend-requests-incoming').innerHTML=render(incoming,'incoming');
   $('#friend-requests-outgoing').innerHTML=render(outgoing,'outgoing');
   $('#friends-list').innerHTML=render(accepted,'friends');
+  $('#follow-requests-incoming').innerHTML=followRequestsIncoming.length?followRequestsIncoming.map(r=>'<div class="friend-row"><div class="friend-person"><b>'+escapeHTML(r.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(r.username||'member')+'</small></div><div class="friend-actions"><button class="button button-small" data-follow-request-action="accept" data-follow-request-id="'+r.id+'">Approve</button><button class="post-action" data-follow-request-action="reject" data-follow-request-id="'+r.id+'">Decline</button></div></div>').join(''):'<div class="empty-state">No pending follow requests.</div>';
   $('#friends-summary').innerHTML='<div><b>'+friendIds.size+'</b><small>Friends</small></div><div><b>'+incoming.length+'</b><small>Requests received</small></div><div><b>'+outgoing.length+'</b><small>Requests sent</small></div>';
   const badge=$('#friend-request-badge');badge.textContent=String(incoming.length);badge.hidden=!incoming.length;
 }
@@ -402,10 +436,11 @@ async function runCreatorSearch(term){
   if(!people.length){container.innerHTML='<div class="empty-state">No creators found. Try another name or username.</div>';return;}
   container.innerHTML=people.map(person=>{
     const following=followingIds.has(person.creator_id)||person.is_following;
+    const followPending=followRequestPendingIds.has(person.creator_id);
     const friendState=friendRequestMap.get(person.creator_id);
     const friendLabel=friendIds.has(person.creator_id)?'Friends':friendState?.status==='incoming'?'Respond':friendState?.status==='outgoing'?'Request sent':'Add Friend';
     const friendAction=friendState?.status==='incoming'?'open':friendState?.status==='outgoing'?'cancel':'send';
-    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small>'+(person.bio?'<p class="creator-bio">'+escapeHTML(person.bio)+'</p>':'')+(person.location?'<small class="creator-location">⌖ '+escapeHTML(person.location)+'</small>':'')+'<small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':'Follow')+'</button><button class="friend-request-button" type="button" data-friend-action="'+friendAction+'" data-friend-user="'+person.creator_id+'" data-friend-request="'+(friendState?.id||'')+'" '+(friendIds.has(person.creator_id)?'disabled':'')+'>'+friendLabel+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+person.creator_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+person.creator_id+'">Block</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
+    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small>'+(person.bio?'<p class="creator-bio">'+escapeHTML(person.bio)+'</p>':'')+(person.location?'<small class="creator-location">⌖ '+escapeHTML(person.location)+'</small>':'')+'<small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':followPending?'Requested':person.is_private?'Request to Follow':'Follow')+'</button><button class="friend-request-button" type="button" data-friend-action="'+friendAction+'" data-friend-user="'+person.creator_id+'" data-friend-request="'+(friendState?.id||'')+'" '+(friendIds.has(person.creator_id)?'disabled':'')+'>'+friendLabel+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+person.creator_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+person.creator_id+'">Block</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
   }).join('');
 }
 
@@ -1543,6 +1578,7 @@ async function init(){
     const {error}=await supabase.from('profiles').update({
       full_name,bio,location,website,
       is_discoverable:$('#profile-discoverable').checked,
+      is_private:$('#profile-private').checked,
       updated_at:new Date().toISOString()
     }).eq('id',currentUser.id);
     if(error)message($('#profile-status'),error.message,true);
