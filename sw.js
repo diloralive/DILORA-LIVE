@@ -18,7 +18,7 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(async () => {
       const path = url.pathname;
-      if (path === '/' || path.endsWith('/index.html')) {
+      if (path.endsWith('/') || path.endsWith('/index.html')) {
         return (await caches.match('./index.html')) || (await caches.match('./offline.html'));
       }
       return (await caches.match('./offline.html')) || Response.error();
