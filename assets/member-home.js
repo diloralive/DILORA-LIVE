@@ -10,6 +10,7 @@ let followingIds = new Set();
 let selectedFile = null;
 let chatPeer = null;
 let chatPoll = null;
+let reportTarget = null;
 
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
@@ -66,7 +67,7 @@ async function loadFeed(target='#feed-list', ownOnly=false){
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
     }).join('');
-    return '<article class="feed-post" data-post="'+post.id+'"><div class="post-author"><div class="profile-avatar small">'+escapeHTML(initials(author.full_name))+'</div><div class="post-author-info"><b>'+escapeHTML(author.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(author.username||'member')+' · '+new Date(post.created_at).toLocaleString()+'</small></div>'+(post.user_id!==currentUser.id?'<button class="follow-button '+(followingIds.has(post.user_id)?'following':'')+'" data-follow="'+post.user_id+'">'+(followingIds.has(post.user_id)?'Following':'Follow')+'</button>':'')+'</div>'+(post.content?'<p class="post-copy">'+escapeHTML(post.content).replace(/\n/g,'<br>')+'</p>':'')+media+'<div class="post-actions"><button class="post-action '+(liked?'is-liked':'')+'" data-like="'+post.id+'">'+(liked?'♥':'♡')+' <span>'+postLikes.length+'</span> Like</button><span class="post-action-static">▢ '+postComments.length+' Comments</span><button class="post-action" type="button" data-share="'+post.id+'" data-share-text="'+escapeHTML(shareText)+'" data-share-url="'+escapeHTML(postUrl)+'">↗ Share</button></div><div class="post-comments">'+commentsMarkup+'</div><form class="comment-form" data-comment="'+post.id+'"><input name="comment" maxlength="1000" placeholder="Write a comment…" required><button type="submit">Send</button></form></article>';
+    return '<article class="feed-post" data-post="'+post.id+'"><div class="post-author"><div class="profile-avatar small">'+escapeHTML(initials(author.full_name))+'</div><div class="post-author-info"><b>'+escapeHTML(author.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(author.username||'member')+' · '+new Date(post.created_at).toLocaleString()+'</small></div>'+(post.user_id!==currentUser.id?'<button class="follow-button '+(followingIds.has(post.user_id)?'following':'')+'" data-follow="'+post.user_id+'">'+(followingIds.has(post.user_id)?'Following':'Follow')+'</button>':'')+'</div>'+(post.content?'<p class="post-copy">'+escapeHTML(post.content).replace(/\n/g,'<br>')+'</p>':'')+media+'<div class="post-actions"><button class="post-action '+(liked?'is-liked':'')+'" data-like="'+post.id+'">'+(liked?'♥':'♡')+' <span>'+postLikes.length+'</span> Like</button><span class="post-action-static">▢ '+postComments.length+' Comments</span><button class="post-action" type="button" data-share="'+post.id+'" data-share-text="'+escapeHTML(shareText)+'" data-share-url="'+escapeHTML(postUrl)+'">↗ Share</button><button class="post-action" type="button" data-report-post="'+post.id+'">⚑ Report</button></div><div class="post-comments">'+commentsMarkup+'</div><form class="comment-form" data-comment="'+post.id+'"><input name="comment" maxlength="1000" placeholder="Write a comment…" required><button type="submit">Send</button></form></article>';
   }).join('');
 }
 async function publishPost(event){
@@ -131,6 +132,10 @@ async function handleFeedClick(event){
   const likeButton=event.target.closest('[data-like]');
   const followButton=event.target.closest('[data-follow]');
   if(shareButton){await sharePost(shareButton);return;}
+  const reportPost=event.target.closest('[data-report-post]');
+  const reportProfile=event.target.closest('[data-report-profile]');
+  if(reportPost){openReportModal('post',reportPost.dataset.reportPost);return;}
+  if(reportProfile){openReportModal('profile',reportProfile.dataset.reportProfile);return;}
   if(likeButton){
     const postId=likeButton.dataset.like;
     const existing=likeButton.classList.contains('is-liked');
@@ -246,6 +251,28 @@ async function sendChatMessage(event){
  input.value='';message($('#message-status'),'');await loadChat();
 }
 
+
+function openReportModal(targetType,targetId){
+  reportTarget={target_type:targetType,target_id:targetId};
+  $('#report-title').textContent=targetType==='profile'?'Report this profile':'Report this post';
+  $('#report-modal').hidden=false;
+  message($('#report-status'),'');
+}
+async function submitReport(event){
+  event.preventDefault();
+  if(!reportTarget)return;
+  const button=$('#report-submit');button.disabled=true;
+  message($('#report-status'),'Submitting report…');
+  const {error}=await supabase.from('content_reports').insert({
+    reporter_id:currentUser.id,target_type:reportTarget.target_type,target_id:reportTarget.target_id,
+    reason:$('#report-reason').value,details:$('#report-details').value.trim()
+  });
+  if(error){message($('#report-status'),error.message,true);button.disabled=false;return;}
+  message($('#report-status'),'Report submitted. Our team will review it.');
+  $('#report-form').reset();reportTarget=null;button.disabled=false;
+  setTimeout(()=>{$('#report-modal').hidden=true;},1300);
+}
+
 async function init(){
   const {data:{session}}=await supabase.auth.getSession();
   if(!session){location.replace('member.html');return;}
@@ -254,6 +281,9 @@ async function init(){
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   $('#post-form').addEventListener('submit',publishPost);
   $('#story-close').addEventListener('click',()=>{$('#story-viewer').hidden=true;$('#story-viewer-content').innerHTML='';});
+  $('#report-close').addEventListener('click',()=>{$('#report-modal').hidden=true;reportTarget=null;});
+  $('#report-modal').addEventListener('click',event=>{if(event.target.id==='report-modal'){$('#report-modal').hidden=true;reportTarget=null;}});
+  $('#report-form').addEventListener('submit',submitReport);
   $('#message-open').addEventListener('click',openChatByUsername);
   $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
   $('#message-form').addEventListener('submit',sendChatMessage);
