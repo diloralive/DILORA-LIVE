@@ -47,7 +47,7 @@
     player.hidden = false;
     document.body.classList.add('reel-playing');
     player.setAttribute('aria-label', 'Playing reel ' + (reelIndex + 1) + ' of ' + reelSources.length);
-    $('#reel-player-close')?.focus();
+    $('[data-reel-close]')?.focus();
     playerVideo.load();
     try { await playerVideo.play(); } catch (_) { /* User can press play if autoplay is blocked. */ }
   }
