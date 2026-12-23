@@ -39,6 +39,19 @@ const supabase = createClient('https://trxwzrdwessbcqfujswm.supabase.co','sb_pub
 const $ = (selector, root=document) => root.querySelector(selector);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const status = $('#member-status');
+function isSocialContentVideo(video){
+ return video.matches('.post-media,#reels-list video,#story-viewer-content video');
+}
+document.addEventListener('play',event=>{
+ const active=event.target;
+ if(!(active instanceof HTMLVideoElement)||!isSocialContentVideo(active))return;
+ document.querySelectorAll('.post-media,#reels-list video,#story-viewer-content video').forEach(video=>{
+  if(video!==active)video.pause();
+ });
+},true);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)document.querySelectorAll('.post-media,#reels-list video,#story-viewer-content video').forEach(video=>video.pause());
+});
 let currentUser = null;
 let currentProfile = null;
 let postsCache = [];
@@ -202,7 +215,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
     const saved=bookmarkedPostIds.has(post.id);
     const postUrl=window.location.origin+window.location.pathname+'#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
-    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="metadata" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'"':'')+' src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
+    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="none" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'"':'')+' src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
