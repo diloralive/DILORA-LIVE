@@ -372,6 +372,29 @@ async function loadLiveRooms(){
   list.innerHTML=rooms.map(item=>'<article class="live-discovery-card"><div><span class="live-now-dot"></span><strong>Creator is live</strong><small>'+Number(item.participants||0)+' participant(s)</small></div><button type="button" class="button button-small" data-live-room="'+escapeHTML(item.room)+'">Watch live</button></article>').join('');
 }
 
+
+function addLiveChatMessage(name, body, mine=false){
+  const list=$('#live-chat-messages');if(!list)return;
+  list.querySelector('.live-empty')?.remove();
+  const item=document.createElement('div');item.className='live-chat-message'+(mine?' mine':'');
+  const author=document.createElement('strong');author.textContent=mine?'You':(name||'DILORA Member');
+  const content=document.createElement('p');content.textContent=body;
+  item.append(author,content);list.append(item);list.scrollTop=list.scrollHeight;
+}
+function setLiveChatEnabled(enabled){
+  $('#live-chat-input').disabled=!enabled;$('#live-chat-send').disabled=!enabled;
+}
+async function sendLiveChatMessage(event){
+  event.preventDefault();
+  const input=$('#live-chat-input'), body=input.value.trim();
+  if(!body||!liveRoom)return;
+  try{
+    const packet={type:'chat',body:body.slice(0,300),name:currentProfile?.username||currentProfile?.full_name||'DILORA Member'};
+    const payload=new TextEncoder().encode(JSON.stringify(packet));
+    await liveRoom.localParticipant.publishData(payload,{reliable:true,topic:'dilora-live-chat'});
+    addLiveChatMessage(packet.name,packet.body,true);input.value='';
+  }catch(error){message($('#live-status'),error.message||'Could not send live chat message.',true);}
+}
 async function connectLive(roomName, role){
   const liveStatus=$('#live-status'), stage=$('#live-stage');
   if(liveRoom) await leaveLive();
@@ -390,10 +413,12 @@ async function connectLive(roomName, role){
     }else if(track.kind==='audio'){const audio=track.attach();audio.autoplay=true;stage.append(audio);}
   };
   room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>addTrack(track,participant,false));
+  room.on(RoomEvent.DataReceived,(payload,participant,kind,topic)=>{if(topic!=='dilora-live-chat')return;try{const packet=JSON.parse(new TextDecoder().decode(payload));if(packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false);}catch{}});
   room.on(RoomEvent.TrackUnsubscribed,(track)=>{track.detach().forEach(el=>el.remove());});
   room.on(RoomEvent.ParticipantDisconnected,()=>{});
   room.on(RoomEvent.Disconnected,()=>{stage.innerHTML='<div class="live-placeholder">You left the live room.</div>';});
   await room.connect(data.url,data.token);
+  $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);
   if(role==='host'){
     liveLocalTracks=await createLocalTracks({audio:true,video:{facingMode:'user'}});
     for(const track of liveLocalTracks){await room.localParticipant.publishTrack(track);addTrack(track,room.localParticipant,true);}
@@ -421,6 +446,8 @@ async function leaveLive(){
   liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
   liveLocalTracks=[];
   if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
+  setLiveChatEnabled(false);
+  const chat=$('#live-chat-messages');if(chat)chat.innerHTML='<p class="live-empty">Join a live room to chat.</p>';
   const leave=$('#live-leave');if(leave)leave.disabled=true;
   const share=$('#live-room-share');if(share)share.hidden=true;
   const stage=$('#live-stage');if(stage)stage.innerHTML='<div class="live-placeholder">Your live video will appear here.</div>';
@@ -444,6 +471,7 @@ async function init(){
   $('#live-discovery').addEventListener('click',event=>{const button=event.target.closest('[data-live-room]');if(button){$('#live-room-code').value=button.dataset.liveRoom;joinLive();}});
   $('#live-join').addEventListener('click',joinLive);
   $('#live-leave').addEventListener('click',leaveLive);
+  $('#live-chat-form').addEventListener('submit',sendLiveChatMessage);
   $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
   window.addEventListener('beforeunload',()=>{liveLocalTracks.forEach(track=>track.stop());liveRoom?.disconnect();});
   $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
