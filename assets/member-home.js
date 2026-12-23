@@ -1042,7 +1042,9 @@ async function loadNotifications(){
    return '<article class="notification-item '+(e.read_at?'is-read':'is-unread')+'"><div class="notification-icon">'+copy.icon+'</div><div class="notification-copy"><b>'+copy.title+'</b><p>'+copy.detail+'</p><small>'+new Date(e.created_at).toLocaleString()+'</small></div>'+(e.read_at?'':'<button class="notification-mark-read" type="button" data-notification-read="'+e.id+'">Mark read</button>')+'</article>';
   }).join('')||'<div class="empty-state">No notifications yet. New followers, likes, comments and messages will appear here.</div>';
   await loadNotificationBadge();
- }catch(error){box.innerHTML='<div class="empty-state">Notificaasync function loadStories(reset=true){
+ }catch(error){box.innerHTML='<div class="empty-state">Notifications could not be loaded: '+escapeHTML(error.message)+'</div>'; }
+}
+async function loadStories(reset=true){
  const strip=$('#stories-strip'),more=$('#stories-load-more');
  if(storyLoading)return;
  storyLoading=true;
@@ -1069,7 +1071,6 @@ async function loadNotifications(){
   if(reset)strip.insertAdjacentHTML('beforeend','<small class="story-error">'+escapeHTML(error.message||'Stories unavailable')+'</small>');
   if(more){more.hidden=false;more.disabled=false;more.textContent='Retry loading stories';}
  }finally{storyLoading=false;}
-}et(signedStories.find(x=>x.id===button.dataset.story)?.user_id))));
 }
 async function uploadStory(event){
  const file=event.target.files?.[0];if(!file)return;
