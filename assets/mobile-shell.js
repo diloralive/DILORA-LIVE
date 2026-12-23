@@ -80,7 +80,6 @@
       window.setTimeout(() => { $('#post-content')?.focus(); $('#post-content')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120);
       return;
     }
-    if (event.target.closest('[data-mobile-wallet]')) { openWallet(); return; }
     if (event.target.closest('[data-mobile-logout]')) { showDrawer(false); $('#member-logout')?.click(); return; }
     const reelVideo = event.target.closest('#reels-list .reel-card video');
     if (reelVideo) {
