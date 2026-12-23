@@ -1092,6 +1092,59 @@ async function uploadStory(event){
   message(status,'Your story is live for 24 hours.');await loadStories();
  }catch(e){if(storyUploaded&&!storySaved){try{await supabase.storage.from('stories-media').remove([storyPath]);}catch(cleanupError){}}message(status,e.message,true);}
 }
+async function loadStoryHighlights(){
+ const box=$('#story-highlights-list');if(!box||!currentUser)return;
+ box.innerHTML='<span class="editor-help">Loading your highlights…</span>';
+ try{
+  const {data:albums,error}=await supabase.from('story_highlights').select('id,title,created_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(30);
+  if(error)throw error;
+  if(!albums?.length){box.innerHTML='<div class="empty-state">No highlights yet. Open one of your stories and choose “Save to Highlight”.</div>';return;}
+  const ids=albums.map(a=>a.id);
+  const {data:items,error:itemError}=await supabase.from('story_highlight_items').select('highlight_id').in('highlight_id',ids);
+  if(itemError)throw itemError;
+  const counts=new Map();(items||[]).forEach(i=>counts.set(i.highlight_id,(counts.get(i.highlight_id)||0)+1));
+  box.innerHTML=albums.map(a=>'<button type="button" class="story-highlight-chip" data-story-highlight="'+a.id+'"><span class="story-highlight-icon">✦</span><b>'+escapeHTML(a.title)+'</b><small>'+(counts.get(a.id)||0)+' saved</small></button>').join('');
+ }catch(error){box.innerHTML='<div class="empty-state">Highlights unavailable: '+escapeHTML(error.message)+'</div>';}
+}
+async function saveStoryToHighlight(story){
+ if(!story||story.user_id!==currentUser?.id)return;
+ const title=(window.prompt('Enter a Highlight name (up to 40 characters):')||'').trim().slice(0,40);
+ if(!title)return;
+ const button=$('[data-story-save-highlight]');if(button)button.disabled=true;
+ try{
+  let {data:album,error}=await supabase.from('story_highlights').select('id').eq('user_id',currentUser.id).eq('title',title).maybeSingle();
+  if(error)throw error;
+  if(!album){const created=await supabase.from('story_highlights').insert({user_id:currentUser.id,title}).select('id').single();if(created.error)throw created.error;album=created.data;}
+  const {data:existing,error:existingError}=await supabase.from('story_highlight_items').select('id').eq('highlight_id',album.id).eq('story_id',story.id).maybeSingle();
+  if(existingError)throw existingError;
+  if(existing){message(status,'This story is already saved in that Highlight.');return;}
+  const {count,error:countError}=await supabase.from('story_highlight_items').select('id',{count:'exact',head:true}).eq('highlight_id',album.id);
+  if(countError)throw countError;
+  const {error:insertError}=await supabase.from('story_highlight_items').insert({highlight_id:album.id,user_id:currentUser.id,story_id:story.id,media_url:story.media_url,media_type:story.media_type,caption:story.caption||'',position:count||0});
+  if(insertError)throw insertError;
+  message(status,'Story saved to “'+title+'” Highlights.');await loadStoryHighlights();
+ }catch(error){message(status,error.message||'Could not save this story.',true);}
+ finally{if(button)button.disabled=false;}
+}
+async function openStoryHighlight(highlightId){
+ const box=$('#story-highlights-list');
+ try{
+  const {data:items,error}=await supabase.from('story_highlight_items').select('id,story_id,media_url,media_type,caption,created_at').eq('highlight_id',highlightId).order('position').order('created_at');
+  if(error)throw error;
+  if(!items?.length){message(status,'This Highlight has no saved stories yet.');return;}
+  await viewStory(items[0],{full_name:currentProfile?.full_name||'Your Highlight'});
+  const holder=$('#story-viewer-content');
+  if(items.length>1){
+   const nav=document.createElement('div');nav.className='story-highlight-navigation';
+   const label=document.createElement('span');label.textContent='1 / '+items.length;
+   const prev=document.createElement('button');prev.type='button';prev.textContent='Previous';prev.disabled=true;
+   const next=document.createElement('button');next.type='button';next.textContent='Next';
+   let index=0;const show=async()=>{index=Math.max(0,Math.min(items.length-1,index));await viewStory(items[index],{full_name:currentProfile?.full_name||'Your Highlight'});const newNav=$('#story-viewer-content .story-highlight-navigation');if(newNav){newNav.querySelector('span').textContent=(index+1)+' / '+items.length;newNav.querySelector('[data-highlight-prev]').disabled=index===0;newNav.querySelector('[data-highlight-next]').disabled=index===items.length-1;}};
+   prev.dataset.highlightPrev='1';next.dataset.highlightNext='1';prev.addEventListener('click',()=>{index--;show();});next.addEventListener('click',()=>{index++;show();});
+   nav.append(prev,label,next);holder.append(nav);
+  }
+ }catch(error){message(status,error.message||'Could not open Highlight.',true);}
+}
 async function viewStory(story,person){
  if(!story)return;
  const holder=$('#story-viewer-content');
@@ -1808,7 +1861,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories()]);}catch(error){message(status,error.message,true);}
+  try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories(),loadStoryHighlights()]);}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;loadFeed(target,target==='#my-posts',target==='#saved-posts',true);});
   $('#post-form').addEventListener('submit',publishPost);
@@ -1849,7 +1902,7 @@ async function init(){
   $('#followers-list').addEventListener('click',handleFollowBackClick);
   $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
   $('#reel-upload-file').addEventListener('change',uploadReel);
-  $('#stories-load-more').addEventListener('click',()=>loadStories(false));
+  $('#stories-load-more').addEventListener('click',()=>loadStories(false));\n  $('#story-highlights-refresh').addEventListener('click',loadStoryHighlights);\n  $('#story-highlights-list').addEventListener('click',event=>{const button=event.target.closest('[data-story-highlight]');if(button)openStoryHighlight(button.dataset.storyHighlight);});
   $('#reels-load-more').addEventListener('click',()=>loadReels(false));
   $('#feed-refresh').addEventListener('click',async()=>{const b=$('#feed-refresh');b.disabled=true;b.textContent='Refreshing…';try{await loadFeed();}finally{b.disabled=false;b.textContent='↻ Refresh';}});
   $('#reels-refresh').addEventListener('click',async()=>{const b=$('#reels-refresh');b.disabled=true;b.textContent='Refreshing…';try{await loadReels(true);}finally{b.disabled=false;b.textContent='↻ Refresh';}});
