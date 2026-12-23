@@ -92,10 +92,6 @@ async function applySafetyAction(userId,action){
     if(blockedUserIds.has(userId)){message(node,'This account is already blocked.');return;}
     const {error}=await supabase.from('user_blocks').insert({blocker_id:currentUser.id,blocked_id:userId});
     if(error){message(node,error.message,true);return;}
-    await Promise.all([
-      supabase.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',userId),
-      supabase.from('follows').delete().eq('follower_id',userId).eq('following_id',currentUser.id)
-    ]);
     message(node,'Account blocked. Both accounts have been unfollowed.');
   }else if(action==='unblock'){
     const {error}=await supabase.from('user_blocks').delete().eq('blocker_id',currentUser.id).eq('blocked_id',userId);
