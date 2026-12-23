@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { Room, RoomEvent, createLocalTracks } from 'https://esm.sh/livekit-client@2.15.6';
 const supabase = createClient('https://trxwzrdwessbcqfujswm.supabase.co','sb_publishable_foBb5oAjTpr3vL2nfzwoiw_HOnsYCNa');
 const $ = (selector, root=document) => root.querySelector(selector);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -11,6 +12,8 @@ let selectedFile = null;
 let chatPeer = null;
 let chatPoll = null;
 let reportTarget = null;
+let liveRoom = null;
+let liveLocalTracks = [];
 
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
@@ -355,6 +358,61 @@ async function submitReport(event){
   finally{button.disabled=false;}
 }
 
+
+async function connectLive(roomName, role){
+  const liveStatus=$('#live-status'), stage=$('#live-stage');
+  if(liveRoom) await leaveLive();
+  message(liveStatus,'Connecting to live room…');
+  const {data,error}=await supabase.functions.invoke('livekit-token',{body:{room:roomName,role}});
+  if(error) throw new Error(error.message||'Could not get live token.');
+  if(data?.error) throw new Error(data.error);
+  const room=new Room({adaptiveStream:true,dynacast:true});
+  liveRoom=room;
+  const addTrack=(track,participant,isLocal=false)=>{
+    if(track.kind==='video'){
+      const tile=document.createElement('div');tile.className='live-tile';
+      const video=track.attach();video.autoplay=true;video.playsInline=true;tile.append(video);
+      const label=document.createElement('span');label.textContent=isLocal?'You':(participant.name||'DILORA Member');tile.append(label);
+      stage.querySelector('.live-placeholder')?.remove();stage.append(tile);
+    }else if(track.kind==='audio'){const audio=track.attach();audio.autoplay=true;stage.append(audio);}
+  };
+  room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>addTrack(track,participant,false));
+  room.on(RoomEvent.TrackUnsubscribed,(track)=>{track.detach().forEach(el=>el.remove());});
+  room.on(RoomEvent.ParticipantDisconnected,()=>{});
+  room.on(RoomEvent.Disconnected,()=>{stage.innerHTML='<div class="live-placeholder">You left the live room.</div>';});
+  await room.connect(data.url,data.token);
+  if(role==='host'){
+    liveLocalTracks=await createLocalTracks({audio:true,video:{facingMode:'user'}});
+    for(const track of liveLocalTracks){await room.localParticipant.publishTrack(track);addTrack(track,room.localParticipant,true);}
+  }
+  $('#live-leave').disabled=false;
+  if(role==='host'){
+    $('#live-room-share').hidden=false;$('#live-room-code-display').textContent=roomName;
+    message(liveStatus,'You are live! Share the room code so members can join.');
+  }else{
+    $('#live-room-share').hidden=true;message(liveStatus,'Connected as a viewer.');
+  }
+}
+async function startLive(){
+  const roomName='dilora-'+currentUser.id;
+  try{await connectLive(roomName,'host');}
+  catch(error){message($('#live-status'),error.message||'Could not start live.',true);await leaveLive();}
+}
+async function joinLive(){
+  const roomName=$('#live-room-code').value.trim();
+  if(!roomName){message($('#live-status'),'Enter the room code shared by the host.',true);return;}
+  try{await connectLive(roomName,'viewer');}
+  catch(error){message($('#live-status'),error.message||'Could not join live.',true);await leaveLive();}
+}
+async function leaveLive(){
+  liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
+  liveLocalTracks=[];
+  if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
+  const leave=$('#live-leave');if(leave)leave.disabled=true;
+  const share=$('#live-room-share');if(share)share.hidden=true;
+  const stage=$('#live-stage');if(stage)stage.innerHTML='<div class="live-placeholder">Your live video will appear here.</div>';
+}
+
 async function init(){
   const {data:{session}}=await supabase.auth.getSession();
   if(!session){location.replace('member.html');return;}
@@ -368,6 +426,11 @@ async function init(){
   $('#report-form').addEventListener('submit',submitReport);
   $('#message-open').addEventListener('click',openChatByUsername);
   $('#refresh-notifications').addEventListener('click',loadNotifications);
+  $('#live-start').addEventListener('click',startLive);
+  $('#live-join').addEventListener('click',joinLive);
+  $('#live-leave').addEventListener('click',leaveLive);
+  $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
+  window.addEventListener('beforeunload',()=>{liveLocalTracks.forEach(track=>track.stop());liveRoom?.disconnect();});
   $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
   $('#message-form').addEventListener('submit',sendChatMessage);
   $('#post-media').addEventListener('change',event=>{
