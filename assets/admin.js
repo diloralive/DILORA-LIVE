@@ -56,5 +56,24 @@ async function saveReport(id,button){
  status('Report updated.');const item=reports.find(x=>x.id===id);if(item){item.status=statusValue;item.admin_note=note;}
 }
 
-function page(name){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='reports')loadReports();$('#page-title').textContent=({overview:'Dashboard',users:'User Management',posts:'Post Management',creators:'Creators',reports:'Reports',monetization:'Monetization',settings:'Settings'})[name];$('#side').classList.remove('open');}
-document.addEventListener('DOMContentLoaded',async()=>{$('#login-form').addEventListener('submit',login);document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));$('#user-search').addEventListener('input',drawUsers);$('#reports-filter').addEventListener('change',drawReports);$('#menu').addEventListener('click',()=>$('#side').classList.toggle('open'));document.addEventListener('click',e=>{const b=e.target.closest('[data-delete]');if(b)removePost(b.dataset.delete);const save=e.target.closest('[data-save-report]');if(save)saveReport(save.dataset.saveReport,save);const remove=e.target.closest('[data-report-delete]');if(remove)deleteReportedPost(remove.dataset.reportDelete,remove);});$('#logout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});const {data:{session}}=await db.auth.getSession();if(session){try{if(await isAdmin(session.user))await enter(session.user);else await db.auth.signOut();}catch(e){status(e.message,true);}}});
+async function loadMonetization(){
+ const body=$('#mon-gifts-table');
+ body.innerHTML='<tr><td colspan="5" class="empty">Loading gift activity…</td></tr>';
+ const {data,error}=await db.rpc('get_admin_monetization_overview');
+ if(error){
+  body.innerHTML='<tr><td colspan="5" class="empty">'+esc(error.message)+'</td></tr>';
+  status('Monetization data could not be loaded: '+error.message,true);
+  return;
+ }
+ const d=data||{};
+ $('#mon-total-gifts').textContent=Number(d.total_gifts||0).toLocaleString();
+ $('#mon-total-coins').textContent=Number(d.total_gift_coins||0).toLocaleString();
+ $('#mon-received-points').textContent=Number(d.received_points||0).toLocaleString();
+ $('#mon-wallet-count').textContent=Number(d.active_wallets||0).toLocaleString();
+ $('#mon-wallet-coins').textContent=Number(d.wallet_coins||0).toLocaleString();
+ const rows=Array.isArray(d.recent_gifts)?d.recent_gifts:[];
+ body.innerHTML=rows.map(g=>'<tr><td>'+esc((g.gift_emoji||'🎁')+' '+(g.gift_code||'gift'))+'</td><td>'+esc(g.sender_name||'Member')+(g.sender_username?'<br><small>@'+esc(g.sender_username)+'</small>':'')+'</td><td>'+esc(g.receiver_name||'Creator')+(g.receiver_username?'<br><small>@'+esc(g.receiver_username)+'</small>':'')+'</td><td>'+Number(g.coins||0).toLocaleString()+'</td><td>'+new Date(g.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">No gift transactions yet.</td></tr>';
+ status('Monetization gift activity updated.');
+}
+function page(name){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='reports')loadReports();if(name==='monetization')loadMonetization();$('#page-title').textContent=({overview:'Dashboard',users:'User Management',posts:'Post Management',creators:'Creators',reports:'Reports',monetization:'Monetization',settings:'Settings'})[name];$('#side').classList.remove('open');}
+document.addEventListener('DOMContentLoaded',async()=>{$('#login-form').addEventListener('submit',login);document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));$('#user-search').addEventListener('input',drawUsers);$('#reports-filter').addEventListener('change',drawReports);$('#refresh-monetization').addEventListener('click',loadMonetization);$('#menu').addEventListener('click',()=>$('#side').classList.toggle('open'));document.addEventListener('click',e=>{const b=e.target.closest('[data-delete]');if(b)removePost(b.dataset.delete);const save=e.target.closest('[data-save-report]');if(save)saveReport(save.dataset.saveReport,save);const remove=e.target.closest('[data-report-delete]');if(remove)deleteReportedPost(remove.dataset.reportDelete,remove);});$('#logout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});const {data:{session}}=await db.auth.getSession();if(session){try{if(await isAdmin(session.user))await enter(session.user);else await db.auth.signOut();}catch(e){status(e.message,true);}}});
