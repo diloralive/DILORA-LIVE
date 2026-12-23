@@ -7,12 +7,12 @@ function getStorageObjectPath(value,bucket){
   const index=parsed.pathname.indexOf(marker);
   if(index>=0){
    const remainder=parsed.pathname.slice(index+marker.length);
-   const match=remainder.match(/^(?:public|sign|authenticated)\\/([^/]+)\\/(.+)$/);
-   if(match&&match[1]===bucket)return decodeURIComponent(match[2]);
+   const parts=remainder.split('/');
+   if(['public','sign','authenticated'].includes(parts[0])&&parts[1]===bucket&&parts.length>2)return decodeURIComponent(parts.slice(2).join('/'));
    return null;
   }
  }catch(error){}
- return value.includes('://')?null:value.replace(/^\\/+/, '');
+ return value.includes('://')?null:(value.startsWith('/')?value.slice(1):value);
 }
 async function getPrivateMediaUrl(value,bucket){
  if(!value)return null;
