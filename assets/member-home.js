@@ -259,18 +259,19 @@ function openReportModal(targetType,targetId){
   message($('#report-status'),'');
 }
 async function submitReport(event){
-  event.preventDefault();
-  if(!reportTarget)return;
-  const button=$('#report-submit');button.disabled=true;
-  message($('#report-status'),'Submitting report…');
-  const {error}=await supabase.from('content_reports').insert({
-    reporter_id:currentUser.id,target_type:reportTarget.target_type,target_id:reportTarget.target_id,
-    reason:$('#report-reason').value,details:$('#report-details').value.trim()
-  });
-  if(error){message($('#report-status'),error.message,true);button.disabled=false;return;}
-  message($('#report-status'),'Report submitted. Our team will review it.');
-  $('#report-form').reset();reportTarget=null;button.disabled=false;
-  setTimeout(()=>{$('#report-modal').hidden=true;},1300);
+  event.preventDefault();if(!reportTarget)return;
+  const button=$('#report-submit');button.disabled=true;message($('#report-status'),'Submitting report…');
+  try{
+    const {error}=await supabase.from('content_reports').insert({
+      reporter_id:currentUser.id,target_type:reportTarget.target_type,target_id:reportTarget.target_id,
+      reason:$('#report-reason').value,details:$('#report-details').value.trim()
+    });
+    if(error)throw error;
+    message($('#report-status'),'Report submitted. Our team will review it.');
+    $('#report-form').reset();reportTarget=null;
+    setTimeout(()=>{$('#report-modal').hidden=true;},1300);
+  }catch(error){message($('#report-status'),error.message||'Report could not be submitted.',true);}
+  finally{button.disabled=false;}
 }
 
 async function init(){
