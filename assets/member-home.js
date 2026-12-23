@@ -1,4 +1,7 @@
 const signedMediaCache=new Map();
+let storyOffset=0;
+const STORY_PAGE_SIZE=12;
+let storyLoading=false;
 function getStorageObjectPath(value,bucket){
  if(!value)return null;
  try{
@@ -1036,19 +1039,34 @@ async function loadNotifications(){
    return '<article class="notification-item '+(e.read_at?'is-read':'is-unread')+'"><div class="notification-icon">'+copy.icon+'</div><div class="notification-copy"><b>'+copy.title+'</b><p>'+copy.detail+'</p><small>'+new Date(e.created_at).toLocaleString()+'</small></div>'+(e.read_at?'':'<button class="notification-mark-read" type="button" data-notification-read="'+e.id+'">Mark read</button>')+'</article>';
   }).join('')||'<div class="empty-state">No notifications yet. New followers, likes, comments and messages will appear here.</div>';
   await loadNotificationBadge();
- }catch(error){box.innerHTML='<div class="empty-state">Notifications could not be loaded: '+escapeHTML(error.message)+'</div>'; }
-}
-async function loadStories(){
- const strip=$('#stories-strip');
- const {data,error}=await supabase.from('stories').select('id,user_id,media_url,media_type,caption,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(40);
- if(error){strip.insertAdjacentHTML('beforeend','<small class="story-error">Stories unavailable</small>');return;}
- const signedStories=await Promise.all((data||[]).map(async story=>({...story,media_url:await getPrivateMediaUrl(story.media_url,'stories-media')})));
- const ids=[...new Set(signedStories.map(x=>x.user_id))];
- const {data:people}=ids.length?await supabase.from('profiles').select('id,full_name,username').in('id',ids):{data:[]};
- const map=new Map((people||[]).map(x=>[x.id,x]));
- strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></small></label>'+signedStories.map(story=>{const p=map.get(story.user_id)||{};const mediaPreview=story.media_type==='video'?'<video muted autoplay loop playsinline preload="metadata" src="'+escapeHTML(story.media_url)+'"></video>':'<img loading="lazy" src="'+escapeHTML(story.media_url)+'" alt="">';return '<button class="story-item '+(story.media_type==='video'?'has-video':'has-image')+'" type="button" data-story="'+story.id+'"><span class="story-thumb">'+mediaPreview+'</span><small>'+escapeHTML(p.username?'@'+p.username:'Member')+'</small></button>';}).join('');
- $('#story-file').addEventListener('change',uploadStory);
- strip.querySelectorAll('[data-story]').forEach(button=>button.addEventListener('click',()=>viewStory(signedStories.find(x=>x.id===button.dataset.story),map.get(signedStories.find(x=>x.id===button.dataset.story)?.user_id))));
+ }catch(error){box.innerHTML='<div class="empty-state">Notificaasync function loadStories(reset=true){
+ const strip=$('#stories-strip'),more=$('#stories-load-more');
+ if(storyLoading)return;
+ storyLoading=true;
+ if(reset){storyOffset=0;strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></small></label>';}
+ if(more){more.disabled=true;more.hidden=true;more.textContent='Loading stories…';}
+ try{
+  const start=storyOffset;
+  const {data,error}=await supabase.from('stories').select('id,user_id,media_url,media_type,caption,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).range(start,start+STORY_PAGE_SIZE-1);
+  if(error)throw error;
+  storyOffset+=(data||[]).length;
+  const signedStories=await Promise.all((data||[]).map(async story=>({...story,media_url:await getPrivateMediaUrl(story.media_url,'stories-media')})));
+  const ids=[...new Set(signedStories.map(x=>x.user_id))];
+  const {data:people}=ids.length?await supabase.from('profiles').select('id,full_name,username').in('id',ids):{data:[]};
+  const map=new Map((people||[]).map(x=>[x.id,x]));
+  const markup=signedStories.map(story=>{const p=map.get(story.user_id)||{};const mediaPreview=story.media_type==='video'?'<video muted playsinline preload="metadata" src="'+escapeHTML(story.media_url)+'"></video>':'<img loading="lazy" src="'+escapeHTML(story.media_url)+'" alt="">';return '<button class="story-item '+(story.media_type==='video'?'has-video':'has-image')+'" type="button" data-story="'+story.id+'"><span class="story-thumb">'+mediaPreview+'</span><small>'+escapeHTML(p.username?'@'+p.username:'Member')+'</small></button>';}).join('');
+  strip.insertAdjacentHTML('beforeend',markup);
+  const storyMap=new Map(signedStories.map(story=>[story.id,story]));
+  strip.querySelectorAll('[data-story]').forEach(button=>{if(button.dataset.storyBound)return;button.dataset.storyBound='1';button.addEventListener('click',()=>{const story=storyMap.get(button.dataset.story);if(story)viewStory(story,map.get(story.user_id));});});
+  const file=$('#story-file');if(file)file.onchange=uploadStory;
+  const hasMore=(data||[]).length===STORY_PAGE_SIZE;
+  if(more){more.hidden=!hasMore;more.disabled=false;more.textContent='Load more stories';}
+  if(reset&&!signedStories.length)strip.insertAdjacentHTML('beforeend','<small class="story-error">No active stories right now.</small>');
+ }catch(error){
+  if(reset)strip.insertAdjacentHTML('beforeend','<small class="story-error">'+escapeHTML(error.message||'Stories unavailable')+'</small>');
+  if(more){more.hidden=false;more.disabled=false;more.textContent='Retry loading stories';}
+ }finally{storyLoading=false;}
+}et(signedStories.find(x=>x.id===button.dataset.story)?.user_id))));
 }
 async function uploadStory(event){
  const file=event.target.files?.[0];if(!file)return;
@@ -1807,6 +1825,7 @@ async function init(){
   $('#followers-list').addEventListener('click',handleFollowBackClick);
   $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
   $('#reel-upload-file').addEventListener('change',uploadReel);
+  $('#stories-load-more').addEventListener('click',()=>loadStories(false));
   $('#reels-load-more').addEventListener('click',()=>loadReels(false));
   $('#live-start').addEventListener('click',startLive);
   $('#live-screen-like').addEventListener('click',()=>sendLiveReaction('❤️'));
