@@ -12,6 +12,8 @@ let selectedFile = null;
 let chatPeer = null;
 let chatPoll = null;
 let messageRealtimeChannel = null;
+let discoverSort = "recommended";
+let discoverRequestId = 0;
 let reportTarget = null;
 let liveRoom = null;
 let liveLocalTracks = [];
@@ -155,9 +157,17 @@ async function handleFeedClick(event){
   }
   if(followButton){
     const id=followButton.dataset.follow;followButton.disabled=true;
-    const result=followingIds.has(id)?await supabase.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',id):await supabase.from('follows').insert({follower_id:currentUser.id,following_id:id});
+    const wasFollowing=followingIds.has(id);
+    const result=wasFollowing
+      ?await supabase.from('follows').delete().eq('follower_id',currentUser.id).eq('following_id',id)
+      :await supabase.from('follows').insert({follower_id:currentUser.id,following_id:id});
     if(result.error){message(status,result.error.message,true);followButton.disabled=false;}
-    else{await loadFollowing();await loadFeed();if(!$('#view-discover').hidden) runCreatorSearch($('#discover-search-input').value);}
+    else{
+      await loadFollowing();
+      if(!$('#view-discover').hidden) await runCreatorSearch($('#discover-search-input').value);
+      else await loadFeed();
+      if(!$('#view-profile').hidden) await loadProfileStats();
+    }
   }
 }
 async function handleComment(event){
@@ -168,14 +178,26 @@ async function handleComment(event){
   if(error) message(status,error.message,true);else{input.value='';await loadFeed(form.closest('#my-posts')?'#my-posts':'#feed-list',form.closest('#my-posts')!==null);}
 }
 async function runCreatorSearch(term){
-  const container=$('#creator-results');const value=(term||'').trim().replace(/^@/,'').replace(/[(),.%]/g,' ').replace(/\s+/g,' ').trim();
-  if(!value){container.innerHTML='<div class="empty-state">Type a name or username to search creators.</div>';return;}
-  const {data,error}=await supabase.from('profiles').select('id,full_name,username').or('username.ilike.%'+value+'%,full_name.ilike.%'+value+'%').limit(25);
-  if(error){container.innerHTML='<div class="empty-state">'+escapeHTML(error.message)+'</div>';return;}
-  const people=(data||[]).filter(person=>person.id!==currentUser.id);
-  if(!people.length){container.innerHTML='<div class="empty-state">No creators found. Try another name.</div>';return;}
-  container.innerHTML=people.map(person=>'<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username)+'</small></div><button class="follow-button '+(followingIds.has(person.id)?'following':'')+'" data-follow="'+person.id+'">'+(followingIds.has(person.id)?'Following':'Follow')+'</button><button class="post-action" type="button" data-report-profile="'+person.id+'">⚑ Report</button></div>').join('');
+  const container=$('#creator-results');
+  const raw=(term||'').trim().replace(/^@/,'').slice(0,60);
+  const value=raw.replace(/[%_\\\\]/g,char=>'\\\\'+char);
+  const requestId=++discoverRequestId;
+  container.innerHTML='<div class="empty-state">Finding creators…</div>';
+  const {data,error}=await supabase.rpc('get_creator_discovery',{
+    p_search:value||null,
+    p_sort:discoverSort,
+    p_limit:50
+  });
+  if(requestId!==discoverRequestId)return;
+  if(error){container.innerHTML='<div class="empty-state">Creator search failed: '+escapeHTML(error.message)+'</div>';return;}
+  const people=data||[];
+  if(!people.length){container.innerHTML='<div class="empty-state">No creators found. Try another name or username.</div>';return;}
+  container.innerHTML=people.map(person=>{
+    const following=followingIds.has(person.creator_id)||person.is_following;
+    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small><small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':'Follow')+'</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
+  }).join('');
 }
+
 function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
@@ -184,7 +206,7 @@ function showView(name){
   if(name==='live') loadLiveRooms();
   if(name==='notifications') loadNotifications();
   if(name==='messages')loadMessageInbox();
-  if(name==='discover') $('#discover-search-input').focus();
+  if(name==='discover'){ $('#discover-search-input').focus(); runCreatorSearch($('#discover-search-input').value); }
   if(name==='reels') loadReels();
   if(name!=='messages'&&chatPoll){clearInterval(chatPoll);chatPoll=null;}
 }
@@ -840,6 +862,7 @@ async function init(){
   $('#feed-list').addEventListener('submit',handleComment);$('#my-posts').addEventListener('submit',handleComment);
   $('#creator-search').addEventListener('keydown',event=>{if(event.key==='Enter'){showView('discover');$('#discover-search-input').value=event.target.value;runCreatorSearch(event.target.value);}});
   $('#discover-search-button').addEventListener('click',()=>runCreatorSearch($('#discover-search-input').value));
+  $('#discover-sort-controls').addEventListener('click',event=>{const button=event.target.closest('[data-discover-sort]');if(!button)return;discoverSort=button.dataset.discoverSort;document.querySelectorAll('[data-discover-sort]').forEach(item=>item.classList.toggle('active',item===button));runCreatorSearch($('#discover-search-input').value);});
   $('#discover-search-input').addEventListener('keydown',event=>{if(event.key==='Enter')runCreatorSearch(event.target.value);});
   $('#profile-form').addEventListener('submit',async event=>{
     event.preventDefault();const full_name=$('#profile-full-name').value.trim();const button=event.submitter;button.disabled=true;
