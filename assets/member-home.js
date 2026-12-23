@@ -81,6 +81,7 @@ let editorVoiceChunks = [];
 let editorVoiceBlob = null;
 let chatPeer = null;
 let chatLoadRequest = 0;
+let studioAnalyticsRequest = 0;
 let chatPoll = null;
 let messageRealtimeChannel = null;
 let notificationRealtimeChannel = null;
@@ -810,6 +811,7 @@ async function loadProfileStats(){
 
  
 async function loadCreatorStudio(){
+  const requestId=++studioAnalyticsRequest;
   const stats=$('#studio-stats'),period=$('#studio-period-stats'),table=$('#studio-posts'),topTable=$('#studio-top-posts'),chart=$('#studio-activity-chart');
   const days=Number($('#studio-range')?.value||7);
   const insights=$('#studio-advanced-insights'),mix=$('#studio-content-mix'),note=$('#studio-measurement-note');
@@ -821,14 +823,22 @@ async function loadCreatorStudio(){
   try{
     const {data,error}=await supabase.rpc('get_creator_analytics',{p_days:days});
     if(error)throw error;
+    if(requestId!==studioAnalyticsRequest)return;
     const result=data||{},overview=result.overview||{},periodData=result.period||{},trend=result.trend||[],top=result.top_posts||[],recent=result.recent_posts||[],contentMix=result.content_mix||[];
     const number=value=>Number(value||0).toLocaleString();
     stats.innerHTML='<div class="studio-stat"><b>'+number(overview.posts)+'</b><small>Published posts</small></div><div class="studio-stat"><b>'+number(overview.followers)+'</b><small>Total followers</small></div><div class="studio-stat"><b>'+number(overview.likes)+'</b><small>Total likes</small></div><div class="studio-stat"><b>'+number(overview.comments)+'</b><small>Total comments</small></div>';
     period.innerHTML='<div class="studio-stat"><b>'+number(periodData.posts)+'</b><small>New posts</small></div><div class="studio-stat"><b>'+number(periodData.new_followers)+'</b><small>New followers</small></div><div class="studio-stat"><b>'+number(periodData.likes)+'</b><small>Likes received</small></div><div class="studio-stat"><b>'+number(periodData.comments)+'</b><small>Comments received</small></div>';
     if(insights)insights.innerHTML='<div class="studio-stat"><b>'+number(overview.average_interactions_per_post)+'</b><small>Average interactions / post</small></div><div class="studio-stat"><b>'+number(periodData.active_posting_days)+'</b><small>Active posting days</small></div><div class="studio-stat"><b>'+escapeHTML(periodData.best_posting_day||'—')+'</b><small>Most active posting day</small></div><div class="studio-stat"><b>'+number(contentMix.length)+'</b><small>Content formats used</small></div>';
     const bucketCount=days===7?7:days===30?6:9;
-    const buckets=Array.from({length:bucketCount},(_,i)=>({label:days===7?new Date(trend[i]?.date+'T00:00:00').toLocaleDateString(undefined,{weekday:'short'}):'Period '+(i+1),posts:0,likes:0,comments:0}));
-    trend.forEach((day,index)=>{const bucket=Math.min(bucketCount-1,Math.floor(index*bucketCount/Math.max(1,trend.length)));buckets[bucket].posts+=Number(day.posts||0);buckets[bucket].likes+=Number(day.likes||0);buckets[bucket].comments+=Number(day.comments||0);});
+    const buckets=Array.from({length:bucketCount},()=>({label:'',startDate:null,endDate:null,posts:0,likes:0,comments:0}));
+    trend.forEach((day,index)=>{
+      const bucket=Math.min(bucketCount-1,Math.floor(index*bucketCount/Math.max(1,trend.length))),item=buckets[bucket];
+      if(!item.startDate)item.startDate=day.date;
+      item.endDate=day.date;
+      item.posts+=Number(day.posts||0);item.likes+=Number(day.likes||0);item.comments+=Number(day.comments||0);
+    });
+    const shortDate=value=>value?new Date(value+'T00:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+    buckets.forEach((item,index)=>{item.label=days===7?(item.startDate?new Date(item.startDate+'T00:00:00').toLocaleDateString(undefined,{weekday:'short'}):''):(item.startDate?shortDate(item.startDate)+(item.endDate&&item.endDate!==item.startDate?'–'+shortDate(item.endDate):''):'Period '+(index+1));});
     const maxValue=Math.max(1,...buckets.flatMap(b=>[b.posts,b.likes,b.comments]));
     chart.innerHTML=buckets.map(b=>'<div class="studio-chart-group"><div class="studio-chart-bars"><i class="legend-post" style="height:'+Math.max(3,b.posts/maxValue*100)+'%" title="'+number(b.posts)+' posts"></i><i class="legend-like" style="height:'+Math.max(3,b.likes/maxValue*100)+'%" title="'+number(b.likes)+' likes"></i><i class="legend-comment" style="height:'+Math.max(3,b.comments/maxValue*100)+'%" title="'+number(b.comments)+' comments"></i></div><small>'+escapeHTML(b.label)+'</small></div>').join('')||'<div class="empty-state">No activity in this period yet.</div>';
     topTable.innerHTML=top.map(x=>'<tr><td>'+escapeHTML((x.content||'Media post').slice(0,90))+'</td><td><b>'+number(x.engagement)+'</b></td><td>'+number(x.likes)+'</td><td>'+number(x.comments)+'</td></tr>').join('')||'<tr><td colspan="4">Publish a post to see performance here.</td></tr>';
@@ -836,6 +846,7 @@ async function loadCreatorStudio(){
     if(mix)mix.innerHTML=contentMix.map(x=>'<div class="studio-stat"><b>'+number(x.posts)+'</b><small>'+escapeHTML(x.type)+' posts</small></div>').join('')||'<div class="empty-state">No published content yet.</div>';
     if(note)note.textContent=result.measurement_note||'Only metrics collected by DILORA LIVE are shown.';
   }catch(error){
+    if(requestId!==studioAnalyticsRequest)return;
     stats.innerHTML='<div class="empty-state">Creator stats could not be loaded: '+escapeHTML(error.message)+'</div>';
     period.innerHTML='<div class="empty-state">Period analytics unavailable.</div>';
     chart.innerHTML='<div class="empty-state">Activity trend unavailable.</div>';
