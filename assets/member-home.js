@@ -112,6 +112,7 @@ async function applySafetyAction(userId,action){
     message(node,'Account unmuted.');
   }
   await loadSafetyLists();
+  if(action==='block'&&chatPeer?.id===userId){chatPeer=null;if(chatPoll){clearInterval(chatPoll);chatPoll=null;}$('#chat-peer').textContent='This conversation is unavailable.';$('#chat-list').innerHTML='';}
   if(!$('#view-feed').hidden)await loadFeed();
   if(!$('#view-discover').hidden)await runCreatorSearch($('#discover-search-input').value);
   if(!$('#view-saved').hidden)await loadFeed('#saved-posts',false,true);
@@ -459,9 +460,11 @@ async function openChatByUsername(){
  const {data,error}=await supabase.from('profiles').select('id,full_name,username').eq('username',username).maybeSingle();
  if(error||!data){message($('#message-status'),error?.message||'Username not found.',true);return;}
  if(data.id===currentUser.id){message($('#message-status'),'You cannot message yourself.',true);return;}
+ if(blockedUserIds.has(data.id)){message($('#message-status'),'You cannot open this chat because one of these accounts has blocked the other.',true);return;}
  await selectChatPeer(data);
 }
 async function selectChatPeer(peer){
+ if(blockedUserIds.has(peer.id)){message($('#message-status'),'Messaging is unavailable because one of these accounts has blocked the other.',true);return;}
  chatPeer=peer;$('#chat-peer').textContent=(peer.full_name||'DILORA Member')+' · @'+peer.username;
  await loadChat();
  if(chatPoll)clearInterval(chatPoll);
