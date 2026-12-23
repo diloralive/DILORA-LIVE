@@ -412,9 +412,9 @@ const LIVE_GIFTS={
 async function loadLiveGiftWallet(){
   const balance=$('#live-gift-balance'), received=$('#live-gift-received');
   if(!currentUser)return;
-  const {data,error}=await supabase.rpc('get_live_gift_wallet');
-  if(error){if(balance)balance.textContent='Gift wallet unavailable';return;}
-  const wallet=Array.isArray(data)?data[0]:data;
+  const {data,error}=await supabase.functions.invoke('live-gifts',{body:{action:'wallet'}});
+  if(error||data?.error){if(balance)balance.textContent='Gift wallet unavailable';return;}
+  const wallet=data?.wallet;
   if(!wallet)return;
   liveGiftWallet={coins:Number(wallet.coins)||0,received_coins:Number(wallet.received_coins)||0};
   if(balance)balance.textContent=liveIsHost?'Your gift points: '+liveGiftWallet.received_coins:'Your coins: '+liveGiftWallet.coins;
@@ -436,9 +436,9 @@ async function sendLiveGift(code){
   const buttons=document.querySelectorAll('#live-gifts [data-live-gift]');
   buttons.forEach(button=>button.disabled=true);
   try{
-    const {data,error}=await supabase.rpc('send_live_gift',{p_receiver_id:liveHostId,p_room_name:'dilora-'+liveHostId,p_gift_code:code});
+    const {data,error}=await supabase.functions.invoke('live-gifts',{body:{action:'send',receiver_id:liveHostId,room:'dilora-'+liveHostId,gift_code:code}});
     if(error)throw error;
-    const result=Array.isArray(data)?data[0]:data;
+    const result=data;
     if(!result?.success)throw new Error('Gift could not be sent.');
     liveGiftWallet.coins=Number(result.balance);
     const balance=$('#live-gift-balance');if(balance)balance.textContent='Your coins: '+liveGiftWallet.coins;
