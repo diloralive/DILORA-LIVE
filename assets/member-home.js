@@ -967,7 +967,7 @@ async function loadStories(){
  const ids=[...new Set(signedStories.map(x=>x.user_id))];
  const {data:people}=ids.length?await supabase.from('profiles').select('id,full_name,username').in('id',ids):{data:[]};
  const map=new Map((people||[]).map(x=>[x.id,x]));
- strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></small></label>'+signedStories.map(story=>{const p=map.get(story.user_id)||{};return '<button class="story-item" type="button" data-story="'+story.id+'"><span>'+escapeHTML(initials(p.full_name))+'</span><small>'+escapeHTML(p.username?'@'+p.username:'Member')+'</small></button>';}).join('');
+ strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime" hidden></small></label>'+signedStories.map(story=>{const p=map.get(story.user_id)||{};const mediaPreview=story.media_type==='video'?'<video muted autoplay loop playsinline preload="metadata" src="'+escapeHTML(story.media_url)+'"></video>':'<img loading="lazy" src="'+escapeHTML(story.media_url)+'" alt="">';return '<button class="story-item '+(story.media_type==='video'?'has-video':'has-image')+'" type="button" data-story="'+story.id+'"><span class="story-thumb">'+mediaPreview+'</span><small>'+escapeHTML(p.username?'@'+p.username:'Member')+'</small></button>';}).join('');
  $('#story-file').addEventListener('change',uploadStory);
  strip.querySelectorAll('[data-story]').forEach(button=>button.addEventListener('click',()=>viewStory(signedStories.find(x=>x.id===button.dataset.story),map.get(signedStories.find(x=>x.id===button.dataset.story)?.user_id))));
 }
@@ -983,7 +983,7 @@ async function uploadStory(event){
   const {error:upErr}=await supabase.storage.from('stories-media').upload(storyPath,file,{contentType:file.type});
   if(upErr)throw upErr;storyUploaded=true;
   const {data}=supabase.storage.from('stories-media').getPublicUrl(storyPath);
-  const {error}=await supabase.from('stories').insert({user_id:currentUser.id,media_url:data.publicUrl,media_type:file.type.startsWith('video/')?'video':'image'});
+  const {error}=await supabase.from('stories').insert({user_id:currentUser.id,media_url:storyPath,media_type:file.type.startsWith('video/')?'video':'image'});
   if(error)throw error;storySaved=true;
   message(status,'Your story is live for 24 hours.');await loadStories();
  }catch(e){if(storyUploaded&&!storySaved){try{await supabase.storage.from('stories-media').remove([storyPath]);}catch(cleanupError){}}message(status,e.message,true);}
@@ -995,7 +995,7 @@ async function viewStory(story,person){
  const mediaUrl=await getPrivateMediaUrl(story.media_url,'stories-media');
  if(!mediaUrl){message(status,'Story media could not be loaded. Please refresh Stories.',true);return;}
  if(story.media_type==='video'){
-  holder.innerHTML='<video controls autoplay playsinline preload="auto" src="'+escapeHTML(mediaUrl)+'"></video><p>'+escapeHTML(person?.full_name||'DILORA Member')+' · '+escapeHTML(story.caption||'')+'</p>';
+  holder.innerHTML='<video controls autoplay muted playsinline preload="auto" src="'+escapeHTML(mediaUrl)+'"></video><p>'+escapeHTML(person?.full_name||'DILORA Member')+' · '+escapeHTML(story.caption||'')+'</p>';
  }else{
   holder.innerHTML='<img src="'+escapeHTML(mediaUrl)+'" alt="Story"><p>'+escapeHTML(person?.full_name||'DILORA Member')+' · '+escapeHTML(story.caption||'')+'</p>';
  }
