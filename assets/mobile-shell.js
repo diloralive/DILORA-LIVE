@@ -8,6 +8,7 @@
   let reelSources = [];
   let reelIndex = 0;
   let touchStartY = 0;
+  let reelOpener = null;
 
   function showDrawer(open) {
     if (!drawer || !backdrop) return;
@@ -38,12 +39,15 @@
     if (!reelSources.length || !player || !playerVideo) return;
     reelIndex = (index + reelSources.length) % reelSources.length;
     const reel = reelSources[reelIndex];
-    playerVideo.pause();
+    if (!player.hidden && playerVideo) playerVideo.pause();
+    $('#reels-list .reel-card video').forEach(video => { video.pause(); video.removeAttribute('autoplay'); });
     playerVideo.src = reel.src;
     playerVideo.poster = reel.poster;
     $('#reel-player-caption').textContent = reel.caption;
     player.hidden = false;
     document.body.classList.add('reel-playing');
+    player.setAttribute('aria-label', 'Playing reel ' + (reelIndex + 1) + ' of ' + reelSources.length);
+    $('#reel-player-close')?.focus();
     playerVideo.load();
     try { await playerVideo.play(); } catch (_) { /* User can press play if autoplay is blocked. */ }
   }
@@ -55,6 +59,8 @@
     playerVideo.load();
     player.hidden = true;
     document.body.classList.remove('reel-playing');
+    if (reelOpener?.isConnected) reelOpener.focus();
+    reelOpener = null;
   }
   async function toggleNativeFullscreen() {
     if (!playerVideo) return;
@@ -78,6 +84,8 @@
     if (event.target.closest('[data-mobile-logout]')) { showDrawer(false); $('#member-logout')?.click(); return; }
     const reelVideo = event.target.closest('#reels-list .reel-card video');
     if (reelVideo) {
+      event.preventDefault();
+      reelOpener = reelVideo;
       const card = reelVideo.closest('.reel-card');
       const cards = $$('#reels-list .reel-card');
       openReel(cards.indexOf(card));
@@ -96,6 +104,8 @@
   }, { passive: true });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') { closeReel(); showDrawer(false); }
+    if (!player?.hidden && event.key === 'ArrowDown') { event.preventDefault(); openReel(reelIndex + 1); }
+    if (!player?.hidden && event.key === 'ArrowUp') { event.preventDefault(); openReel(reelIndex - 1); }
   });
 
   const reels = $('#reels-list');
