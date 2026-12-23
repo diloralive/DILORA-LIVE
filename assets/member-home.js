@@ -417,9 +417,12 @@ async function connectLive(roomName, role){
   room.on(RoomEvent.TrackSubscribed,(track,publication,participant)=>addTrack(track,participant,false));
   room.on(RoomEvent.DataReceived,(payload,participant,kind,topic)=>{if(topic!=='dilora-live-chat')return;try{const packet=JSON.parse(new TextDecoder().decode(payload));if(packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false);}catch{}});
   room.on(RoomEvent.TrackUnsubscribed,(track)=>{track.detach().forEach(el=>el.remove());});
-  room.on(RoomEvent.ParticipantDisconnected,()=>{});
-  room.on(RoomEvent.Disconnected,()=>{stage.innerHTML='<div class="live-placeholder">You left the live room.</div>';});
+  const updateLiveParticipantCount=()=>{const count=$('#live-participant-count');if(count&&liveRoom===room){count.hidden=false;count.textContent=(room.remoteParticipants.size+1)+' participant(s) in this live';}};
+  room.on(RoomEvent.ParticipantConnected,updateLiveParticipantCount);
+  room.on(RoomEvent.ParticipantDisconnected,updateLiveParticipantCount);
+  room.on(RoomEvent.Disconnected,()=>{stage.innerHTML='<div class="live-placeholder">You left the live room.</div>';const count=$('#live-participant-count');if(count)count.hidden=true;});
   await room.connect(data.url,data.token);
+  updateLiveParticipantCount();
   $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);
   if(role==='host'){
     liveLocalTracks=await createLocalTracks({audio:true,video:{facingMode:'user'}});
@@ -473,6 +476,7 @@ async function leaveLive(){
   liveLocalTracks=[];
   if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
   setLiveChatEnabled(false);
+  const participantCount=$('#live-participant-count');if(participantCount)participantCount.hidden=true;
   $('#live-host-controls').hidden=true;liveMicMuted=false;liveCameraOff=false;
   const chat=$('#live-chat-messages');if(chat)chat.innerHTML='<p class="live-empty">Join a live room to chat.</p>';
   const leave=$('#live-leave');if(leave)leave.disabled=true;
