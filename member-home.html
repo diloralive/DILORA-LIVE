@@ -225,6 +225,20 @@
       </div>
       <section class="panel community-panel"><h3>Discover Brand Campaigns</h3><div id="brand-campaign-list" class="community-list"><div class="empty-state">Loading campaigns…</div></div></section>
       <section class="panel community-panel"><h3>My Campaigns & Applications</h3><div id="brand-my-campaigns" class="community-list"></div><div id="brand-my-applications" class="community-list"></div><div id="brand-applicants" class="community-list"></div></section>
+      <section class="panel community-panel"><h3>Creator Match Profile & Growth Rewards</h3>
+<p class="studio-note">Set your interests so brand opportunities can be matched to your content. Match scores are suggestions, not sponsorship guarantees.</p>
+<form id="creator-match-form" class="marketplace-form">
+<label>Content categories<input id="creator-match-categories" maxlength="400" placeholder="Fashion, Food, Gaming, Education"></label>
+<label>Collaboration types<input id="creator-match-types" maxlength="300" placeholder="Sponsored post, Product review, Live, Event"></label>
+<label>Preferred location<input id="creator-match-location" maxlength="100" placeholder="Remote / City, State"></label>
+<label>Audience language<input id="creator-match-language" maxlength="80" placeholder="Assamese, Hindi, English"></label>
+<label>Portfolio link<input id="creator-match-portfolio" type="url" maxlength="250" placeholder="https://your-portfolio.example"></label>
+<label>About your creator work<textarea id="creator-match-about" maxlength="1200" rows="3" placeholder="Your content style, audience and strengths"></textarea></label>
+<button class="button button-small" type="submit">Save Match Profile</button><p id="creator-match-status" class="inline-status" aria-live="polite"></p>
+</form>
+<div id="creator-growth-rewards" class="brand-hub-intro"><strong>Creator Growth Rewards</strong><span>Loading your recognition points and support tier…</span></div>
+<div id="brand-campaign-match-list" class="community-list"></div>
+</section>
       <section class="panel community-panel"><h3>Creator Support Desk</h3><p class="studio-note">Send a private support request about your account, content, Live, monetization, safety or brand campaigns.</p>
         <form id="creator-support-form" class="marketplace-form">
           <label>Topic<select id="creator-support-topic"><option value="account">Account & Login</option><option value="content">Posts & Content</option><option value="live">Live Streaming</option><option value="monetization">Creator Monetization</option><option value="safety">Safety & Privacy</option><option value="brand_campaign">Brand Campaigns</option><option value="other">Other</option></select></label>
