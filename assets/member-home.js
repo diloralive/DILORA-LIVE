@@ -1156,7 +1156,8 @@ async function viewStory(story,person){
  }else{
   holder.innerHTML='<img src="'+escapeHTML(mediaUrl)+'" alt="Story"><p>'+escapeHTML(person?.full_name||'DILORA Member')+' · '+escapeHTML(story.caption||'')+'</p>';
  }
- if(story.user_id===currentUser?.id){const save=document.createElement('button');save.type='button';save.className='button button-small story-save-highlight';save.dataset.storySaveHighlight='1';save.textContent='＋ Save to Highlight';save.addEventListener('click',()=>saveStoryToHighlight(story));holder.append(save);}\n viewer.hidden=false;
+ if(story.user_id===currentUser?.id){const save=document.createElement('button');save.type='button';save.className='button button-small story-save-highlight';save.dataset.storySaveHighlight='1';save.textContent='＋ Save to Highlight';save.addEventListener('click',()=>saveStoryToHighlight(story));holder.append(save);}
+ viewer.hidden=false;
 }
 let reelOffset=0;
 const REEL_PAGE_SIZE=6;
