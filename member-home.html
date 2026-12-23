@@ -59,4 +59,20 @@
     <div class="right-card creator-promo"><div class="eyebrow">FOR CREATORS</div><h3>Ready to create more?</h3><p>Explore Creator Studio and start building your voice.</p><a href="creator.html">Open Creator Studio ↗</a></div>
   </aside>
 </main>
+<div id="report-modal" class="report-modal" hidden role="dialog" aria-modal="true" aria-labelledby="report-title">
+  <div class="report-card">
+    <button id="report-close" class="report-close" type="button" aria-label="Close report">×</button>
+    <h2 id="report-title">Report content</h2><p>Tell us why this content should be reviewed.</p>
+    <form id="report-form">
+      <label for="report-reason">Reason</label>
+      <select id="report-reason" required>
+        <option value="spam">Spam</option><option value="harassment">Harassment or bullying</option><option value="hate">Hate speech</option><option value="nudity">Nudity or sexual content</option><option value="violence">Violence</option><option value="scam">Scam or fraud</option><option value="misinformation">Misinformation</option><option value="other">Other</option>
+      </select>
+      <label for="report-details">Additional details (optional)</label>
+      <textarea id="report-details" maxlength="1000" rows="4" placeholder="Share any helpful context…"></textarea>
+      <button id="report-submit" class="button button-small" type="submit">Submit report</button>
+      <p id="report-status" class="inline-status" aria-live="polite"></p>
+    </form>
+  </div>
+</div>
 </body></html>
