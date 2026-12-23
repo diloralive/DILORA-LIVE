@@ -1427,7 +1427,7 @@ async function leaveLive(){
   const chat=$('#live-chat-messages');if(chat)chat.innerHTML='<p class="live-empty">Join a live room to chat.</p>';
   const leave=$('#live-leave');if(leave){leave.disabled=true;leave.textContent='Leave live';}
   const share=$('#live-room-share');if(share)share.hidden=true;
-  const stage=$('#live-stage');if(stage)stage.innerHTML='<div class="live-placeholder">Your live video will appear here.</div>';
+  const stage=$('#live-stage');if(stage)stage.innerHTML='<button id="live-fullscreen" class="live-fullscreen-button" type="button" aria-label="View live in full screen" title="Full screen">⛶ Full screen</button><div class="live-placeholder">Your live video will appear here.</div>';
   if(endingHost)message($('#live-status'),'Your live has ended. All viewers were disconnected.');
 }
 
@@ -1567,6 +1567,8 @@ async function init(){
   $('#refresh-friends').addEventListener('click',async()=>{try{await loadFriendData();await loadFriendsCenter();}catch(error){message($('#friends-status'),error.message,true);}});
   ['friend-requests-incoming','friend-requests-outgoing','friends-list'].forEach(id=>$('#'+id).addEventListener('click',async event=>{const button=event.target.closest('[data-friend-action]');if(!button)return;await handleFriendAction(button.dataset.friendAction,button.dataset.friendRequest,null);}));
   $('#live-start').addEventListener('click',startLive);
+  $('#live-stage').addEventListener('click',async event=>{if(!event.target.closest('#live-fullscreen'))return;const stage=$('#live-stage');try{if(document.fullscreenElement){await document.exitFullscreen();}else if(stage.requestFullscreen){await stage.requestFullscreen();}else if(stage.webkitRequestFullscreen){stage.webkitRequestFullscreen();}else{message($('#live-status'),'Full screen is not supported by this browser.',true);}}catch(error){message($('#live-status'),error.message||'Could not enter full screen.',true);}});
+  document.addEventListener('fullscreenchange',()=>{const button=$('#live-fullscreen');if(button){const active=document.fullscreenElement===$('#live-stage');button.textContent=active?'✕ Exit full screen':'⛶ Full screen';button.setAttribute('aria-label',active?'Exit full screen':'View live in full screen');}});
   $('#live-invite-form').addEventListener('submit',sendLiveGuestInvite);
   $('#live-invite-list').addEventListener('click',handleLiveInviteAction);
   $('#live-poll-form').addEventListener('submit',submitLivePoll);
