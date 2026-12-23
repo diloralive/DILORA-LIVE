@@ -392,6 +392,15 @@ function addLiveChatMessage(name, body, mine=false, sentAt=Date.now()){
   while(list.querySelectorAll('.live-chat-message').length>100)list.querySelector('.live-chat-message')?.remove();
   list.scrollTop=list.scrollHeight;
 }
+function addLiveSystemMessage(text){
+  const list=$('#live-chat-messages');if(!list)return;
+  list.querySelector('.live-empty')?.remove();
+  const item=document.createElement('div');item.className='live-chat-system';
+  item.textContent=text;
+  list.append(item);
+  while(list.querySelectorAll('.live-chat-message,.live-chat-system').length>100)list.firstElementChild?.remove();
+  list.scrollTop=list.scrollHeight;
+}
 function setLiveChatEnabled(enabled){
   $('#live-chat-input').disabled=!enabled;$('#live-chat-send').disabled=!enabled;
 }
@@ -499,9 +508,24 @@ async function connectLive(roomName, role){
       stage.append(placeholder);
     }
   });
-  const updateLiveParticipantCount=()=>{const count=$('#live-participant-count');if(count&&liveRoom===room){count.hidden=false;count.textContent=(room.remoteParticipants.size+1)+' participant(s) in this live';}};
-  room.on(RoomEvent.ParticipantConnected,()=>{updateLiveParticipantCount();refreshLiveParticipants();});
-  room.on(RoomEvent.ParticipantDisconnected,()=>{updateLiveParticipantCount();refreshLiveParticipants();});
+  const updateLiveParticipantCount=()=>{
+    const count=$('#live-participant-count');
+    if(count&&liveRoom===room){
+      const total=room.remoteParticipants.size+1;
+      count.hidden=false;
+      count.textContent=total+' '+(total===1?'person':'people')+' in this live';
+    }
+  };
+  room.on(RoomEvent.ParticipantConnected,(participant)=>{
+    updateLiveParticipantCount();
+    refreshLiveParticipants();
+    addLiveSystemMessage((participant.name||'A viewer')+' joined the live.');
+  });
+  room.on(RoomEvent.ParticipantDisconnected,(participant)=>{
+    updateLiveParticipantCount();
+    refreshLiveParticipants();
+    addLiveSystemMessage((participant.name||'A viewer')+' left the live.');
+  });
   room.on(RoomEvent.Reconnecting,()=>{
     message(liveStatus,'Connection interrupted. Trying to reconnect…');
     setLiveChatEnabled(false);
