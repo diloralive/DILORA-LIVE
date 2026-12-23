@@ -60,7 +60,7 @@ async function loadFeed(target='#feed-list', ownOnly=false){
     const postLikes=likeRows.filter(row=>row.post_id===post.id);
     const postComments=commentRows.filter(row=>row.post_id===post.id);
     const liked=postLikes.some(row=>row.user_id===currentUser.id);
-    const postUrl='https://sofiqul10a-hash.github.io/DILORA-LIVE/member-home.html#post-'+encodeURIComponent(post.id);
+    const postUrl='https://diloralive.github.io/DILORA-LIVE/member-home.html#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
     const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="metadata" src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
