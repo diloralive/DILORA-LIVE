@@ -1322,10 +1322,11 @@ async function connectLive(roomName, role){
     $('#live-room-share').hidden=true;
     const count=$('#live-participant-count');if(count)count.hidden=true;
     const leave=$('#live-leave');if(leave)leave.disabled=true;
-    stage.innerHTML='<div class="live-placeholder">Live connection ended. You can join again.</div>';
+    stage.innerHTML='<button id="live-fullscreen" class="live-fullscreen-button" type="button" disabled aria-label="View live in full screen" title="Full screen">⛶ Full screen</button><div class="live-placeholder">Live connection ended. You can join again.</div>';
     message(liveStatus,'Live connection ended. Please reconnect.',true);
   });
   await room.connect(data.url,data.token);
+  const fullscreenButton=$('#live-fullscreen');if(fullscreenButton)fullscreenButton.disabled=false;
   liveIsHost=role==='host';
   liveHostId=roomName.startsWith('dilora-')?roomName.slice(7):null;
   liveRoomName=roomName;liveRoomRole=role;liveStartedAt=Date.now();subscribeLiveFeatures(roomName);
@@ -1427,7 +1428,7 @@ async function leaveLive(){
   const chat=$('#live-chat-messages');if(chat)chat.innerHTML='<p class="live-empty">Join a live room to chat.</p>';
   const leave=$('#live-leave');if(leave){leave.disabled=true;leave.textContent='Leave live';}
   const share=$('#live-room-share');if(share)share.hidden=true;
-  const stage=$('#live-stage');if(stage)stage.innerHTML='<button id="live-fullscreen" class="live-fullscreen-button" type="button" aria-label="View live in full screen" title="Full screen">⛶ Full screen</button><div class="live-placeholder">Your live video will appear here.</div>';
+  const stage=$('#live-stage');if(stage)stage.innerHTML='<button id="live-fullscreen" class="live-fullscreen-button" type="button" disabled aria-label="View live in full screen" title="Full screen">⛶ Full screen</button><div class="live-placeholder">Your live video will appear here.</div>';
   if(endingHost)message($('#live-status'),'Your live has ended. All viewers were disconnected.');
 }
 
