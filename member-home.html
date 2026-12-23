@@ -341,4 +341,35 @@
     </form>
   </div>
 </div>
+
+<nav class="mobile-app-nav" id="mobile-app-nav" aria-label="Mobile navigation">
+  <button type="button" data-mobile-view="feed" class="active"><span>⌂</span><small>Home</small></button>
+  <button type="button" data-mobile-view="reels"><span>▶</span><small>Reels</small></button>
+  <button type="button" data-mobile-create><span class="create-symbol">＋</span><small>Create</small></button>
+  <button type="button" data-mobile-view="live"><span>◉</span><small>Live</small></button>
+  <button type="button" data-mobile-view="profile"><span>♡</span><small>Profile</small></button>
+  <button type="button" data-mobile-menu><span>☰</span><small>More</small></button>
+</nav>
+<div class="mobile-menu-backdrop" id="mobile-menu-backdrop" hidden></div>
+<aside class="mobile-menu-drawer" id="mobile-menu-drawer" aria-label="More DILORA options" hidden>
+  <div class="mobile-drawer-head"><strong>DILORA LIVE</strong><button type="button" data-mobile-menu-close aria-label="Close menu">×</button></div>
+  <button type="button" data-mobile-view="studio">▥ <span>Creator Studio</span></button>
+  <button type="button" data-mobile-wallet>▣ <span>Wallet & Earnings</span></button>
+  <button type="button" data-mobile-view="communities">♧ <span>Groups & Communities</span></button>
+  <button type="button" data-mobile-view="friends">♙ <span>Friends</span></button>
+  <button type="button" data-mobile-view="messages">✉ <span>Messages</span></button>
+  <button type="button" data-mobile-view="discover">⌕ <span>Discover Creators</span></button>
+  <button type="button" data-mobile-view="notifications">♧ <span>Notifications</span></button>
+  <button type="button" data-mobile-view="saved">▣ <span>Saved Posts</span></button>
+  <button type="button" data-mobile-view="safety">⛨ <span>Safety & Privacy</span></button>
+  <button type="button" data-mobile-logout>↪ <span>Log out</span></button>
+</aside>
+<div class="reel-fullscreen" id="reel-fullscreen" hidden role="dialog" aria-modal="true" aria-label="Full-screen video player">
+  <button class="reel-player-close" type="button" data-reel-close aria-label="Close video">×</button>
+  <video id="reel-fullscreen-video" controls autoplay playsinline preload="auto"></video>
+  <div class="reel-player-caption" id="reel-player-caption"></div>
+  <button class="reel-player-expand" type="button" data-reel-expand aria-label="Enter full screen">⛶</button>
+  <button class="reel-player-next" type="button" data-reel-next aria-label="Next video">Next ↓</button>
+</div>
+<script src="assets/mobile-shell.js?v=1" defer></script>
 </body></html>
