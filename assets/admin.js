@@ -131,11 +131,11 @@ async function reviewMarketplace(kind,id,nextStatus,button){
 
 async function loadBrandAdminQueues(){
  const pBody=$('#brand-profile-review-table'),cBody=$('#brand-campaign-review-table'),sBody=$('#creator-support-review-table');
- [pBody,cBody,sBody].forEach(x=>x.innerHTML='<tr><td colspan="'+(x===sBody?5:6)+'" class="empty">Loading…</td></tr>');
+ [pBody,cBody,sBody].forEach(x=>x.innerHTML='<tr><td colspan="'+(x===sBody?6:6)+'" class="empty">Loading…</td></tr>');
  const [profiles,campaigns,tickets]=await Promise.all([
   db.from('brand_profiles').select('id,owner_id,brand_name,category,location,status,review_note,created_at').in('status',['pending','rejected']).order('created_at',{ascending:false}).limit(200),
   db.from('brand_campaigns').select('id,owner_id,brand_id,title,category,budget_label,application_deadline,status,review_note,created_at').in('status',['pending','rejected']).order('created_at',{ascending:false}).limit(300),
-  db.from('creator_support_tickets').select('id,user_id,topic,subject,message,status,priority,admin_reply,created_at').in('status',['open','in_progress']).order('priority',{ascending:false}).order('created_at',{ascending:false}).limit(200)
+  db.from('creator_support_tickets').select('id,user_id,topic,subject,message,status,priority,admin_reply,created_at').in('status',['open','in_progress']).order('priority',{ascending:true}).order('created_at',{ascending:false}).limit(200)
  ]);
  for(const r of [profiles,campaigns,tickets])if(r.error){status(r.error.message,true);return;}
  const ids=[...new Set([...(profiles.data||[]).map(x=>x.owner_id),...(campaigns.data||[]).map(x=>x.owner_id),...(tickets.data||[]).map(x=>x.user_id)])];
