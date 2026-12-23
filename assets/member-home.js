@@ -768,7 +768,7 @@ async function loadCreatorUSDEarnings(){
     const labels={live_gifts:'Live gifts',video_reels:'Video / Reels monetization',ad_revenue:'Ad revenue share',subscriptions:'Creator subscriptions',brand_collaboration:'Brand collaboration',fan_support:'Fan support',creator_bonus:'Creator bonus',other:'Other income'};
     history.innerHTML=rows.map(row=>'<tr><td>'+escapeHTML(row.description||labels[row.source]||'Creator income')+'</td><td><b>'+money(row.net_amount)+'</b></td><td>'+escapeHTML(row.status==='approved'?'Approved':row.status==='paid'?'Paid':row.status==='pending'?'Pending':'—')+'</td><td>'+new Date(row.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="4">$0.00 — No verified monetization income yet.</td></tr>';
   }catch(error){
-    stats.innerHTML='<div class="studio-stat"><b>$0.00</b><small>Total earnings</small></div><div class="studio-stat"><b>$0.00</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>$0.00</b><small>Pending earnings</small></div><div class="studio-stat"><b>$0.00</b><small>Paid to creator</small></div>';
+    stats.innerHTML='<div class="studio-stat"><b>—</b><small>Total earnings</small></div><div class="studio-stat"><b>—</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>—</b><small>Pending earnings</small></div><div class="studio-stat"><b>—</b><small>Paid to creator</small></div>';
     history.innerHTML='<tr><td colspan="4">Earnings ledger is temporarily unavailable. Please refresh.</td></tr>';
     if(note)note.textContent='Earnings could not be refreshed: '+(error.message||'Please try again.');
   }
