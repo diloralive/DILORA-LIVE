@@ -753,12 +753,36 @@ async function submitCreatorSupportTicket(event){
  catch(error){brandHubMsg('creator-support-status',error.message,true);}finally{button.disabled=false;}
 }
 
+async function loadCreatorINREarnings(){
+  const stats=$('#creator-inr-earning-stats'),history=$('#creator-inr-earning-history'),note=$('#creator-inr-earning-status');
+  if(!currentUser||!stats||!history)return;
+  const money=value=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0);
+  stats.innerHTML='<div class="studio-stat"><b>…</b><small>Total earnings</small></div><div class="studio-stat"><b>…</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>…</b><small>Pending earnings</small></div><div class="studio-stat"><b>…</b><small>Paid to creator</small></div>';
+  history.innerHTML='<tr><td colspan="4">Loading verified earnings…</td></tr>';
+  if(note)note.textContent='';
+  try{
+    const {data,error}=await supabase.from('creator_earnings').select('id,source,net_amount,currency,status,description,created_at').eq('creator_id',currentUser.id).order('created_at',{ascending:false}).limit(200);
+    if(error)throw error;
+    const rows=data||[];
+    const valid=rows.filter(row=>row.status!=='reversed'&&row.currency==='INR');
+    const sum=statuses=>valid.filter(row=>statuses.includes(row.status)).reduce((total,row)=>total+Number(row.net_amount||0),0);
+    const total=sum(['pending','approved','paid']),approved=sum(['approved']),pending=sum(['pending']),paid=sum(['paid']);
+    stats.innerHTML='<div class="studio-stat"><b>'+money(total)+'</b><small>Total earnings</small></div><div class="studio-stat"><b>'+money(approved)+'</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>'+money(pending)+'</b><small>Pending earnings</small></div><div class="studio-stat"><b>'+money(paid)+'</b><small>Paid to creator</small></div>';
+    const labels={live_gifts:'Live gifts',video_reels:'Video / Reels monetization',ad_revenue:'Ad revenue share',subscriptions:'Creator subscriptions',brand_collaboration:'Brand collaboration',fan_support:'Fan support',creator_bonus:'Creator bonus',other:'Other income'};
+    history.innerHTML=valid.map(row=>'<tr><td>'+escapeHTML(row.description||labels[row.source]||'Creator income')+'</td><td><b>'+money(row.net_amount)+'</b></td><td>'+escapeHTML(row.status==='approved'?'Approved':row.status==='paid'?'Paid':row.status==='pending'?'Pending':'—')+'</td><td>'+new Date(row.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="4">₹0.00 — No verified monetization income yet.</td></tr>';
+  }catch(error){
+    stats.innerHTML='<div class="studio-stat"><b>₹0.00</b><small>Total earnings</small></div><div class="studio-stat"><b>₹0.00</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>₹0.00</b><small>Pending earnings</small></div><div class="studio-stat"><b>₹0.00</b><small>Paid to creator</small></div>';
+    history.innerHTML='<tr><td colspan="4">Earnings ledger is temporarily unavailable. Please refresh.</td></tr>';
+    if(note)note.textContent='Earnings could not be refreshed: '+(error.message||'Please try again.');
+  }
+}
 async function loadMemberWallet(){
   const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status');
   if(!currentUser||!stats||!history)return;
   stats.innerHTML='<div class="studio-stat"><b>…</b><small>Available virtual coins</small></div><div class="studio-stat"><b>…</b><small>Gift points received</small></div><div class="studio-stat"><b>…</b><small>Recent transactions</small></div>';
   history.innerHTML='<tr><td colspan="4">Loading wallet activity…</td></tr>';
   if(note)note.textContent='';
+  const earningsTask=loadCreatorINREarnings();
   try{
     const [{data:walletData,error:walletError},{data:rows,error:ledgerError}]=await Promise.all([
       supabase.functions.invoke('live-gifts',{body:{action:'wallet'}}),
@@ -781,6 +805,7 @@ async function loadMemberWallet(){
     history.innerHTML='<tr><td colspan="4">Wallet data could not be loaded.</td></tr>';
     if(note)note.textContent='Wallet error: '+(error.message||'Please try again.');
   }
+  await earningsTask;
 }
 function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
