@@ -1134,6 +1134,8 @@ async function loadReels(reset=true){
  }finally{reelLoading=false;}
 }
 
+window.diloraLoadMoreReels=async()=>{const before=$('#reels-list .reel-card').length;await loadReels(false);return $('#reels-list .reel-card').length>before;};
+
 async function uploadReel(){
  const input=$('#reel-upload-file'),file=input?.files?.[0];if(!file)return;
  const ext=(file.name.split('.').pop()||'').toLowerCase();
@@ -1831,6 +1833,8 @@ async function init(){
   $('#reel-upload-file').addEventListener('change',uploadReel);
   $('#stories-load-more').addEventListener('click',()=>loadStories(false));
   $('#reels-load-more').addEventListener('click',()=>loadReels(false));
+  $('#feed-refresh').addEventListener('click',async()=>{const b=$('#feed-refresh');b.disabled=true;b.textContent='Refreshing…';try{await loadFeed();}finally{b.disabled=false;b.textContent='↻ Refresh';}});
+  $('#reels-refresh').addEventListener('click',async()=>{const b=$('#reels-refresh');b.disabled=true;b.textContent='Refreshing…';try{await loadReels(true);}finally{b.disabled=false;b.textContent='↻ Refresh';}});
   $('#live-start').addEventListener('click',startLive);
   $('#live-screen-like').addEventListener('click',()=>sendLiveReaction('❤️'));
   $('#live-screen-emoji').addEventListener('click',()=>sendLiveReaction('😍'));
@@ -1948,7 +1952,7 @@ async function init(){
   $('#marketplace-listing-form').addEventListener('submit',createMarketplaceListing);
   $('#marketplace-refresh').addEventListener('click',loadMarketplace);
   let pullStartY=0,pullStartX=0,pullArmed=false;
-  document.addEventListener('touchstart',event=>{if(window.scrollY>0||event.touches.length!==1)return;pullStartY=event.touches[0].clientY;pullStartX=event.touches[0].clientX;pullArmed=true;},{passive:true});
+  document.addEventListener('touchstart',event=>{if(event.target.closest('#reel-fullscreen')||window.scrollY>0||event.touches.length!==1)return;pullStartY=event.touches[0].clientY;pullStartX=event.touches[0].clientX;pullArmed=true;},{passive:true});
   document.addEventListener('touchend',async event=>{if(!pullArmed||!event.changedTouches.length)return;pullArmed=false;const dy=event.changedTouches[0].clientY-pullStartY,dx=Math.abs(event.changedTouches[0].clientX-pullStartX);if(dy<95||dx>65||window.scrollY>0)return;const active=document.querySelector('.social-view:not([hidden])')?.id||'view-feed';const statusNode=$('#member-status');message(statusNode,'Refreshing…');try{if(active==='view-feed'){await loadFeed();await loadStories();}else if(active==='view-reels')await loadReels();else if(active==='view-friends'){await loadFriendData();await loadFollowing();await loadFriendsCenter();}else if(active==='view-live')await loadLiveRooms();else if(active==='view-notifications')await loadNotifications();else if(active==='view-profile')await loadProfile();else if(active==='view-communities')await loadCommunities();else if(active==='view-wallet')await loadMemberWallet();message(statusNode,'Page refreshed.');}catch(error){message(statusNode,error.message||'Refresh failed.',true);}},{passive:true});
   $('#member-logout').addEventListener('click',async()=>{const button=$('#member-logout');button.disabled=true;const {error}=await supabase.auth.signOut();if(error){message(status,error.message,true);button.disabled=false;}else location.replace('member.html');});
 }
