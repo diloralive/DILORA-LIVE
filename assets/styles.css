@@ -47,6 +47,9 @@ button,a{touch-action:manipulation}
 .notification-item{display:flex;align-items:flex-start;gap:13px;padding:15px;background:#fff;border:1px solid var(--line);border-radius:14px}
 .notification-icon{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:13px;background:#f1ecff;color:var(--purple);font-weight:900;font-size:18px}
 .notification-copy{min-width:0}.notification-copy b{font-size:14px}.notification-copy p{margin:4px 0 5px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.notification-copy small{color:var(--muted);font-size:11px}
+.notification-mark-read{margin-left:auto;flex:0 0 auto;align-self:center;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--purple);padding:8px 10px;font:700 11px inherit;cursor:pointer}
+.notification-mark-read:disabled{opacity:.55;cursor:wait}
+@media(max-width:520px){.notification-item{gap:9px;padding:12px}.notification-icon{flex-basis:34px;height:34px}.notification-copy{flex:1}.notification-copy b{font-size:12px}.notification-mark-read{padding:7px 8px;font-size:10px}}
 
 
 /* Live streaming */
