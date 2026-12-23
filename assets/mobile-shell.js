@@ -1,0 +1,118 @@
+(() => {
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+  const drawer = $('#mobile-menu-drawer');
+  const backdrop = $('#mobile-menu-backdrop');
+  const player = $('#reel-fullscreen');
+  const playerVideo = $('#reel-fullscreen-video');
+  let reelSources = [];
+  let reelIndex = 0;
+  let touchStartY = 0;
+
+  function showDrawer(open) {
+    if (!drawer || !backdrop) return;
+    drawer.hidden = !open;
+    backdrop.hidden = !open;
+    document.body.classList.toggle('mobile-menu-open', open);
+  }
+  function navigate(view) {
+    const target = $('.social-nav-item[data-view="' + view + '"]');
+    if (target) target.click();
+    $$('.mobile-app-nav [data-mobile-view]').forEach(button => {
+      button.classList.toggle('active', button.dataset.mobileView === view);
+    });
+    showDrawer(false);
+    if (view === 'feed') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function openWallet() {
+    navigate('studio');
+    window.setTimeout(() => {
+      const panel = $('#gift-earnings-panel') || $('#gift-earnings-stats');
+      panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 180);
+  }
+  function getReels() {
+    return $$('#reels-list .reel-card').map(card => ({
+      src: $('video', card)?.currentSrc || $('video', card)?.src,
+      caption: $('p', card)?.textContent || '',
+      poster: $('video', card)?.poster || ''
+    })).filter(item => item.src);
+  }
+  async function openReel(index) {
+    reelSources = getReels();
+    if (!reelSources.length || !player || !playerVideo) return;
+    reelIndex = (index + reelSources.length) % reelSources.length;
+    const reel = reelSources[reelIndex];
+    playerVideo.pause();
+    playerVideo.src = reel.src;
+    playerVideo.poster = reel.poster;
+    $('#reel-player-caption').textContent = reel.caption;
+    player.hidden = false;
+    document.body.classList.add('reel-playing');
+    playerVideo.load();
+    try { await playerVideo.play(); } catch (_) { /* User can press play if autoplay is blocked. */ }
+  }
+  function closeReel() {
+    if (!player || !playerVideo) return;
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    playerVideo.pause();
+    playerVideo.removeAttribute('src');
+    playerVideo.load();
+    player.hidden = true;
+    document.body.classList.remove('reel-playing');
+  }
+  async function toggleNativeFullscreen() {
+    if (!playerVideo) return;
+    try {
+      if (playerVideo.webkitEnterFullscreen) playerVideo.webkitEnterFullscreen();
+      else if (playerVideo.requestFullscreen) await playerVideo.requestFullscreen();
+      else if (player.requestFullscreen) await player.requestFullscreen();
+    } catch (_) { /* The CSS player remains edge-to-edge if native fullscreen is unavailable. */ }
+  }
+
+  document.addEventListener('click', event => {
+    const viewButton = event.target.closest('[data-mobile-view]');
+    if (viewButton) { navigate(viewButton.dataset.mobileView); return; }
+    if (event.target.closest('[data-mobile-menu]')) { showDrawer(true); return; }
+    if (event.target.closest('[data-mobile-menu-close]') || event.target === backdrop) { showDrawer(false); return; }
+    if (event.target.closest('[data-mobile-create]')) {
+      navigate('feed');
+      window.setTimeout(() => { $('#post-content')?.focus(); $('#post-content')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120);
+      return;
+    }
+    if (event.target.closest('[data-mobile-wallet]')) { openWallet(); return; }
+    if (event.target.closest('[data-mobile-logout]')) { showDrawer(false); $('#member-logout')?.click(); return; }
+    const reelVideo = event.target.closest('#reels-list .reel-card video');
+    if (reelVideo) {
+      const card = reelVideo.closest('.reel-card');
+      const cards = $$('#reels-list .reel-card');
+      openReel(cards.indexOf(card));
+      return;
+    }
+    if (event.target.closest('[data-reel-close]')) { closeReel(); return; }
+    if (event.target.closest('[data-reel-expand]')) { toggleNativeFullscreen(); return; }
+    if (event.target.closest('[data-reel-next]')) { openReel(reelIndex + 1); }
+  });
+
+  player?.addEventListener('touchstart', event => { touchStartY = event.changedTouches[0]?.clientY || 0; }, { passive: true });
+  player?.addEventListener('touchend', event => {
+    const endY = event.changedTouches[0]?.clientY || 0;
+    if (touchStartY - endY > 65) openReel(reelIndex + 1);
+    else if (endY - touchStartY > 90) closeReel();
+  }, { passive: true });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') { closeReel(); showDrawer(false); }
+  });
+
+  const reels = $('#reels-list');
+  if (reels) new MutationObserver(() => {
+    $$('#reels-list .reel-card video').forEach(video => {
+      video.setAttribute('aria-label', 'Tap to open this real video full screen');
+      video.setAttribute('playsinline', '');
+    });
+  }).observe(reels, { childList: true, subtree: true });
+
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 700) showDrawer(false);
+  });
+})();
