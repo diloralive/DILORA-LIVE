@@ -170,6 +170,7 @@ function showView(name){
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
   if(name==='studio') loadCreatorStudio();
+  if(name==='notifications') loadNotifications();
   if(name==='discover') $('#discover-search-input').focus();
   if(name==='reels') loadReels();
   if(name!=='messages'&&chatPoll){clearInterval(chatPoll);chatPoll=null;}
@@ -216,6 +217,52 @@ async function loadCreatorStudio(){
   }
 }
 
+
+async function loadNotifications(){
+ const box=$('#notification-list');
+ box.innerHTML='<div class="empty-state">Loading recent activity…</div>';
+ try{
+  const [ownPostsResult,followersResult,messagesResult]=await Promise.all([
+   supabase.from('posts').select('id,content,created_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(100),
+   supabase.from('follows').select('follower_id,created_at').eq('following_id',currentUser.id).order('created_at',{ascending:false}).limit(50),
+   supabase.from('direct_messages').select('id,sender_id,content,created_at').eq('recipient_id',currentUser.id).order('created_at',{ascending:false}).limit(50)
+  ]);
+  if(ownPostsResult.error)throw ownPostsResult.error;
+  if(followersResult.error)throw followersResult.error;
+  if(messagesResult.error)throw messagesResult.error;
+  const ownPosts=ownPostsResult.data||[], followers=followersResult.data||[], incoming=messagesResult.data||[];
+  const postIds=ownPosts.map(p=>p.id);
+  let likes=[],comments=[];
+  if(postIds.length){
+   const [lr,cr]=await Promise.all([
+    supabase.from('post_likes').select('post_id,user_id,created_at').in('post_id',postIds).order('created_at',{ascending:false}).limit(100),
+    supabase.from('comments').select('post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:false}).limit(100)
+   ]);
+   if(lr.error)throw lr.error;if(cr.error)throw cr.error;likes=lr.data||[];comments=cr.data||[];
+  }
+  const actorIds=[...new Set([...followers.map(x=>x.follower_id),...incoming.map(x=>x.sender_id),...likes.map(x=>x.user_id),...comments.map(x=>x.user_id)])].filter(id=>id!==currentUser.id);
+  let profiles=[];
+  if(actorIds.length){const pr=await supabase.from('profiles').select('id,full_name,username').in('id',actorIds);if(pr.error)throw pr.error;profiles=pr.data||[];}
+  const people=new Map(profiles.map(p=>[p.id,p]));
+  const postMap=new Map(ownPosts.map(p=>[p.id,p]));
+  const events=[
+   ...followers.map(x=>({kind:'follow',actor:x.follower_id,date:x.created_at})),
+   ...incoming.map(x=>({kind:'message',actor:x.sender_id,date:x.created_at,content:x.content})),
+   ...likes.map(x=>({kind:'like',actor:x.user_id,date:x.created_at,post:x.post_id})),
+   ...comments.map(x=>({kind:'comment',actor:x.user_id,date:x.created_at,post:x.post_id,content:x.content}))
+  ].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,100);
+  box.innerHTML=events.map(e=>{
+   const person=people.get(e.actor)||{},name=escapeHTML(person.full_name||'A DILORA member'),handle=escapeHTML(person.username||'member');
+   const post=postMap.get(e.post),snippet=escapeHTML((post?.content||'your post').slice(0,70));
+   let title='',detail='';
+   if(e.kind==='follow'){title=name+' followed you';detail='@'+handle+' is now following your profile.';}
+   if(e.kind==='like'){title=name+' liked your post';detail=snippet;}
+   if(e.kind==='comment'){title=name+' commented on your post';detail=escapeHTML(e.content||'');}
+   if(e.kind==='message'){title='New message from '+name;detail=escapeHTML((e.content||'').slice(0,160));}
+   return '<article class="notification-item"><div class="notification-icon">'+({follow:'＋',like:'♥',comment:'▢',message:'✉'}[e.kind])+'</div><div class="notification-copy"><b>'+title+'</b><p>'+detail+'</p><small>'+new Date(e.date).toLocaleString()+'</small></div></article>';
+  }).join('')||'<div class="empty-state">No recent activity yet. When someone follows you, likes or comments on your posts, or sends a message, it will appear here.</div>';
+ }catch(error){box.innerHTML='<div class="empty-state">Notifications could not be loaded: '+escapeHTML(error.message)+'</div>';}
+}
 async function loadStories(){
  const strip=$('#stories-strip');
  const {data,error}=await supabase.from('stories').select('id,user_id,media_url,media_type,caption,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).limit(40);
@@ -320,6 +367,7 @@ async function init(){
   $('#report-modal').addEventListener('click',event=>{if(event.target.id==='report-modal'){$('#report-modal').hidden=true;reportTarget=null;}});
   $('#report-form').addEventListener('submit',submitReport);
   $('#message-open').addEventListener('click',openChatByUsername);
+  $('#refresh-notifications').addEventListener('click',loadNotifications);
   $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
   $('#message-form').addEventListener('submit',sendChatMessage);
   $('#post-media').addEventListener('change',event=>{
