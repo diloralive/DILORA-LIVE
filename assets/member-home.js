@@ -382,14 +382,28 @@ async function handlePlannerAction(event){
   finally{button.disabled=false;}
 }
 
-function showView(name){
+
+async function loadCreatorGrowth(){
+ const incoming=$('#collab-incoming'),outgoing=$('#collab-outgoing'),challenges=$('#creator-challenges');incoming.textContent='Loading…';outgoing.textContent='Loading…';challenges.textContent='Loading challenges…';
+ try{
+  const [{data:requests,error:rErr},{data:challengeRows,error:cErr},{data:entries,error:eErr}]=await Promise.all([supabase.from('creator_collaborations').select('id,requester_id,partner_id,message,status,created_at').or('requester_id.eq.'+currentUser.id+',partner_id.eq.'+currentUser.id).order('created_at',{ascending:false}).limit(100),supabase.from('creator_challenges').select('id,title,description,hashtag,ends_at').eq('status','active').order('starts_at',{ascending:false}),supabase.from('creator_challenge_entries').select('challenge_id,user_id').limit(1000)]);
+  if(rErr)throw rErr;if(cErr)throw cErr;if(eErr)throw eErr;
+  const req=requests||[],ids=[...new Set(req.flatMap(x=>[x.requester_id,x.partner_id]))].filter(x=>x!==currentUser.id);let people=[];if(ids.length){const p=await supabase.from('profiles').select('id,full_name,username').in('id',ids);if(p.error)throw p.error;people=p.data||[];}const map=new Map(people.map(p=>[p.id,p]));
+  const card=x=>{const incomingReq=x.partner_id===currentUser.id,other=map.get(incomingReq?x.requester_id:x.partner_id)||{};const name=escapeHTML(other.full_name||'DILORA Creator')+(other.username?' (@'+escapeHTML(other.username)+')':'');const actions=x.status==='pending'?(incomingReq?'<button class="post-action" data-growth-action="accept" data-growth-id="'+x.id+'">Accept</button><button class="post-action" data-growth-action="decline" data-growth-id="'+x.id+'">Decline</button>':'<button class="post-action" data-growth-action="cancel" data-growth-id="'+x.id+'">Cancel</button>'):'<small>'+escapeHTML(x.status)+'</small>';return '<article class="growth-item"><b>'+name+'</b>'+(x.message?'<p>'+escapeHTML(x.message)+'</p>':'')+'<div class="growth-actions">'+actions+'</div></article>';};
+  const inc=req.filter(x=>x.partner_id===currentUser.id),out=req.filter(x=>x.requester_id===currentUser.id);incoming.innerHTML=inc.length?inc.map(card).join(''):'<div class="empty-state">No received invites.</div>';outgoing.innerHTML=out.length?out.map(card).join(''):'<div class="empty-state">No sent invites.</div>';
+  const joined=new Set((entries||[]).filter(x=>x.user_id===currentUser.id).map(x=>x.challenge_id));challenges.innerHTML=(challengeRows||[]).length?challengeRows.map(x=>'<article class="growth-item"><b>'+escapeHTML(x.title)+'</b><p>'+escapeHTML(x.description)+'</p><small>#'+escapeHTML(x.hashtag)+' · '+(entries||[]).filter(e=>e.challenge_id===x.id).length+' joined</small><div class="growth-actions">'+(joined.has(x.id)?'<span class="growth-joined">Joined ✓</span>':'<button class="button button-small" type="button" data-challenge-join="'+x.id+'">Join challenge</button>')+'</div></article>').join(''):'<div class="empty-state">No active challenges right now.</div>';
+ }catch(error){incoming.textContent='Could not load: '+error.message;outgoing.textContent='';challenges.textContent='Could not load challenges.';}
+}
+async function sendCollaborationInvite(event){event.preventDefault();const username=$('#collab-username').value.trim().replace(/^@/,'').toLowerCase(),note=$('#collab-message').value.trim();if(!username){message($('#collab-status'),'Enter a creator username.',true);return;}const button=event.submitter;button.disabled=true;try{const {data:person,error}=await supabase.from('profiles').select('id,username').eq('username',username).maybeSingle();if(error)throw error;if(!person){message($('#collab-status'),'Creator not found. Check the username.',true);return;}if(person.id===currentUser.id){message($('#collab-status'),'You cannot invite yourself.',true);return;}const {error:insertError}=await supabase.from('creator_collaborations').insert({requester_id:currentUser.id,partner_id:person.id,message:note,status:'pending'});if(insertError)throw insertError;$('#collab-invite-form').reset();message($('#collab-status'),'Collaboration invitation sent.');await loadCreatorGrowth();}catch(error){message($('#collab-status'),error.message||'Invite could not be sent.',true);}finally{button.disabled=false;}}
+async function handleGrowthClick(event){const action=event.target.closest('[data-growth-action]');if(action){action.disabled=true;const status=action.dataset.growthAction==='accept'?'accepted':action.dataset.growthAction==='decline'?'declined':'cancelled';try{const {error}=await supabase.from('creator_collaborations').update({status,updated_at:new Date().toISOString()}).eq('id',action.dataset.growthId);if(error)throw error;message($('#collab-status'),'Invitation updated.');await loadCreatorGrowth();}catch(error){message($('#collab-status'),error.message,true);}return;}const join=event.target.closest('[data-challenge-join]');if(join){join.disabled=true;try{const {error}=await supabase.from('creator_challenge_entries').insert({challenge_id:join.dataset.challengeJoin,user_id:currentUser.id,entry_text:'Joined challenge'});if(error)throw error;message($('#challenge-status'),'You joined the challenge! Publish a post with its hashtag to participate.');await loadCreatorGrowth();}catch(error){message($('#challenge-status'),error.message,true);} }}
+\nfunction showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
   if(name==='saved')loadFeed('#saved-posts',false,true);
   if(name==='friends'){loadFriendData().then(loadFriendsCenter).catch(error=>message($('#friends-status'),error.message,true));}
   if(name==='safety')loadSafetySettings();
-  if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();}
+  if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();loadCreatorGrowth();}
   if(name==='live') loadLiveRooms();
   if(name==='notifications'){loadNotifications();loadNotificationBadge();loadNotificationPreferences();}
   if(name==='messages')loadMessageInbox();
@@ -1051,7 +1065,7 @@ async function init(){
   $('#mark-all-notifications-read').addEventListener('click',markAllNotificationsRead);
   $('#notification-list').addEventListener('click',event=>{const button=event.target.closest('[data-notification-read]');if(button)markNotificationRead(button.dataset.notificationRead);});
   $('#studio-range').addEventListener('change',loadCreatorStudio);\n  $('#studio-refresh').addEventListener('click',loadCreatorStudio);
-  $('#planner-refresh').addEventListener('click',loadContentPlanner);
+  $('#planner-refresh').addEventListener('click',loadContentPlanner);\n  $('#growth-refresh').addEventListener('click',loadCreatorGrowth);\n  $('#collab-invite-form').addEventListener('submit',sendCollaborationInvite);\n  $('#collab-incoming').addEventListener('click',handleGrowthClick);\n  $('#collab-outgoing').addEventListener('click',handleGrowthClick);\n  $('#creator-challenges').addEventListener('click',handleGrowthClick);
   $('#planner-save-draft').addEventListener('click',()=>saveContentPlan('draft'));
   $('#planner-schedule').addEventListener('click',()=>saveContentPlan('scheduled'));
   $('#planner-cancel-edit').addEventListener('click',resetPlannerForm);
