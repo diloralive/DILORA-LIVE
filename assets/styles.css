@@ -320,3 +320,7 @@ button,a{touch-action:manipulation}
 
 /* Creator growth hub */
 .growth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.growth-card{min-width:0;border:1px solid var(--line);border-radius:13px;padding:14px;background:#fff}.growth-card h4{font-size:13px;margin:0 0 7px}.growth-card h4:not(:first-child){margin-top:18px}.growth-card>p{font-size:11px;color:var(--muted);line-height:1.5}.growth-form{display:grid;gap:8px}.growth-form label{font-size:11px;font-weight:700}.growth-form input,.growth-form textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px;font:12px 'DM Sans';color:var(--ink);background:#fff}.growth-list{display:grid;gap:8px}.growth-item{padding:10px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}.growth-item>b{font-size:12px}.growth-item p{font-size:11px;line-height:1.45;margin:6px 0;color:var(--muted)}.growth-item small{font-size:10px;color:var(--muted)}.growth-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;align-items:center}.growth-actions button{font-size:10px;padding:6px 9px}.growth-joined{font-size:11px;font-weight:700;color:#16834a}@media(max-width:650px){.growth-grid{grid-template-columns:1fr}}
+
+
+/* Monetization Pro */
+.monetization-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}.growth-form select{width:100%;border:1px solid var(--line);border-radius:9px;padding:10px;background:#fff;color:var(--ink);font:12px 'DM Sans'}@media(max-width:650px){.monetization-grid{grid-template-columns:1fr}}
