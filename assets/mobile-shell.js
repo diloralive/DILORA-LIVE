@@ -40,7 +40,7 @@
     reelIndex = (index + reelSources.length) % reelSources.length;
     const reel = reelSources[reelIndex];
     if (!player.hidden && playerVideo) playerVideo.pause();
-    $('#reels-list .reel-card video').forEach(video => { video.pause(); video.removeAttribute('autoplay'); });
+    $$('#reels-list .reel-card video').forEach(video => { video.pause(); video.removeAttribute('autoplay'); });
     playerVideo.src = reel.src;
     playerVideo.poster = reel.poster;
     $('#reel-player-caption').textContent = reel.caption;
@@ -110,14 +110,14 @@
 
   const reels = $('#reels-list');
   if (reels) new MutationObserver(() => {
-    $$('#reels-list .reel-card video').forEach(video => {
+    $$$('#reels-list .reel-card video').forEach(video => {
       video.setAttribute('aria-label', 'Tap to open this real video full screen');
       video.setAttribute('playsinline', '');
     });
   }).observe(reels, { childList: true, subtree: true });
 
   function pauseAllMemberVideos() {
-    $('#reels-list .reel-card video').forEach(video => video.pause());
+    $$('#reels-list .reel-card video').forEach(video => video.pause());
     if (playerVideo && !player.hidden) playerVideo.pause();
     const storyVideo = $('#story-viewer-content video');
     if (storyVideo) storyVideo.pause();
