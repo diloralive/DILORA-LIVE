@@ -300,7 +300,7 @@ async function exportEditedVideo(){
 async function uploadLargeVideo(file,path,contentType=file.type||'video/mp4'){
  const {data:{session},error:sessionError}=await supabase.auth.getSession();
  if(sessionError||!session?.access_token)throw sessionError||new Error('Please sign in again before uploading.');
- message($('#reel-upload-status')||$('#post-status'),'Uploading video…');
+ message($('#reel-upload-trigger')?.disabled?$('#reel-upload-status'):$('#post-status'),'Uploading video…');
  const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType,cacheControl:'3600',upsert:false});
  if(error)throw error;
 }
