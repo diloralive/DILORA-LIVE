@@ -168,3 +168,8 @@ button,a{touch-action:manipulation}
 #view-live .live-chat-message.mine time{color:#8173a7}
 #view-live .live-chat-messages{scroll-behavior:smooth}
 #view-live .live-chat-form button:disabled{opacity:.55;cursor:wait}
+
+
+/* Live room participant notices */
+#view-live .live-chat-system{margin:7px auto;padding:5px 10px;width:fit-content;max-width:90%;border-radius:999px;background:rgba(124,108,158,.10);color:#81768f;font-size:11px;text-align:center;overflow-wrap:anywhere}
+#view-live #live-participant-count{font-size:12px;font-weight:700}
