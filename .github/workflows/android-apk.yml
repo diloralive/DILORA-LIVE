@@ -33,6 +33,13 @@ jobs:
         with:
           node-version: 20
 
+      - name: Check JavaScript syntax
+        run: |
+          for file in assets/*.js; do
+            echo "Checking $file"
+            node --check --input-type=module < "$file"
+          done
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
