@@ -438,3 +438,13 @@ body.live-active #live-fullscreen{display:none!important}
 .live-screen-gift-menu button{background:#26163beF}
 .live-reaction-float{z-index:9}
 @media(max-width:700px){body.live-active .live-screen-bottom{gap:5px}body.live-active .live-screen-bottom button{padding:9px 10px;font-size:11px}}
+
+/* Reel cards open through an explicit immersive-player action. */
+.reel-card-media{position:relative;overflow:hidden;background:#05050a;aspect-ratio:9/16;max-height:560px}
+.reel-card-media video{display:block;width:100%;height:100%;object-fit:cover}
+.reel-open-fullscreen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border:0;background:linear-gradient(180deg,#0002,#0005);color:#fff;font-size:48px;text-shadow:0 2px 12px #000;cursor:pointer}
+.reel-open-fullscreen span{font:700 13px 'DM Sans';background:#100b24b8;padding:8px 14px;border-radius:99px}
+.reel-fullscreen:not([hidden]){display:flex!important;position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:2147483000!important;background:#000!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}
+.reel-fullscreen video{width:100vw!important;height:100vh!important;height:100dvh!important;max-width:100vw!important;max-height:100dvh!important;object-fit:contain!important;background:#000!important}
+body.reel-playing{overflow:hidden!important;overscroll-behavior:none!important}
+@media(max-width:700px){.reel-card-media{max-height:none}.reel-fullscreen:not([hidden]){padding:0!important;inset:0!important}.reel-fullscreen video{object-fit:contain!important}}
