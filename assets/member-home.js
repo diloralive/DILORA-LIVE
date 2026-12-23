@@ -1,16 +1,28 @@
 const signedMediaCache=new Map();
+function getStorageObjectPath(value,bucket){
+ if(!value)return null;
+ try{
+  const parsed=new URL(value,window.location.origin);
+  const marker='/storage/v1/object/';
+  const index=parsed.pathname.indexOf(marker);
+  if(index>=0){
+   const remainder=parsed.pathname.slice(index+marker.length);
+   const match=remainder.match(/^(?:public|sign|authenticated)\\/([^/]+)\\/(.+)$/);
+   if(match&&match[1]===bucket)return decodeURIComponent(match[2]);
+   return null;
+  }
+ }catch(error){}
+ return value.includes('://')?null:value.replace(/^\\/+/, '');
+}
 async function getPrivateMediaUrl(value,bucket){
  if(!value)return null;
- const marker='/storage/v1/object/public/'+bucket+'/';
- let path=value;
- try{const parsed=new URL(value);const index=parsed.pathname.indexOf(marker);if(index>=0)path=decodeURIComponent(parsed.pathname.slice(index+marker.length));}
- catch(error){}
- if(path===value&&value.includes('://'))return value;
+ const path=getStorageObjectPath(value,bucket);
+ if(!path){return value;}
  const key=bucket+'/'+path;
  const cached=signedMediaCache.get(key);
  if(cached&&cached.expires>Date.now()+60000)return cached.url;
  const {data,error}=await supabase.storage.from(bucket).createSignedUrl(path,3600);
- if(error){console.warn('Private media unavailable:',error.message);return '';}
+ if(error){signedMediaCache.delete(key);console.warn('Private media unavailable:',error.message);return '';}
  signedMediaCache.set(key,{url:data.signedUrl,expires:Date.now()+3500000});
  return data.signedUrl;
 }
