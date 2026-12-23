@@ -420,6 +420,7 @@ async function sendLiveReaction(emoji){
 }
 function setLiveChatEnabled(enabled){
   $('#live-chat-input').disabled=!enabled;$('#live-chat-send').disabled=!enabled;
+  document.querySelectorAll('#live-reactions [data-live-reaction]').forEach(button=>{button.disabled=!enabled;});
 }
 function refreshLiveParticipants(){
   const list=$('#live-participant-list');
