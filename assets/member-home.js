@@ -238,7 +238,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false){
     const saved=bookmarkedPostIds.has(post.id);
     const postUrl=window.location.origin+window.location.pathname+'#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
-    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="none" data-media-src="'+escapeHTML(post.media_url)+'" '+(post.thumbnail_url?'data-poster-src="'+escapeHTML(post.thumbnail_url)+'"':'')+'></video>':'<img class="post-media" loading="lazy" data-media-src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
+    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="metadata" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'" ':'')+'src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
@@ -1059,7 +1059,7 @@ async function loadReels(){
  if(!visibleVideos.length){box.innerHTML='<div class="empty-state">No Reels to show right now.</div>';return;}
  const {data:profiles}=await supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(visibleVideos.map(v=>v.user_id))]);
  const map=new Map((profiles||[]).map(p=>[p.id,p]));
- box.innerHTML=visibleVideos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><div class="reel-card-media"><video muted playsinline preload="none" data-media-src="'+escapeHTML(v.media_url)+'" '+(v.thumbnail_url?'data-poster-src="'+escapeHTML(v.thumbnail_url)+'" ':'')+'></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
+ box.innerHTML=visibleVideos.map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card"><div class="reel-card-media"><video muted playsinline preload="metadata" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
 }
 
 async function uploadReel(){
