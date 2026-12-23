@@ -169,6 +169,7 @@ function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
+  if(name==='studio') loadCreatorStudio();
   if(name==='discover') $('#discover-search-input').focus();
   if(name==='reels') loadReels();
   if(name!=='messages'&&chatPoll){clearInterval(chatPoll);chatPoll=null;}
@@ -180,6 +181,39 @@ async function loadProfileStats(){
     supabase.from('posts').select('*',{count:'exact',head:true}).eq('user_id',currentUser.id)
   ]);
   $('#profile-stats').innerHTML='<div><b>'+(postCount||0)+'</b><small>Posts</small></div><div><b>'+(followers||0)+'</b><small>Followers</small></div><div><b>'+(following||0)+'</b><small>Following</small></div>';
+}
+
+ 
+async function loadCreatorStudio(){
+  const stats=$('#studio-stats'), table=$('#studio-posts');
+  stats.innerHTML='<div class="studio-stat"><b>…</b><small>Posts</small></div><div class="studio-stat"><b>…</b><small>Followers</small></div><div class="studio-stat"><b>…</b><small>Likes</small></div><div class="studio-stat"><b>…</b><small>Comments</small></div>';
+  table.innerHTML='<tr><td colspan="4">Loading your content…</td></tr>';
+  try{
+    const [{count:followers},{data:ownPosts,error:postError}]=await Promise.all([
+      supabase.from('follows').select('*',{count:'exact',head:true}).eq('following_id',currentUser.id),
+      supabase.from('posts').select('id,content,created_at').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(1000)
+    ]);
+    if(postError) throw postError;
+    const ids=(ownPosts||[]).map(p=>p.id);
+    let likeRows=[],commentRows=[];
+    if(ids.length){
+      const [likes,comments]=await Promise.all([
+        supabase.from('post_likes').select('post_id').in('post_id',ids).limit(10000),
+        supabase.from('comments').select('post_id').in('post_id',ids).limit(10000)
+      ]);
+      if(likes.error) throw likes.error;
+      if(comments.error) throw comments.error;
+      likeRows=likes.data||[];commentRows=comments.data||[];
+    }
+    const likeCounts=new Map(),commentCounts=new Map();
+    likeRows.forEach(x=>likeCounts.set(x.post_id,(likeCounts.get(x.post_id)||0)+1));
+    commentRows.forEach(x=>commentCounts.set(x.post_id,(commentCounts.get(x.post_id)||0)+1));
+    stats.innerHTML='<div class="studio-stat"><b>'+ids.length+'</b><small>Posts</small></div><div class="studio-stat"><b>'+(followers||0)+'</b><small>Followers</small></div><div class="studio-stat"><b>'+likeRows.length+'</b><small>Likes</small></div><div class="studio-stat"><b>'+commentRows.length+'</b><small>Comments</small></div>';
+    table.innerHTML=(ownPosts||[]).slice(0,20).map(p=>'<tr><td>'+escapeHTML((p.content||'Media post').slice(0,90))+'</td><td>'+new Date(p.created_at).toLocaleDateString()+'</td><td>'+(likeCounts.get(p.id)||0)+'</td><td>'+(commentCounts.get(p.id)||0)+'</td></tr>').join('')||'<tr><td colspan="4">You have not published any posts yet.</td></tr>';
+  }catch(error){
+    stats.innerHTML='<div class="empty-state">Creator stats could not be loaded: '+escapeHTML(error.message)+'</div>';
+    table.innerHTML='<tr><td colspan="4">Please try again later.</td></tr>';
+  }
 }
 
 async function loadStories(){
