@@ -378,12 +378,12 @@ button,a{touch-action:manipulation}
   .composer,.feed-post,.profile-edit-card{padding:13px;border-radius:14px}
   .feed-list{gap:11px}
   .feed-post .post-media{max-height:none;max-height:62vh;object-fit:contain}
-  .mobile-app-nav{display:flex;position:fixed;z-index:80;left:0;right:0;bottom:0;min-height:64px;padding:6px 4px max(6px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e9e3f1;box-shadow:0 -8px 24px #21193612;justify-content:space-around;align-items:center;gap:2px}
+  .mobile-app-nav{display:flex;position:fixed;z-index:80;left:0;right:0;bottom:0;min-height:64px;padding:6px 3px max(6px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid #e9e3f1;box-shadow:0 -8px 24px #21193612;justify-content:space-around;align-items:center;gap:1px}
   .mobile-app-nav button{display:flex;flex:1;min-width:0;min-height:48px;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:10px;background:transparent;color:#7a7188;font:700 9px 'DM Sans';cursor:pointer}
-  .mobile-app-nav button>span{font-size:21px;line-height:1.1}
+  .mobile-app-nav button>span{font-size:18px;line-height:1.1}
   .mobile-app-nav button.active{color:#1769e8;background:#edf3ff}
   .mobile-app-nav button .create-symbol{width:31px;height:31px;display:grid;place-items:center;border-radius:50%;background:#1769e8;color:#fff;font-size:26px;box-shadow:0 4px 12px #1769e844}
-  .mobile-app-nav button small{font-size:9px}
+  .mobile-app-nav button small{font-size:8px;white-space:nowrap;letter-spacing:-.15px}
   .mobile-menu-backdrop{display:block;position:fixed;inset:0;z-index:100;background:#110b25a8}
   .mobile-menu-drawer{display:flex;position:fixed;z-index:101;right:0;top:0;bottom:0;width:min(86vw,340px);padding:calc(16px + env(safe-area-inset-top)) 15px calc(18px + env(safe-area-inset-bottom));background:#fff;box-shadow:-18px 0 45px #100b2430;flex-direction:column;gap:5px;overflow:auto}
   .mobile-drawer-head{display:flex;align-items:center;justify-content:space-between;padding:5px 3px 15px;margin-bottom:7px;border-bottom:1px solid #eeeaf4;color:#25163d}
