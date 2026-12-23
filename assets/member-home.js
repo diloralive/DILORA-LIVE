@@ -995,8 +995,11 @@ async function loadStories(){
 }
 async function uploadStory(event){
  const file=event.target.files?.[0];if(!file)return;
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ const mime=file.type||(ext==='mp4'?'video/mp4':ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':ext==='m4v'?'video/mp4':'');
+ const normalizedMime=mime==='video/x-m4v'?'video/mp4':mime;
  const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];
- if(!allowed.includes(file.type)||file.size>20*1024*1024){message(status,'Story must be an image/video up to 20 MB.',true);return;}
+ if(!allowed.includes(normalizedMime)||file.size>20*1024*1024){message(status,'Story video must be MP4, M4V, MOV or WebM (up to 20 MB). 3GP videos are not supported yet.',true);return;}
  message(status,'Uploading story…');
  let storyUploaded=false,storySaved=false;let storyPath='';
  try{
@@ -1005,7 +1008,7 @@ async function uploadStory(event){
   const {error:upErr}=await supabase.storage.from('stories-media').upload(storyPath,file,{contentType:file.type});
   if(upErr)throw upErr;storyUploaded=true;
   const {data}=supabase.storage.from('stories-media').getPublicUrl(storyPath);
-  const {error}=await supabase.from('stories').insert({user_id:currentUser.id,media_url:storyPath,media_type:file.type.startsWith('video/')?'video':'image'});
+  const {error}=await supabase.from('stories').insert({user_id:currentUser.id,media_url:storyPath,media_type:normalizedMime.startsWith('video/')?'video':'image'});
   if(error)throw error;storySaved=true;
   message(status,'Your story is live for 24 hours.');await loadStories();
  }catch(e){if(storyUploaded&&!storySaved){try{await supabase.storage.from('stories-media').remove([storyPath]);}catch(cleanupError){}}message(status,e.message,true);}
