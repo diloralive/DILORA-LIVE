@@ -180,7 +180,7 @@ async function handleComment(event){
 async function runCreatorSearch(term){
   const container=$('#creator-results');
   const raw=(term||'').trim().replace(/^@/,'').slice(0,60);
-  const value=raw.replace(/[%_\\\\]/g,char=>'\\\\'+char);
+  const value=raw.replace(/[%_\\\\]/g,'');
   const requestId=++discoverRequestId;
   container.innerHTML='<div class="empty-state">Finding creators…</div>';
   const {data,error}=await supabase.rpc('get_creator_discovery',{
