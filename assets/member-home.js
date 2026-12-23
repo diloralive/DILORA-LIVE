@@ -82,8 +82,8 @@ async function loadSafetySettings(){
   if(error){message($('#safety-status'),error.message,true);return;}
   const map=new Map((profiles||[]).map(p=>[p.id,p]));
   const row=(id,action,label)=>{const p=map.get(id)||{full_name:'DILORA Member',username:'member'};return '<div class="safety-member"><div class="profile-avatar small">'+escapeHTML(initials(p.full_name))+'</div><div><b>'+escapeHTML(p.full_name)+'</b><small>@'+escapeHTML(p.username)+'</small></div><button class="button button-small safety-remove" type="button" data-safety-action="'+action+'" data-safety-user="'+id+'">'+label+'</button></div>';};
-  $('#blocked-members-list').innerHTML=blocked.length?blocked.map(id=>row(id,'unblock','Unblock')).join():'<div class="empty-state">You have not blocked anyone.</div>';
-  $('#muted-members-list').innerHTML=muted.length?muted.map(id=>row(id,'unmute','Unmute')).join():'<div class="empty-state">You have not muted anyone.</div>';
+  $('#blocked-members-list').innerHTML=blocked.length?blocked.map(id=>row(id,'unblock','Unblock')).join(''):'<div class="empty-state">You have not blocked anyone.</div>';
+  $('#muted-members-list').innerHTML=muted.length?muted.map(id=>row(id,'unmute','Unmute')).join(''):'<div class="empty-state">You have not muted anyone.</div>';
 }
 async function applySafetyAction(userId,action){
   if(!userId||userId===currentUser.id)return;
@@ -272,7 +272,7 @@ async function runCreatorSearch(term){
   if(!people.length){container.innerHTML='<div class="empty-state">No creators found. Try another name or username.</div>';return;}
   container.innerHTML=people.map(person=>{
     const following=followingIds.has(person.creator_id)||person.is_following;
-    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small>'+(person.bio?'<p class="creator-bio">'+escapeHTML(person.bio)+'</p>':'')+(person.location?'<small class="creator-location">⌖ '+escapeHTML(person.location)+'</small>':'')+'<small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':'Follow')+'</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
+    return '<div class="creator-result"><div class="profile-avatar">'+escapeHTML(initials(person.full_name))+'</div><div class="creator-result-info"><b>'+escapeHTML(person.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(person.username||'member')+'</small>'+(person.bio?'<p class="creator-bio">'+escapeHTML(person.bio)+'</p>':'')+(person.location?'<small class="creator-location">⌖ '+escapeHTML(person.location)+'</small>':'')+'<small class="creator-followers">'+Number(person.followers_count||0).toLocaleString()+' followers</small></div><button class="follow-button '+(following?'following':'')+'" data-follow="'+person.creator_id+'">'+(following?'Following':'Follow')+'</button><button class="post-action" type="button" data-safety-action="mute" data-safety-user="'+person.creator_id+'">Mute</button><button class="post-action" type="button" data-safety-action="block" data-safety-user="'+person.creator_id+'">Block</button><button class="post-action" type="button" data-report-profile="'+person.creator_id+'">⚑ Report</button></div>';
   }).join('');
 }
 
