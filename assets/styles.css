@@ -241,3 +241,19 @@ button,a{touch-action:manipulation}
 .notification-mark-read{flex:0 0 auto;align-self:center;border:1px solid #e4dcf2;background:#fff;border-radius:8px;padding:7px 10px;color:#6842c2;font:700 11px 'DM Sans';cursor:pointer}
 .notification-mark-read:hover{background:#f5f0ff}
 @media(max-width:560px){.notification-item{flex-wrap:wrap}.notification-mark-read{margin-left:53px}.notification-actions{width:100%}}
+
+
+/* Expanded creator profile editor */
+#view-profile .profile-edit-card{display:grid;gap:13px;max-width:680px;padding:20px;background:#fff;border:1px solid var(--line);border-radius:16px}
+#view-profile .profile-edit-card .field{display:grid;gap:6px}
+#view-profile .profile-edit-card .field>label{font-size:12px;font-weight:800;color:var(--text,#302442)}
+#view-profile .profile-edit-card .field input:not([type=checkbox]),#view-profile .profile-edit-card .field textarea{width:100%;min-width:0;border:1px solid #e8e1f1;border-radius:10px;padding:11px 12px;font:inherit;font-size:13px;background:#fff;color:inherit}
+#view-profile .profile-edit-card .field textarea{resize:vertical;line-height:1.5}
+#view-profile .profile-help,#view-profile .profile-visibility-field small{font-size:11px;color:var(--muted);line-height:1.5}
+#view-profile .profile-visibility-field{padding:12px;border:1px solid #e8e1f1;border-radius:11px;background:#faf9fc}
+#view-profile .profile-visibility-field>label{display:flex;align-items:center;gap:9px}
+#view-profile .profile-visibility-field input{width:17px;height:17px;accent-color:#7654dc}
+#view-profile .profile-visibility-field small{display:block;margin:6px 0 0 26px}
+#view-discover .creator-bio{margin:5px 0 2px;color:var(--muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+#view-discover .creator-location{font-size:11px;color:var(--muted)}
+@media(max-width:520px){#view-profile .profile-edit-card{padding:14px}#view-discover .creator-result-info{min-width:0}}
