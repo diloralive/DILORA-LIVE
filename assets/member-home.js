@@ -1165,11 +1165,12 @@ async function viewStory(story,person){
 let reelOffset=0;
 const REEL_PAGE_SIZE=6;
 let reelLoading=false;
+let reelHasMore=true;
 async function loadReels(reset=true){
  const box=$('#reels-list'),more=$('#reels-load-more');
- if(reelLoading)return;
+ if(reelLoading)return {hasMore:reelHasMore};
  reelLoading=true;
- if(reset){reelOffset=0;if(box)box.innerHTML='<div class="empty-state">Loading Reels…</div>';}
+ if(reset){reelHasMore=true;reelOffset=0;if(box)box.innerHTML='<div class="empty-state">Loading Reels…</div>';}
  if(more){more.disabled=true;more.hidden=true;more.textContent='Loading…';}
  try{
   const start=reelOffset;
@@ -1184,14 +1185,16 @@ async function loadReels(reset=true){
   if(reset)box.innerHTML=markup||'<div class="empty-state">No Reels to show right now.</div>';
   else if(markup)box.insertAdjacentHTML('beforeend',markup);
   const hasMore=(videos||[]).length===REEL_PAGE_SIZE;
+  reelHasMore=hasMore;
   if(more){more.hidden=!hasMore;more.disabled=false;more.textContent=hasMore?'Load more Reels':'No more Reels';}
  }catch(error){
   if(reset)box.innerHTML='<div class="empty-state">'+escapeHTML(error.message||'Reels could not be loaded.')+'</div>';
   if(more){more.hidden=false;more.disabled=false;more.textContent='Retry loading Reels';}
+  throw error;
  }finally{reelLoading=false;}
 }
 
-window.diloraLoadMoreReels=async()=>{const before=$('#reels-list .reel-card').length;await loadReels(false);return $('#reels-list .reel-card').length>before;};
+window.diloraLoadMoreReels=async()=>{if(!reelHasMore)return {hasMore:false};try{await loadReels(false);return {hasMore:reelHasMore};}catch(error){return {hasMore:false,error:true};}};
 
 async function uploadReel(){
  const input=$('#reel-upload-file'),file=input?.files?.[0];if(!file)return;
