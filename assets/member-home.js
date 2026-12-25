@@ -333,12 +333,15 @@ async function exportEditedVideo(){
  finally{if(animation)cancelAnimationFrame(animation);canvasStream?.getTracks().forEach(track=>track.stop());if(voiceElement){voiceElement.pause();voiceElement.removeAttribute('src');}if(voiceUrl)URL.revokeObjectURL(voiceUrl);if(audioContext)audioContext.close().catch(()=>{});if(video){video.pause();video.removeAttribute('src');video.load();}if(sourceUrl)URL.revokeObjectURL(sourceUrl);button.disabled=false;}
 }
 
-async function uploadLargeVideo(file,path,contentType=file.type||'video/mp4'){
+function videoUploadMime(file){const ext=(file.name.split('.').pop()||'').toLowerCase();return file.type==='video/x-m4v'||(!file.type&&ext==='m4v')?'video/mp4':file.type||({mp4:'video/mp4',mov:'video/quicktime',webm:'video/webm'}[ext])||'';}
+function uploadStage(node,stage){if(node)message(node,stage);}
+async function uploadLargeVideo(file,path,contentType=videoUploadMime(file),statusNode=null){
  const {data:{session},error:sessionError}=await supabase.auth.getSession();
  if(sessionError||!session?.access_token)throw sessionError||new Error('Please sign in again before uploading.');
- message($('#reel-upload-trigger')?.disabled?$('#reel-upload-status'):$('#post-status'),'Uploading video…');
+ uploadStage(statusNode,'Uploading video to storage… Please keep this page open.');
  const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType,cacheControl:'3600',upsert:false});
  if(error)throw error;
+ uploadStage(statusNode,'Video uploaded. Preparing to publish…');
 }
 
 function previewPostDraft(){
@@ -371,12 +374,13 @@ async function publishPost(event){
   try{
     let mediaUrl=null,mediaType=null;
     if(file){
+      const mime=file.type.startsWith('image/')?file.type:videoUploadMime(file);
       const allowed=['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];
-      if(!allowed.includes(file.type)) throw new Error('This photo/video format is not supported.');
+      if(!allowed.includes(mime)) throw new Error('This photo/video format is not supported.');
       if(file.size>50*1024*1024) throw new Error('File size must be 50 MB or less.');
       const extension=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'');
       const path=currentUser.id+'/'+crypto.randomUUID()+'.'+extension;
-      if(file.type.startsWith('video/')&&file.size>6*1024*1024){await uploadLargeVideo(file,path);}else{const {error:uploadError}=await supabase.storage.from('post-media').upload(path,file,{contentType:file.type,upsert:false});if(uploadError)throw uploadError;}
+      if(file.type.startsWith('video/')&&file.size>6*1024*1024){await uploadLargeVideo(file,path,mime,$('#post-status'));}else{const {error:uploadError}=await supabase.storage.from('post-media').upload(path,file,{contentType:mime,upsert:false});if(uploadError)throw uploadError;}
       uploadedPaths.push(path);
       const {data}=supabase.storage.from('post-media').getPublicUrl(path);
       mediaUrl=data.publicUrl;mediaType=file.type.startsWith('video/')?'video':'image';
@@ -1210,14 +1214,14 @@ async function uploadReel(){
  const ext=(file.name.split('.').pop()||'').toLowerCase();
  const mime=file.type||(ext==='m4v'?'video/mp4':ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':ext==='mp4'?'video/mp4':'');
  const normalized=mime==='video/x-m4v'?'video/mp4':mime;
- if(!['video/mp4','video/webm','video/quicktime'].includes(normalized)){message($('#reel-upload-status'),'Please choose an MP4, M4V, MOV or WebM video.',true);return;}
- if(file.size>50*1024*1024){message($('#reel-upload-status'),'Reel must be 50 MB or less.',true);return;}
+ if(!['video/mp4','video/webm','video/quicktime'].includes(normalized)){input.value='';message($('#reel-upload-status'),'Please choose an MP4, M4V, MOV or WebM video.',true);return;}
+ if(file.size>50*1024*1024){input.value='';message($('#reel-upload-status'),'Reel must be 50 MB or less.',true);return;}
  const caption=window.prompt('Add a caption for your Reel (optional):')||'';
  const path=currentUser.id+'/'+crypto.randomUUID()+'.'+(ext||'mp4');
  const button=$('#reel-upload-trigger');button.disabled=true;message($('#reel-upload-status'),'Uploading your Reel…');
  let uploaded=false,saved=false;
  try{
-  if(file.size>6*1024*1024)await uploadLargeVideo(file,path,normalized);
+  if(file.size>6*1024*1024)await uploadLargeVideo(file,path,normalized,$('#reel-upload-status'));
   else{const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType:normalized,upsert:false});if(error)throw error;}
   uploaded=true;
   const {data}=supabase.storage.from('post-media').getPublicUrl(path);
