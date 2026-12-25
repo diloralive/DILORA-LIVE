@@ -295,3 +295,49 @@ body.dilora-image-viewer-open{overflow:hidden}
 .reel-record-button.recording span{border-radius:6px;width:22px;height:22px}
 .reel-camera-panel .inline-status{color:#e5e1f2;text-align:center;font-size:12px}
 @media(max-width:420px){.reel-camera-panel{padding:10px}.reel-camera-tools{gap:4px}.reel-camera-tools button{font-size:18px}.reel-camera-tools button span{font-size:9px}.reel-camera-stage{width:min(100%,330px)}}
+
+
+/* Full-screen vertical Reel Creator Studio */
+body.reel-camera-open{overflow:hidden!important}
+.reel-camera-modal{position:fixed!important;inset:0!important;z-index:100500!important;padding:0!important;display:block!important;background:#05050b!important}
+.reel-camera-modal[hidden],.reel-music-page[hidden],.reel-record-review[hidden]{display:none!important}
+.reel-camera-panel.reel-camera-fullscreen{position:relative!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:#05050b!important;display:flex!important;flex-direction:column!important;gap:0!important}
+.reel-camera-head{flex:0 0 52px!important;padding:6px 14px!important;background:#080912!important;z-index:4}
+.reel-camera-head>div{display:grid;gap:2px}
+.reel-camera-stage.reel-camera-stage-full{position:relative!important;flex:1 1 auto!important;width:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;border-radius:0!important;background:#000!important;overflow:hidden!important}
+.reel-camera-stage-full>video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important}
+.reel-camera-effect-rail{position:absolute;z-index:3;right:9px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;max-height:78%;overflow-y:auto;padding:7px 5px;border-radius:22px;background:#090b16a8;backdrop-filter:blur(9px)}
+.reel-camera-effect-rail button{width:54px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1px solid #ffffff36;border-radius:15px;background:#171a2ac9;color:#fff;padding:5px 2px}
+.reel-camera-effect-rail button i{font-style:normal;font-size:20px;line-height:1}
+.reel-camera-effect-rail button span{font-size:9px;line-height:1.1}
+.reel-camera-effect-rail button.active{border:2px solid #ff3d89;background:#c92e72d9}
+.reel-camera-selected-music{position:absolute;left:12px;bottom:14px;max-width:calc(100% - 86px);padding:7px 11px;border-radius:18px;background:#080912bb;color:#fff;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reel-camera-tools-bottom{flex:0 0 auto;display:flex!important;justify-content:space-around!important;gap:6px!important;margin:0!important;padding:10px 8px!important;background:#080912!important}
+.reel-camera-tools-bottom button{flex:1;min-width:0;display:flex!important;flex-direction:column;align-items:center;gap:4px;padding:8px 2px!important;border:1px solid #383a52!important;border-radius:13px!important;background:#1c2032!important;color:#fff!important;font-size:19px!important}
+.reel-camera-tools-bottom button span{font-size:10px!important}
+.reel-camera-bottom{flex:0 0 86px;display:flex!important;justify-content:space-around!important;align-items:center!important;padding:7px 12px!important;background:#080912!important}
+.reel-camera-hint{max-width:34%;font-size:10px;color:#c9c5d8;overflow:hidden;text-overflow:ellipsis}
+.reel-record-button{width:68px!important;height:68px!important;flex:0 0 68px;border:4px solid #fff!important;background:#e73579!important}
+.reel-camera-panel>.inline-status{flex:0 0 auto;margin:0!important;min-height:24px;padding:3px 8px 7px!important;background:#080912!important;font-size:11px!important}
+.reel-music-page,.reel-record-review{position:absolute!important;inset:0!important;z-index:20!important;display:flex!important;flex-direction:column!important;background:#101322!important;color:#fff!important;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)!important;overflow:hidden!important}
+.reel-music-page[hidden],.reel-record-review[hidden]{display:none!important}
+.reel-music-page header,.reel-record-review header{flex:0 0 58px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #34364b}
+.reel-music-page header>div{display:grid;gap:3px}.reel-music-page header small{font-size:11px;color:#bbb8ca}
+.reel-music-page header button,.reel-record-review header button{width:38px;height:38px;border:0;border-radius:50%;background:#252941;color:#fff;font-size:25px}
+.reel-music-search{display:flex;align-items:center;gap:8px;margin:14px 0 9px;padding:10px 13px;border-radius:14px;background:#24283d;color:#fff}
+.reel-music-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#fff;font-size:14px}
+.reel-music-categories{display:flex;gap:7px;overflow-x:auto;padding:3px 0 12px}
+.reel-music-categories button{white-space:nowrap;border:1px solid #484c66;border-radius:18px;padding:8px 12px;background:#24283d;color:#fff;font-size:11px}
+.reel-music-list{flex:1;overflow:auto;min-height:0}
+.reel-music-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px;border-bottom:1px solid #303348}
+.reel-music-track-info{min-width:0;display:grid;gap:4px}.reel-music-track-info b{font-size:12px;overflow-wrap:anywhere}.reel-music-track-info small{font-size:10px;color:#bbb8ca;overflow-wrap:anywhere}
+.reel-music-track-actions{display:flex;flex-direction:column;gap:6px;flex:0 0 auto}
+.reel-music-track-actions button,.reel-music-track-actions a{border:1px solid #ec438a;border-radius:18px;padding:7px 10px;background:#d8327a;color:#fff;text-decoration:none;font-size:10px;text-align:center}
+.reel-music-track-actions a{background:#24283d;border-color:#626782}
+.reel-music-license-note{flex:0 0 auto;margin:8px 0 4px;color:#c4c0d2;font-size:10px;line-height:1.4}
+.reel-record-review video{width:100%;flex:1;min-height:0;max-height:calc(100dvh - 150px);object-fit:contain;background:#000}
+.reel-review-actions{display:flex;gap:10px;padding:14px 0}
+.reel-review-actions button{flex:1;border:1px solid #575c78;border-radius:24px;padding:13px 8px;background:#252941;color:#fff;font-weight:700}
+#reel-review-upload{background:#d8327a;border-color:#f05a9b}
+#reel-review-status{font-size:11px;color:#d8d4e5}
+@media(max-width:420px){.reel-camera-effect-rail{right:5px;gap:6px}.reel-camera-effect-rail button{width:48px;min-height:49px}.reel-camera-effect-rail button i{font-size:18px}.reel-camera-tools-bottom{padding:8px 5px!important}.reel-camera-tools-bottom button span{font-size:9px!important}}
