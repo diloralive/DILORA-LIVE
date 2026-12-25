@@ -105,7 +105,7 @@ let liveStartedAt = 0;
 let liveFeatureChannel = null;
 let liveGiftWallet = {coins:0,received_coins:0};
 let plannerEditingId = null;
-let reelCameraStream=null,reelCameraRecorder=null,reelCameraChunks=[],reelCameraFacing='user',reelCameraFilter='none',reelCameraTimer=3,reelCameraSpeed=1,reelCameraMusic=null,reelCameraCanvasFrame=0,reelCameraCanvas=null,reelCameraAudioContext=null,reelCameraMusicElement=null;
+let reelCameraStream=null,reelCameraRecorder=null,reelCameraChunks=[],reelCameraFacing='user',reelCameraFilter='none',reelCameraTimer=3,reelCameraSpeed=1,reelCameraMusic=null,reelCameraCanvasFrame=0,reelCameraCanvas=null,reelCameraAudioContext=null,reelCameraMusicElement=null,reelCameraMaxTimer=null;
 
 
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
@@ -1336,6 +1336,7 @@ function stopReelCameraStream(){
  if(reelCameraAudioContext){reelCameraAudioContext.close().catch(()=>{});reelCameraAudioContext=null;}
 }
 function closeReelCamera(){
+ clearTimeout(reelCameraMaxTimer);reelCameraMaxTimer=null;
  if(reelCameraRecorder&&reelCameraRecorder.state!=='inactive')reelCameraRecorder.stop();
  stopReelCameraStream();$('#reel-camera-preview').srcObject=null;$('#reel-camera-modal').hidden=true;document.body.classList.remove('reel-camera-open');
 }
@@ -1432,6 +1433,7 @@ async function recordReelFromCamera(){
   reelCameraChunks=[];reelCameraRecorder=new MediaRecorder(canvasStream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:12000000,audioBitsPerSecond:192000});
   reelCameraRecorder.ondataavailable=e=>{if(e.data?.size)reelCameraChunks.push(e.data);};
   reelCameraRecorder.onstop=()=>{
+   clearTimeout(reelCameraMaxTimer);reelCameraMaxTimer=null;
    const blob=new Blob(reelCameraChunks,{type:reelCameraRecorder.mimeType||'video/webm'});
    reelLastRecordedBlob=blob;
    const file=new File([blob],'dilora-reel-'+Date.now()+'.webm',{type:blob.type});
@@ -1444,7 +1446,8 @@ async function recordReelFromCamera(){
    button.disabled=false;button.classList.remove('recording');
   };
   reelCameraRecorder.start(250);button.classList.add('recording');button.innerHTML='<span></span>';
-  message($('#reel-camera-status'),'Recording… tap the red button to finish.');
+  message($('#reel-camera-status'),'Recording… maximum 60 seconds. Tap the red button to finish early.');
+  clearTimeout(reelCameraMaxTimer);reelCameraMaxTimer=setTimeout(()=>{if(reelCameraRecorder&&reelCameraRecorder.state==='recording'){message($('#reel-camera-status'),'60-second limit reached. Preparing your Reel…');reelCameraRecorder.stop();button.classList.remove('recording');}},60000);
   button.disabled=false;
  }catch(error){button.disabled=false;message($('#reel-camera-status'),error.message||'Could not start recording.',true);}
 }
@@ -2180,7 +2183,7 @@ async function init(){
   $('#reel-draft-save').addEventListener('click',saveReelDraft);$('#reel-draft-load').addEventListener('click',loadReelDraft);
   $('#reel-camera-close').addEventListener('click',closeReelCamera);
   $('#reel-camera-gallery').addEventListener('click',()=>{closeReelCamera();$('#reel-upload-file').click();});
-  $('#reel-camera-record').addEventListener('click',()=>{if(reelCameraRecorder&&reelCameraRecorder.state==='recording'){reelCameraRecorder.stop();$('#reel-camera-record').classList.remove('recording');}else recordReelFromCamera();});
+  $('#reel-camera-record').addEventListener('click',()=>{if(reelCameraRecorder&&reelCameraRecorder.state==='recording'){clearTimeout(reelCameraMaxTimer);reelCameraMaxTimer=null;reelCameraRecorder.stop();$('#reel-camera-record').classList.remove('recording');}else recordReelFromCamera();});
   $('#reel-camera-modal').addEventListener('click',event=>{
    const effect=event.target.closest('[data-reel-effect]');if(effect){setReelCameraFilter(effect.dataset.reelEffect);return;}
    const tool=event.target.closest('[data-reel-tool]');if(tool){const kind=tool.dataset.reelTool;if(kind==='flip'){reelCameraFacing=reelCameraFacing==='user'?'environment':'user';startReelCamera();}else showReelCameraOptions(kind);return;}
