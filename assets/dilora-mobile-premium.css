@@ -149,3 +149,43 @@ body.social-page{background:var(--dl-bg)!important;color:var(--dl-text)!importan
 #live-stage.dilora-live-full .live-chat-form{margin:3px 0}
 #live-stage.dilora-live-full .live-chat-form input{background:#17131ecc;color:white;border:1px solid #ffffff55}
 #live-stage.dilora-live-full .live-screen-actions{z-index:7}
+
+
+/* Mobile creator studio and wallet: presentation only; retain live data IDs */
+@media(max-width:760px){
+.social-page #view-studio,.social-page #view-wallet{--dl-surface:#19122e;--dl-card:#251a40;--dl-line:#493365;--dl-muted:#c7b9dc;--dl-gold:#f5c66a;min-width:0;color:#f8f5ff;padding-bottom:24px}
+.social-page #view-studio *,.social-page #view-wallet *{box-sizing:border-box}
+.social-page #view-studio .section-title,.social-page #view-wallet .section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.social-page #view-studio h2,.social-page #view-wallet h2{font-size:24px;line-height:1.2;color:#fff;margin:0 0 6px}
+.social-page #view-studio h3,.social-page #view-wallet h3{font-size:17px;line-height:1.35;color:#fff;margin:0 0 8px}
+.social-page #view-studio p,.social-page #view-wallet p{color:var(--dl-muted);line-height:1.5}
+.social-page #view-studio .studio-panel,.social-page #view-wallet .studio-panel{background:var(--dl-surface);border:1px solid var(--dl-line);border-radius:18px;padding:14px;margin:12px 0;min-width:0;box-shadow:0 8px 22px #09071130}
+.social-page #view-studio .studio-stats,.social-page #view-wallet .studio-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.social-page #view-studio .studio-stat,.social-page #view-wallet .studio-stat{min-width:0;background:var(--dl-card);border:1px solid #493365;border-radius:13px;padding:12px 10px;display:flex;flex-direction:column;gap:5px}
+.social-page #view-studio .studio-stat b,.social-page #view-wallet .studio-stat b{font-size:22px;color:#fff;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.social-page #view-studio .studio-stat small,.social-page #view-wallet .studio-stat small{font-size:11px;color:var(--dl-muted);line-height:1.4}
+.social-page #view-studio .studio-toolbar,.social-page #view-wallet .studio-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.social-page #view-studio .studio-toolbar>div{flex:1 1 100%;display:flex;flex-direction:column;gap:4px}
+.social-page #view-studio .studio-toolbar small{color:var(--dl-muted)}
+.social-page #view-studio button,.social-page #view-wallet button{min-height:44px;max-width:100%;white-space:normal}
+.social-page #view-studio select,.social-page #view-wallet select,.social-page #view-studio input,.social-page #view-wallet input,.social-page #view-studio textarea,.social-page #view-wallet textarea{max-width:100%;min-width:0;background:#251a40;color:#fff;border:1px solid #6c568d;border-radius:10px;padding:10px}
+.social-page #view-studio select option,.social-page #view-wallet select option{background:#251a40;color:#fff}
+.social-page #view-studio .studio-table-wrap,.social-page #view-wallet .studio-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain;border:1px solid var(--dl-line);border-radius:12px;margin:10px 0}
+.social-page #view-studio .studio-table,.social-page #view-wallet .studio-table{width:100%;min-width:480px;border-collapse:collapse;font-size:12px;color:#f8f5ff}
+.social-page #view-studio .studio-table th,.social-page #view-wallet .studio-table th,.social-page #view-studio .studio-table td,.social-page #view-wallet .studio-table td{padding:10px;border-bottom:1px solid var(--dl-line);text-align:left}
+.social-page #view-studio .studio-table th,.social-page #view-wallet .studio-table th{background:#30224c;color:#f5c66a}
+.social-page #view-studio .studio-activity-chart{max-width:100%;overflow-x:auto}
+.social-page #view-studio .studio-chart-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px}
+.social-page #view-studio .growth-grid,.social-page #view-studio .monetization-grid,.social-page #view-studio .planner-columns{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.social-page #view-studio .growth-card{min-width:0;background:var(--dl-card);border:1px solid var(--dl-line);border-radius:14px;padding:12px}
+.social-page #view-studio .growth-form,.social-page #view-studio .planner-form{display:grid;gap:8px}
+.social-page #view-studio .planner-form-actions{display:flex;flex-wrap:wrap;gap:8px}
+.social-page #view-studio .growth-list,.social-page #view-studio .planner-list{min-width:0;overflow-wrap:anywhere}
+.social-page #view-wallet #creator-usd-earnings{background:linear-gradient(145deg,#38265b,#1b1431);border-color:#8a6ac0}
+.social-page #view-wallet #creator-usd-earnings h3{color:#f5c66a}
+.social-page #view-wallet #creator-usd-earning-stats .studio-stat b{color:#f5c66a;font-size:24px}
+.social-page #view-wallet #creator-usd-earning-stats .studio-stat:first-child{grid-column:1/-1}
+.social-page #view-wallet .editor-local-badge{background:#382653;color:#f5c66a;border:1px solid #8a6ac0;border-radius:999px;padding:4px 9px;font-size:11px}
+.social-page #view-wallet .inline-status,.social-page #view-studio .inline-status{overflow-wrap:anywhere}
+.social-page #view-wallet button:focus-visible,.social-page #view-studio button:focus-visible,.social-page #view-wallet select:focus-visible,.social-page #view-studio select:focus-visible{outline:2px solid #f5c66a;outline-offset:2px}
+}
