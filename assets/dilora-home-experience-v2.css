@@ -267,3 +267,31 @@ body.dilora-image-viewer-open{overflow:hidden}
  #mobile-menu-drawer button span,#mobile-menu-drawer a span{color:inherit!important;}
  #mobile-menu-drawer svg,#mobile-menu-drawer svg *{color:#f8f5ff!important;stroke:#f8f5ff!important;}
 }
+
+/* DILORA LIVE Reel camera studio */
+.reel-create-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0 18px;padding:14px;border:1px solid var(--line,#e7e4ef);border-radius:16px;background:var(--surface,#fff)}
+.reel-create-actions>span{font-size:12px;color:var(--muted,#777)}
+.reel-camera-modal{position:fixed;inset:0;z-index:10050;background:rgba(7,7,18,.94);display:grid;place-items:center;padding:12px}
+.reel-camera-modal[hidden]{display:none!important}
+.reel-camera-panel{width:min(100%,520px);max-height:96dvh;overflow:auto;background:#111322;color:#fff;border:1px solid #35364d;border-radius:22px;padding:14px;box-shadow:0 24px 80px #0009}
+.reel-camera-head{display:flex;justify-content:space-between;align-items:center;padding:4px 2px 12px}
+.reel-camera-head>div{display:grid;gap:3px}.reel-camera-head small{color:#b9b6c9;font-size:12px}
+.reel-camera-head button{border:0;background:#292b40;color:#fff;border-radius:50%;width:38px;height:38px;font-size:25px}
+.reel-camera-stage{position:relative;width:min(100%,360px);aspect-ratio:9/16;margin:auto;background:#05050a;border-radius:18px;overflow:hidden}
+.reel-camera-stage video{width:100%;height:100%;object-fit:cover;transform:scaleX(1)}
+.reel-camera-live-label{position:absolute;top:12px;left:12px;background:#e73579;color:#fff;padding:5px 9px;border-radius:20px;font-size:10px;font-weight:800;letter-spacing:.08em}
+.reel-camera-timer{position:absolute;inset:0;display:grid;place-items:center;background:#0005;font-size:76px;font-weight:900;text-shadow:0 3px 18px #000}
+.reel-camera-tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:14px 0}
+.reel-camera-tools button{display:grid;justify-items:center;gap:5px;padding:9px 2px;border:1px solid #383a52;border-radius:12px;background:#202238;color:#fff;font-size:20px}
+.reel-camera-tools button span{font-size:10px;white-space:nowrap}
+.reel-camera-options{padding:10px;margin-bottom:12px;border-radius:12px;background:#202238}
+.reel-camera-option-row{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.reel-camera-option-row button{border:1px solid #555875;background:#30334c;color:#fff;border-radius:20px;padding:8px 12px;font-size:12px}
+.reel-camera-options small,.reel-camera-option-row span{display:block;color:#c4c1d3;font-size:11px;margin-top:8px}
+.reel-camera-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px}
+.reel-camera-bottom>button:not(.reel-record-button){background:#25283d;color:#fff;border:1px solid #454761;border-radius:22px;padding:10px 14px;font-size:12px}
+.reel-record-button{width:64px;height:64px;border-radius:50%;border:4px solid #fff;background:#e73579;display:grid;place-items:center}
+.reel-record-button span{width:25px;height:25px;border-radius:50%;background:#fff}
+.reel-record-button.recording span{border-radius:6px;width:22px;height:22px}
+.reel-camera-panel .inline-status{color:#e5e1f2;text-align:center;font-size:12px}
+@media(max-width:420px){.reel-camera-panel{padding:10px}.reel-camera-tools{gap:4px}.reel-camera-tools button{font-size:18px}.reel-camera-tools button span{font-size:9px}.reel-camera-stage{width:min(100%,330px)}}
