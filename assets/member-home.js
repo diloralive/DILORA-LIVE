@@ -1349,6 +1349,10 @@ async function recordReelFromCamera(){
  const video=$('#reel-camera-preview');reelCameraCanvas=document.createElement('canvas');reelCameraCanvas.width=720;reelCameraCanvas.height=1280;
  const canvasStream=reelCameraCanvas.captureStream(30);reelCameraCanvasFrame=requestAnimationFrame(drawReelCameraFrame);
  reelCameraStream.getAudioTracks().forEach(track=>canvasStream.addTrack(track));
+ if(reelCameraMusic){
+  try{reelCameraAudioContext=new AudioContext();await reelCameraAudioContext.resume();reelCameraMusicElement=new Audio(URL.createObjectURL(reelCameraMusic));reelCameraMusicElement.loop=true;const musicSource=reelCameraAudioContext.createMediaElementSource(reelCameraMusicElement);const musicOut=reelCameraAudioContext.createMediaStreamDestination();musicSource.connect(musicOut);musicOut.stream.getAudioTracks().forEach(track=>canvasStream.addTrack(track));await reelCameraMusicElement.play();}
+  catch(error){message($('#reel-camera-status'),'Music could not be mixed on this device; video will record without it.',true);}
+ }
  const type=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
  reelCameraChunks=[];reelCameraRecorder=new MediaRecorder(canvasStream,type?{mimeType:type}:undefined);
  reelCameraRecorder.ondataavailable=e=>{if(e.data?.size)reelCameraChunks.push(e.data);};
@@ -1356,7 +1360,7 @@ async function recordReelFromCamera(){
   const blob=new Blob(reelCameraChunks,{type:reelCameraRecorder.mimeType||'video/webm'});
   const file=new File([blob],'dilora-reel-'+Date.now()+'.webm',{type:blob.type});
   const input=$('#reel-upload-file');const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;
-  stopReelCameraStream();canvasStream.getTracks().forEach(t=>t.stop());$('#reel-camera-preview').srcObject=null;
+  stopReelCameraStream();canvasStream.getTracks().forEach(t=>t.stop());if(reelCameraMusicElement){reelCameraMusicElement.pause();reelCameraMusicElement.src='';reelCameraMusicElement=null;}$('#reel-camera-preview').srcObject=null;
   $('#reel-camera-modal').hidden=true;document.body.classList.remove('reel-camera-open');
   message($('#reel-upload-status'),'Your camera video is ready. Add a caption and publish when you are ready.');
   uploadReel();button.disabled=false;
