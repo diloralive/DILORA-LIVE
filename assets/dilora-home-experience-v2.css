@@ -341,3 +341,9 @@ body.reel-camera-open{overflow:hidden!important}
 #reel-review-upload{background:#d8327a;border-color:#f05a9b}
 #reel-review-status{font-size:11px;color:#d8d4e5}
 @media(max-width:420px){.reel-camera-effect-rail{right:5px;gap:6px}.reel-camera-effect-rail button{width:48px;min-height:49px}.reel-camera-effect-rail button i{font-size:18px}.reel-camera-tools-bottom{padding:8px 5px!important}.reel-camera-tools-bottom button span{font-size:9px!important}}
+
+
+.reel-camera-options{flex:0 0 auto;position:relative;z-index:5;margin:0!important;padding:8px 10px!important;background:#181c2c!important;border-radius:0!important}
+.reel-camera-option-row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.reel-camera-option-row button{background:#30364d;color:#fff;border:1px solid #656b87;border-radius:20px;padding:8px 13px;font-size:12px}
+.reel-music-choose-file{align-self:flex-start;margin:2px 0 10px;border:1px solid #ec438a;border-radius:18px;padding:9px 13px;background:#d8327a;color:#fff;font-size:11px}
