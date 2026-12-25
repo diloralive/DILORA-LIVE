@@ -1518,7 +1518,7 @@ async function createGalleryReelClip(){
   if(!blob.size)throw new Error('Trimmed video is empty. Please try again.');
   const trimmed=new File([blob],'dilora-reel-'+Date.now()+'.webm',{type:blob.type});
   const transfer=new DataTransfer();transfer.items.add(trimmed);$('#reel-upload-file').files=transfer.files;
-  closeGalleryReelCrop();message($('#reel-upload-status'),'60-second Reel clip ready. Tap Upload Reel to publish.');
+  closeGalleryReelCrop();message($('#reel-upload-status'),'60-second Reel clip ready. Starting upload…');await uploadReel();
  }catch(error){
   if(timer)clearTimeout(timer);if(stream)stream.getTracks().forEach(t=>t.stop());
   message($('#reel-gallery-status'),error.message||'Could not prepare this Reel.',true);
