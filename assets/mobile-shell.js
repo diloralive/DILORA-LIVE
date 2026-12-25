@@ -16,7 +16,7 @@
 
   function showDrawer(open) {
     if (!drawer || !backdrop) return;
-    $('[data-mobile-menu]').forEach(button => button.setAttribute('aria-expanded', String(open)));
+    $$('[data-mobile-menu]').forEach(button => button.setAttribute('aria-expanded', String(open)));
     drawer.hidden = !open;
     backdrop.hidden = !open;
     document.body.classList.toggle('mobile-menu-open', open);
