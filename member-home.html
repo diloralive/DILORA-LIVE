@@ -6,13 +6,13 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/styles.css?v=41">
 <link rel="stylesheet" href="assets/dilora-mobile-premium.css?v=5">
 <script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=101"></script>
-<link rel="stylesheet" href="assets/dilora-home-compact.css?v=1">\n</head>
+<link rel="stylesheet" href="assets/dilora-home-compact.css?v=1">\n<link rel="stylesheet" href="assets/dilora-home-premium3.css?v=1">\n</head>
 <body class="social-page">
 <header class="social-header">
   <a class="brand" href="index.html"><img class="brand-logo" src="assets/dilora-logo.svg" alt="DILORA LIVE"><span class="brand-name">DILORA <b>LIVE</b></span></a>
   <button class="mobile-more-toggle" type="button" data-mobile-menu aria-label="Open menu">☰</button>
   <div class="social-search"><span>⌕</span><input id="creator-search" type="search" placeholder="Search creators or usernames" aria-label="Search creators"></div>
-  <div class="social-head-actions"><span id="header-username" class="header-username">@member</span><button id="member-logout" class="logout-button" type="button">Log out</button></div>
+  <div class="social-head-actions"><button type="button" class="home-head-icon" data-home-shortcut="notifications" aria-label="Notifications">♧<b id="home-notification-count" hidden>0</b></button><button type="button" class="home-head-icon" data-home-shortcut="messages" aria-label="Messages">✉<b id="home-message-count" hidden>0</b></button><span id="header-username" class="header-username">@member</span><button id="member-logout" class="logout-button" type="button">Log out</button></div>
 </header>
 <main class="social-layout">
   <aside class="social-sidebar">
@@ -44,7 +44,7 @@
       <button id="stories-load-more" class="button button-small" type="button" hidden>Load more stories</button>
       <section class="story-highlights-section" id="feed-highlights" ><div class="section-title"><div><h3>Story Highlights</h3><p>Save your favourite stories into collections so you can revisit them later.</p></div><button id="story-highlights-refresh" class="button button-small" type="button">Refresh</button></div><div id="story-highlights-list" class="story-highlights-list"><span class="editor-help">Loading your highlights…</span></div></section>
       <form id="post-form" class="composer">
-        <div class="composer-top"><div class="profile-avatar small" id="composer-avatar">D</div><textarea id="post-content" maxlength="2000" placeholder="What would you like to share?" aria-label="Write a post"></textarea></div>
+        <div class="composer-top"><div class="profile-avatar small" id="composer-avatar">D</div><textarea id="post-content" maxlength="2000" placeholder="What’s on your mind?" aria-label="Write a post"></textarea></div>
         <section class="caption-assistant" id="caption-assistant" hidden>
           <div class="subtitle-studio-title"><strong>✨ Creator Caption Assistant</strong><span>Caption ideas for your post</span></div>
           <div class="caption-assistant-actions"><select id="caption-tone"><option value="engaging">Engaging</option><option value="inspiring">Inspirational</option><option value="fun">Fun &amp; friendly</option><option value="professional">Professional</option><option value="short">Short &amp; catchy</option></select><button type="button" class="button button-small" id="caption-generate">Generate ideas</button></div>
@@ -417,6 +417,12 @@ document.addEventListener('DOMContentLoaded',()=>{
  const toggle=document.getElementById('caption-toggle'),panel=document.getElementById('caption-assistant');
  if(!toggle||!panel)return;
  toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));panel.hidden=!open;});
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ document.querySelectorAll('[data-home-shortcut]').forEach(button=>button.addEventListener('click',()=>{const target=document.querySelector('.social-nav-item[data-view="'+button.dataset.homeShortcut+'"]');if(target)target.click();}));
+ [['notification-unread-badge','home-notification-count'],['message-unread-badge','home-message-count']].forEach(([sourceId,targetId])=>{const source=document.getElementById(sourceId),target=document.getElementById(targetId);if(!source||!target)return;const sync=()=>{target.textContent=source.textContent;target.hidden=source.hidden||source.textContent.trim()==='0';};new MutationObserver(sync).observe(source,{attributes:true,childList:true,characterData:true,subtree:true});sync();});
 });
 </script>
 </body></html>
