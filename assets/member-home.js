@@ -2149,14 +2149,21 @@ async function init(){
   $('#reel-camera-open').addEventListener('click',openReelCamera);
   $('#reel-camera-close').addEventListener('click',closeReelCamera);
   $('#reel-camera-gallery').addEventListener('click',()=>{closeReelCamera();$('#reel-upload-file').click();});
-  $('#reel-camera-switch').addEventListener('click',async()=>{reelCameraFacing=reelCameraFacing==='user'?'environment':'user';await startReelCamera();});
   $('#reel-camera-record').addEventListener('click',()=>{if(reelCameraRecorder&&reelCameraRecorder.state==='recording'){reelCameraRecorder.stop();$('#reel-camera-record').classList.remove('recording');}else recordReelFromCamera();});
   $('#reel-camera-modal').addEventListener('click',event=>{
+   const effect=event.target.closest('[data-reel-effect]');if(effect){setReelCameraFilter(effect.dataset.reelEffect);return;}
    const tool=event.target.closest('[data-reel-tool]');if(tool){const kind=tool.dataset.reelTool;if(kind==='flip'){reelCameraFacing=reelCameraFacing==='user'?'environment':'user';startReelCamera();}else showReelCameraOptions(kind);return;}
-   const option=event.target.closest('[data-reel-option]');if(option){const kind=option.dataset.reelKind,value=option.dataset.reelOption;if(kind==='effects'||kind==='beauty')setReelCameraFilter(value);if(kind==='timer')reelCameraTimer=Number(value);if(kind==='speed'){reelCameraSpeed=Number(value);$('#reel-camera-preview').playbackRate=reelCameraSpeed;}return;}
-   if(event.target.closest('[data-reel-music-pick]')){$('#reel-camera-music-file').click();}
+   const option=event.target.closest('[data-reel-option]');if(option){const kind=option.dataset.reelKind,value=option.dataset.reelOption;if(kind==='timer')reelCameraTimer=Number(value);if(kind==='speed'){reelCameraSpeed=Number(value);$('#reel-camera-preview').playbackRate=reelCameraSpeed;}return;}
+   const use=event.target.closest('[data-music-use]');if(use){useReelMusic(Number(use.dataset.musicUse));return;}
+   const category=event.target.closest('[data-music-query]');if(category){searchReelMusic(category.dataset.musicQuery);$('#reel-music-search').value=category.dataset.musicQuery;return;}
   });
-  $('#reel-camera-music-file').addEventListener('change',event=>{reelCameraMusic=event.target.files?.[0]||null;showReelCameraOptions('music');message($('#reel-camera-status'),reelCameraMusic?'Music selected. It will be available in the editor after recording.':'No music selected.');});
+  $('#reel-music-back').addEventListener('click',closeReelMusicPage);
+  $('#reel-music-search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchReelMusic(event.currentTarget.value.trim()||'instrumental music');}});
+  $('#reel-review-retake').addEventListener('click',async()=>{$('#reel-record-review').hidden=true;$('#reel-camera-effect-rail').hidden=false;$('#reel-camera-tools-bottom').hidden=false;$('#reel-camera-preview').srcObject=null;await startReelCamera();});
+  $('#reel-review-close').addEventListener('click',()=>{$('#reel-record-review').hidden=true;closeReelCamera();});
+  $('#reel-review-upload').addEventListener('click',async()=>{$('#reel-review-upload').disabled=true;$('#reel-review-status').textContent='Uploading your Reel…';closeReelCamera();await uploadReel();$('#reel-review-upload').disabled=false;});
+  $('#reel-camera-music-file').addEventListener('change',event=>{reelCameraMusic=event.target.files?.[0]||null;closeReelMusicPage();if(reelCameraMusic){$('#reel-camera-selected-music').textContent='♫ '+reelCameraMusic.name;$('#reel-camera-selected-music').hidden=false;$('#reel-camera-music-hint').textContent='♫ '+reelCameraMusic.name.slice(0,30);}message($('#reel-camera-status'),reelCameraMusic?'Music selected. It will play while you record.':'No music selected.');});
+
   $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
   $('#reel-upload-file').addEventListener('change',uploadReel);
   $('#stories-load-more').addEventListener('click',()=>loadStories(false));
