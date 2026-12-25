@@ -412,4 +412,11 @@
 <link rel="stylesheet" href="assets/dilora-groups-menu.css?v=1">
 <script src="assets/mobile-shell.js?v=8" defer></script>
 <script src="assets/dilora-profile-live.js?v=1" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const toggle=document.getElementById('caption-toggle'),panel=document.getElementById('caption-assistant');
+ if(!toggle||!panel)return;
+ toggle.addEventListener('click',()=>{const open=toggle.getAttribute('aria-expanded')!=='true';toggle.setAttribute('aria-expanded',String(open));panel.hidden=!open;});
+});
+</script>
 </body></html>
