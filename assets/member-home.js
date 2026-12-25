@@ -106,6 +106,7 @@ let liveFeatureChannel = null;
 let liveGiftWallet = {coins:0,received_coins:0};
 let plannerEditingId = null;
 let reelCameraStream=null,reelCameraRecorder=null,reelCameraChunks=[],reelCameraFacing='user',reelCameraFilter='none',reelCameraTimer=3,reelCameraSpeed=1,reelCameraMusic=null,reelCameraCanvasFrame=0,reelCameraCanvas=null,reelCameraAudioContext=null,reelCameraMusicElement=null,reelCameraMaxTimer=null;
+let reelGallerySourceFile=null,reelGalleryVideo=null,reelGalleryObjectUrl='',reelGalleryDuration=0,reelGalleryStart=0,reelGalleryEnd=60;
 
 
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
@@ -1451,6 +1452,79 @@ async function recordReelFromCamera(){
   button.disabled=false;
  }catch(error){button.disabled=false;message($('#reel-camera-status'),error.message||'Could not start recording.',true);}
 }
+
+function closeGalleryReelCrop(){
+ const modal=$('#reel-gallery-crop');if(modal)modal.hidden=true;
+ if(reelGalleryVideo){reelGalleryVideo.pause();reelGalleryVideo.removeAttribute('src');reelGalleryVideo.load();reelGalleryVideo=null;}
+ if(reelGalleryObjectUrl){URL.revokeObjectURL(reelGalleryObjectUrl);reelGalleryObjectUrl='';}
+}
+function updateGalleryReelRange(){
+ const start=$('#reel-gallery-start'),end=$('#reel-gallery-end');
+ if(!start||!end)return;
+ reelGalleryStart=Math.max(0,Math.min(Number(start.value)||0,Math.max(0,reelGalleryDuration-1)));
+ reelGalleryEnd=Math.max(reelGalleryStart+1,Math.min(Number(end.value)||1,reelGalleryDuration,reelGalleryStart+60));
+ end.value=String(reelGalleryEnd);
+ $('#reel-gallery-start-label').textContent=reelGalleryStart+'s';
+ $('#reel-gallery-end-label').textContent=reelGalleryEnd+'s';
+ $('#reel-gallery-selected-duration').textContent=(reelGalleryEnd-reelGalleryStart)+' / 60 sec';
+ if(reelGalleryVideo&&Math.abs(reelGalleryVideo.currentTime-reelGalleryStart)>1)reelGalleryVideo.currentTime=reelGalleryStart;
+}
+function openGalleryReelCrop(){
+ const file=$('#reel-upload-file')?.files?.[0];if(!file)return;
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ const allowed=['mp4','m4v','mov','webm'];
+ if(!allowed.includes(ext)){message($('#reel-upload-status'),'Choose an MP4, M4V, MOV or WebM video.',true);return;}
+ reelGallerySourceFile=file;
+ if(reelGalleryObjectUrl)URL.revokeObjectURL(reelGalleryObjectUrl);
+ reelGalleryObjectUrl=URL.createObjectURL(file);
+ reelGalleryVideo=$('#reel-gallery-preview');reelGalleryVideo.src=reelGalleryObjectUrl;
+ reelGalleryVideo.onloadedmetadata=()=>{
+  reelGalleryDuration=Math.max(1,Math.floor(reelGalleryVideo.duration||1));
+  reelGalleryStart=0;reelGalleryEnd=Math.min(60,reelGalleryDuration);
+  const a=$('#reel-gallery-start'),b=$('#reel-gallery-end');
+  a.max=String(Math.max(0,reelGalleryDuration-1));a.value='0';
+  b.max=String(reelGalleryDuration);b.value=String(reelGalleryEnd);
+  $('#reel-gallery-duration').textContent='Video length: '+Math.floor(reelGalleryDuration/60)+'m '+(reelGalleryDuration%60)+'s';
+  $('#reel-gallery-crop').hidden=false;updateGalleryReelRange();
+ };
+ reelGalleryVideo.onerror=()=>message($('#reel-upload-status'),'This video format cannot be previewed on this device.',true);
+}
+async function createGalleryReelClip(){
+ const video=reelGalleryVideo,file=reelGallerySourceFile,button=$('#reel-gallery-use');
+ if(!video||!file)return;
+ if(!video.captureStream&&!video.mozCaptureStream){message($('#reel-gallery-status'),'Video trimming is not supported by this device. Try another MP4/WebM video.',true);return;}
+ const duration=Math.min(60,reelGalleryEnd-reelGalleryStart);
+ if(duration<1){message($('#reel-gallery-status'),'Select at least 1 second.',true);return;}
+ button.disabled=true;message($('#reel-gallery-status'),'Preparing your '+duration+'-second Reel…');
+ let stream=null,recorder=null,timer=null;
+ try{
+  const capture=video.captureStream?video.captureStream.bind(video):video.mozCaptureStream.bind(video);
+  stream=capture();
+  const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  if(!mime)throw new Error('Video trimming is not supported by this browser.');
+  const chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});
+  const stopped=new Promise((resolve,reject)=>{
+   recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
+   recorder.onerror=()=>reject(new Error('Could not trim this video.'));
+   recorder.onstop=()=>resolve();
+  });
+  video.pause();video.currentTime=reelGalleryStart;
+  await new Promise((resolve,reject)=>{const done=()=>{video.removeEventListener('seeked',done);resolve();};video.addEventListener('seeked',done,{once:true});setTimeout(()=>reject(new Error('Could not seek to selected start point.')),5000);});
+  recorder.start(200);await video.play();
+  timer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop();video.pause();},duration*1000);
+  await stopped;clearTimeout(timer);
+  stream.getTracks().forEach(t=>t.stop());
+  const blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'});
+  if(!blob.size)throw new Error('Trimmed video is empty. Please try again.');
+  const trimmed=new File([blob],'dilora-reel-'+Date.now()+'.webm',{type:blob.type});
+  const transfer=new DataTransfer();transfer.items.add(trimmed);$('#reel-upload-file').files=transfer.files;
+  closeGalleryReelCrop();message($('#reel-upload-status'),'60-second Reel clip ready. Tap Upload Reel to publish.');
+ }catch(error){
+  if(timer)clearTimeout(timer);if(stream)stream.getTracks().forEach(t=>t.stop());
+  message($('#reel-gallery-status'),error.message||'Could not prepare this Reel.',true);
+ }finally{button.disabled=false;}
+}
+
 async function uploadReel(){
  const input=$('#reel-upload-file'),file=input?.files?.[0];if(!file)return;
  const ext=(file.name.split('.').pop()||'').toLowerCase();
@@ -2203,7 +2277,11 @@ async function init(){
 
   $('#reel-upload-trigger').addEventListener('click',()=>{message($('#reel-upload-status'),'');$('#reel-upload-file').click();});
   $('#reel-upload-file').addEventListener('click',()=>message($('#reel-upload-status'),''));
-  $('#reel-upload-file').addEventListener('change',uploadReel);
+  $('#reel-upload-file').addEventListener('change',openGalleryReelCrop);
+  $('#reel-gallery-cancel').addEventListener('click',()=>{closeGalleryReelCrop();$('#reel-upload-file').value='';});
+  $('#reel-gallery-use').addEventListener('click',createGalleryReelClip);
+  $('#reel-gallery-start').addEventListener('input',updateGalleryReelRange);
+  $('#reel-gallery-end').addEventListener('input',updateGalleryReelRange);
   $('#stories-load-more').addEventListener('click',()=>loadStories(false));
   $('#story-highlights-refresh').addEventListener('click',loadStoryHighlights);
   $('#story-highlights-list').addEventListener('click',event=>{const button=event.target.closest('[data-story-highlight]');if(button)openStoryHighlight(button.dataset.storyHighlight);});
