@@ -11,6 +11,8 @@
   let touchStartX = 0;
   let reelNavigationBusy = false;
   let reelOpener = null;
+  let reelAutoOpen = false;
+  let reelOpenedForView = false;
 
   function showDrawer(open) {
     if (!drawer || !backdrop) return;
@@ -25,6 +27,7 @@
       button.classList.toggle('active', button.dataset.mobileView === view);
     });
     showDrawer(false);
+    if(view==='reels' && matchMedia('(max-width: 800px)').matches){reelAutoOpen=true;reelOpenedForView=false;requestAnimationFrame(()=>{if(reelAutoOpen&&getReels().length){reelOpenedForView=true;openReel(0);}});} else {reelAutoOpen=false;reelOpenedForView=false;if(player&&!player.hidden)closeReel();}
     if (view === 'feed') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function openWallet() { navigate('wallet'); }
@@ -33,6 +36,8 @@
     return $$('#reels-list .reel-card').map(card => ({
       src: $('video', card)?.currentSrc || $('video', card)?.src,
       caption: $('p', card)?.textContent || '',
+      author: $('b', card)?.textContent || 'DILORA Member',
+      handle: $('small', card)?.textContent || '',
       poster: $('video', card)?.poster || ''
     })).filter(item => item.src);
   }
@@ -45,7 +50,13 @@
     $$('#reels-list .reel-card video').forEach(video => { video.pause(); video.removeAttribute('autoplay'); });
     playerVideo.src = reel.src;
     playerVideo.poster = reel.poster;
-    $('#reel-player-caption').textContent = reel.caption;
+    const caption=$('#reel-player-caption');
+    caption.replaceChildren();
+    const author=document.createElement('strong');author.textContent=reel.author;
+    const handle=document.createElement('small');handle.textContent=reel.handle;
+    const description=document.createElement('p');description.textContent=reel.caption;
+    caption.append(author,handle,description);
+    const counter=player.querySelector('.dilora-reel-counter');if(counter)counter.textContent=(reelIndex+1)+' / '+reelSources.length;
     player.hidden = false;
     document.body.classList.add('reel-playing');
     player.setAttribute('aria-label', 'Playing reel ' + (reelIndex + 1) + ' of ' + reelSources.length);
@@ -61,6 +72,8 @@
     playerVideo.load();
     player.hidden = true;
     document.body.classList.remove('reel-playing');
+    reelAutoOpen=false;
+    if(!$('#view-reels')?.hidden && matchMedia('(max-width: 800px)').matches) navigate('feed');
     if (reelOpener?.isConnected) reelOpener.focus();
     reelOpener = null;
   }
@@ -86,6 +99,7 @@
     if (event.target.closest('[data-mobile-logout]')) { showDrawer(false); $('#member-logout')?.click(); return; }
     const reelTrigger = event.target.closest('#reels-list .reel-card video, #reels-list .reel-card .reel-open-fullscreen');
     if (reelTrigger) {
+      reelAutoOpen=false;
       event.preventDefault();
       const card = reelTrigger.closest('.reel-card');
       reelOpener = $('video', card);
@@ -138,7 +152,11 @@
       video.setAttribute('aria-label', 'Tap to open this real video full screen');
       video.setAttribute('playsinline', '');
     });
+   
+    if(reelAutoOpen&&!reelOpenedForView&&getReels().length){reelOpenedForView=true;openReel(0);}
   }).observe(reels, { childList: true, subtree: true });
+  if(player&&!player.querySelector('.dilora-reel-counter')){const counter=document.createElement('span');counter.className='dilora-reel-counter';counter.setAttribute('aria-live','polite');player.append(counter);}
+  playerVideo?.addEventListener('ended',()=>{playerVideo.currentTime=0;playerVideo.play().catch(()=>{});});
 
   function pauseAllMemberVideos() {
     $$('#reels-list .reel-card video').forEach(video => video.pause());
