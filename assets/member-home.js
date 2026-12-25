@@ -339,8 +339,24 @@ async function uploadLargeVideo(file,path,contentType=videoUploadMime(file),stat
  const {data:{session},error:sessionError}=await supabase.auth.getSession();
  if(sessionError||!session?.access_token)throw sessionError||new Error('Please sign in again before uploading.');
  uploadStage(statusNode,'Uploading video to storage… Please keep this page open.');
- const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType,cacheControl:'3600',upsert:false});
- if(error)throw error;
+ const token=session.access_token;
+ await new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest();
+  const url='https://trxwzrdwessbcqfujswm.supabase.co/storage/v1/object/post-media/'+path.split('/').map(encodeURIComponent).join('/');
+  xhr.open('POST',url,true);
+  xhr.setRequestHeader('Authorization','Bearer '+token);
+  xhr.setRequestHeader('apikey','sb_publishable_foBb5oAjTpr3vL2nfzwoiw_HOnsYCNa');
+  xhr.setRequestHeader('Content-Type',contentType);
+  xhr.setRequestHeader('Cache-Control','max-age=3600');
+  xhr.setRequestHeader('x-upsert','false');
+  xhr.upload.onprogress=e=>{if(e.lengthComputable)uploadStage(statusNode,'Uploading video… '+Math.round(e.loaded/e.total*100)+'%');};
+  xhr.onload=()=>{if(xhr.status>=200&&xhr.status<300){resolve();return;}let detail='';try{const data=JSON.parse(xhr.responseText);detail=data.message||data.error||'';}catch{}reject(new Error(detail||'Video upload failed (HTTP '+xhr.status+'). Please try again.'));};
+  xhr.onerror=()=>reject(new Error('Network interrupted. Please try uploading again.'));
+  xhr.onabort=()=>reject(new Error('Upload was interrupted.'));
+  xhr.ontimeout=()=>reject(new Error('Upload timed out. Please try again.'));
+  xhr.timeout=180000;
+  xhr.send(file);
+ });
  uploadStage(statusNode,'Video uploaded. Preparing to publish…');
 }
 
@@ -380,7 +396,7 @@ async function publishPost(event){
       if(file.size>50*1024*1024) throw new Error('File size must be 50 MB or less.');
       const extension=(file.name.split('.').pop()||'file').toLowerCase().replace(/[^a-z0-9]/g,'');
       const path=currentUser.id+'/'+crypto.randomUUID()+'.'+extension;
-      if(file.type.startsWith('video/')&&file.size>6*1024*1024){await uploadLargeVideo(file,path,mime,$('#post-status'));}else{const {error:uploadError}=await supabase.storage.from('post-media').upload(path,file,{contentType:mime,upsert:false});if(uploadError)throw uploadError;}
+      if(mime.startsWith('video/')){await uploadLargeVideo(file,path,mime,$('#post-status'));}else{const {error:uploadError}=await supabase.storage.from('post-media').upload(path,file,{contentType:mime,upsert:false});if(uploadError)throw uploadError;}
       uploadedPaths.push(path);
       const {data}=supabase.storage.from('post-media').getPublicUrl(path);
       mediaUrl=data.publicUrl;mediaType=file.type.startsWith('video/')?'video':'image';
@@ -1221,8 +1237,7 @@ async function uploadReel(){
  const button=$('#reel-upload-trigger');button.disabled=true;message($('#reel-upload-status'),'Uploading your Reel…');
  let uploaded=false,saved=false;
  try{
-  if(file.size>6*1024*1024)await uploadLargeVideo(file,path,normalized,$('#reel-upload-status'));
-  else{const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType:normalized,upsert:false});if(error)throw error;}
+  await uploadLargeVideo(file,path,normalized,$('#reel-upload-status'));
   uploaded=true;
   const {data}=supabase.storage.from('post-media').getPublicUrl(path);
   const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:caption.trim(),media_url:data.publicUrl,media_type:'video'});
