@@ -1,0 +1,49 @@
+/* DILORA Home compact mobile layout; scoped to feed */
+@media(max-width:760px){
+.social-page .social-header{display:flex!important;align-items:center!important;gap:8px!important;padding:8px 12px!important;min-height:58px!important;height:auto!important}
+.social-page .social-header .brand{flex:0 1 auto!important;min-width:0!important;gap:6px!important}
+.social-page .social-header .brand-logo{width:38px!important;height:38px!important}
+.social-page .social-header .brand-name{font-size:13px!important;white-space:nowrap!important}
+.social-page .social-header .mobile-more-toggle{width:40px!important;height:40px!important;flex:none!important}
+.social-page .social-header .social-search{flex:1 1 auto!important;min-width:40px!important;display:flex!important;align-items:center!important;padding:0 9px!important;overflow:hidden!important}
+.social-page .social-header .social-search input{min-width:0!important;width:100%!important;font-size:13px!important}
+.social-page .social-header .social-head-actions{flex:none!important}
+.social-page .social-header .logout-button{padding:8px!important;font-size:12px!important;white-space:nowrap!important}
+.social-page #view-feed{padding-top:4px!important}
+.social-page #view-feed .section-title{margin:8px 0 10px!important;gap:8px!important}
+.social-page #view-feed .section-title h2{font-size:24px!important;margin:0!important}
+.social-page #view-feed .section-title p{font-size:13px!important;margin:3px 0 0!important}
+.social-page #view-feed .section-title .button{padding:8px 12px!important;min-height:38px!important}
+.social-page #view-feed .stories-strip{display:flex!important;overflow-x:auto!important;gap:8px!important;align-items:stretch!important;margin:0 -8px 8px!important;padding:4px 8px 10px!important;scrollbar-width:thin}
+.social-page #view-feed .story-own{flex:0 0 82px!important;min-height:108px!important;gap:5px!important}
+.social-page #view-feed .story-own>span{width:36px!important;height:36px!important}
+.social-page #view-feed .story-coming{flex:0 0 auto!important;min-height:108px!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0 8px!important;background:transparent!important;border:0!important}
+.social-page #view-feed .story-highlights-section{padding:10px 12px!important;margin:8px 0!important;border-radius:14px!important}
+.social-page #view-feed .story-highlights-section .section-title{margin:0 0 6px!important}
+.social-page #view-feed .story-highlights-section h3{font-size:16px!important;margin:0!important}
+.social-page #view-feed .story-highlights-section p{font-size:12px!important;line-height:1.35!important}
+.social-page #view-feed .story-highlights-list{padding:8px!important;min-height:0!important}
+.social-page #view-feed .composer{padding:12px!important;margin:12px 0!important}
+.social-page #view-feed .composer-top{align-items:center!important;gap:9px!important}
+.social-page #view-feed .composer-top textarea{min-height:44px!important;height:44px;resize:vertical!important;border-radius:22px!important;padding:11px 14px!important;font-size:14px!important;background:#241a39!important;color:#fff!important}
+.social-page #view-feed .composer-top textarea:focus{height:84px!important;border-radius:12px!important}
+.social-page #view-feed .caption-assistant[hidden]{display:none!important}
+.social-page #view-feed .caption-assistant{margin:8px 0!important;padding:10px!important}
+.social-page #view-feed #caption-toggle{margin-top:8px!important;min-height:38px!important;color:#e2c9ff!important}
+.social-page #view-feed .post-review-actions{margin:6px 0!important}
+.social-page #view-feed .composer-bottom{display:flex!important;align-items:center!important;gap:8px!important;padding-top:8px!important}
+.social-page #view-feed .composer-bottom .composer-hint{display:none!important}
+.social-page #view-feed .composer-bottom .upload-label{flex:1!important;min-height:42px!important;display:flex!important;align-items:center!important;font-size:14px!important}
+.social-page #view-feed .composer-bottom .button{min-height:42px!important;padding:8px 13px!important}
+.social-page #view-feed .feed-list{gap:12px!important}
+.social-page #view-feed .feed-list .post-card{padding:12px!important;margin:0!important;border-radius:16px!important}
+.social-page #view-feed .post-author{gap:8px!important}
+.social-page #view-feed .post-author small,.social-page #view-feed .post-author time{font-size:12px!important;color:#b9acd1!important}
+.social-page #view-feed .post-actions{display:flex!important;flex-wrap:wrap!important;gap:3px!important;justify-content:space-between!important}
+.social-page #view-feed .post-actions button{min-height:42px!important;padding:6px 4px!important;font-size:12px!important;white-space:nowrap!important}
+.social-page #view-feed .comment-form{gap:8px!important}
+.social-page #view-feed .comment-form input{min-width:0!important;flex:1!important}
+.social-page #view-feed .feed-list .post-media{max-height:65vh!important;object-fit:contain!important}
+.social-page .dilora-mobile-bottom-nav{padding-bottom:env(safe-area-inset-bottom,0px)}
+}
+@media(max-width:380px){.social-page .social-header .brand-name{font-size:11px!important}.social-page .social-header .logout-button{font-size:11px!important;padding:6px!important}.social-page #view-feed .post-actions button{font-size:11px!important}}
