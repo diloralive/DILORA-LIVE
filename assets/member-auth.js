@@ -8,7 +8,7 @@ const supabase = createClient(
 
 // Keep the existing device session across app restarts; only sign out explicitly.
 const { data: existingSession } = await supabase.auth.getSession();
-if (existingSession.session && /(?:^|\\/)member\\.html$/.test(location.pathname)) {
+if (existingSession.session && location.pathname.endsWith('/member.html')) {
   location.replace('member-home.html');
 }
 
