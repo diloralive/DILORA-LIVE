@@ -15,3 +15,12 @@
  body.social-page{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))!important}
  #mobile-menu-drawer{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))!important}
 }
+
+/* Five evenly spaced destinations; Home stays centered and emphasized. */
+@media(max-width:760px){
+ .mobile-app-nav{justify-content:space-between!important}
+ .mobile-app-nav [data-mobile-view]{flex:1 1 20%!important;width:20%!important;margin:0!important}
+ .mobile-app-nav [data-mobile-view="feed"]{position:relative!important;left:auto!important;top:auto!important;transform:translateY(-7px)!important;flex:1 1 20%!important;width:20%!important;height:62px!important;max-width:68px!important;border-radius:20px!important}
+ .mobile-app-nav [data-mobile-view="reels"],.mobile-app-nav [data-mobile-view="live"],.mobile-app-nav [data-mobile-view="marketplace"],.mobile-app-nav [data-mobile-view="profile"]{margin:0!important}
+ .mobile-app-nav [data-mobile-view="profile"] span{font-size:23px!important}
+}
