@@ -16,6 +16,7 @@
 
   function showDrawer(open) {
     if (!drawer || !backdrop) return;
+    $('[data-mobile-menu]').forEach(button => button.setAttribute('aria-expanded', String(open)));
     drawer.hidden = !open;
     backdrop.hidden = !open;
     document.body.classList.toggle('mobile-menu-open', open);
@@ -65,7 +66,7 @@
     try { await playerVideo.play(); } catch (_) { /* User can press play if autoplay is blocked. */ }
   }
   function closeReel() {
-    if (!player || !playerVideo) return;
+    if (!player || !playerVideo || player.hidden) return;
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     playerVideo.pause();
     playerVideo.removeAttribute('src');
@@ -141,7 +142,10 @@
     if (Math.abs(deltaY) > 65 && Math.abs(deltaY) > Math.abs(deltaX) * 1.2) navigateReel(deltaY > 0 ? 1 : -1);
   }, { passive: true });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { closeReel(); showDrawer(false); }
+    if (event.key === 'Escape') {
+      if (player && !player.hidden) closeReel();
+      else if (drawer && !drawer.hidden) showDrawer(false);
+    }
     if (!player?.hidden && event.key === 'ArrowDown') { event.preventDefault(); navigateReel(1); }
     if (!player?.hidden && event.key === 'ArrowUp') { event.preventDefault(); navigateReel(-1); }
   });
