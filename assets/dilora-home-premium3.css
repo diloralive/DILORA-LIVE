@@ -1,0 +1,45 @@
+/* DILORA LIVE Premium Home 3 — mobile only */
+.home-head-icon{display:none}
+@media(max-width:760px){
+.social-page .social-header{background:#100922!important;border-bottom:1px solid #44265c!important;gap:7px!important}
+.social-page .social-header .brand-logo{box-shadow:0 0 12px #a82bff66;border-radius:9px}
+.social-page .social-header .brand-name{font-weight:900!important;letter-spacing:-.4px}
+.social-page .social-header .brand-name b{color:#b64cff!important}
+.social-page .social-header .social-head-actions{display:flex!important;align-items:center!important;gap:5px!important}
+.social-page .home-head-icon{display:grid!important;place-items:center;position:relative;width:32px;height:36px;border:0;background:transparent;color:#d7b7ff;font-size:23px;padding:0}
+.social-page .home-head-icon b:not([hidden]){position:absolute;top:0;right:0;background:#f43f70;color:white;border-radius:20px;font-size:9px;padding:2px 4px}
+.social-page .social-header .header-username{display:none!important}
+.social-page .social-header .logout-button{font-size:10px!important;padding:5px!important}
+.social-page #view-feed{--home-purple:#a747ff;--home-gold:#ffd267}
+.social-page #view-feed .section-title h2{font-weight:850!important;letter-spacing:-.8px!important;color:#fff!important}
+.social-page #view-feed .section-title p{color:#c6a9e6!important}
+.social-page #view-feed .section-title .button{background:linear-gradient(135deg,#7929e7,#b82df6)!important;border:0!important;box-shadow:0 4px 16px #a12cff55!important;color:#fff!important}
+.social-page #view-feed .stories-strip{gap:12px!important;align-items:center!important;padding:8px 8px 14px!important}
+.social-page #view-feed .story-own{border:1px solid #b444ff!important;background:linear-gradient(150deg,#40206d,#1b1036)!important;box-shadow:0 0 15px #a337ff33!important;border-radius:20px!important}
+.social-page #view-feed .story-own>span{background:linear-gradient(135deg,#7a32f2,#d337f8)!important;color:white!important;box-shadow:0 0 18px #bd43ff88!important;font-size:27px!important}
+.social-page #view-feed .story-own small{color:#fff!important;font-weight:650!important}
+.social-page #view-feed .stories-strip .story-card{flex:0 0 74px!important;min-width:74px!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:5px!important}
+.social-page #view-feed .stories-strip .story-avatar{border:3px solid #bd48ef!important;outline:1px solid #ffb05e!important;outline-offset:2px!important;box-shadow:0 0 12px #b742fa55!important}
+.social-page #view-feed .composer{background:linear-gradient(145deg,#251340,#1b102f)!important;border:1px solid #553176!important;border-radius:22px!important;box-shadow:0 8px 24px #08041366!important}
+.social-page #view-feed .composer-top .profile-avatar{background:linear-gradient(135deg,#7437e9,#d139c7)!important;color:#fff!important;box-shadow:0 0 12px #b33dff55!important}
+.social-page #view-feed .composer-top textarea{background:#2c1b46!important;border:1px solid #4a2d68!important;color:white!important}
+.social-page #view-feed .composer-top textarea::placeholder{color:#c8a4eb!important;opacity:1!important}
+.social-page #view-feed #caption-toggle{color:#d9a0ff!important;font-weight:700!important}
+.social-page #view-feed .composer-bottom .upload-label{color:#65e8a5!important;font-weight:700!important}
+.social-page #view-feed .composer-bottom .button{background:linear-gradient(135deg,#7932eb,#b52cf2)!important;color:white!important;border:0!important}
+.social-page #view-feed .feed-list .feed-post,.social-page #view-feed .feed-list .post-card{background:#1d1034!important;border:1px solid #4d2b69!important;border-radius:20px!important;box-shadow:0 8px 20px #07030e55!important;padding:14px!important}
+.social-page #view-feed .post-author .profile-avatar{border:2px solid #b94cff!important;box-shadow:0 0 10px #a83df655!important}
+.social-page #view-feed .post-author-info b{color:#fff!important;font-size:15px!important}
+.social-page #view-feed .post-author-info small{color:#c5a9e0!important}
+.social-page #view-feed .follow-button{color:#d077ff!important;border:1px solid #a63df1!important;border-radius:24px!important;padding:5px 9px!important;background:transparent!important}
+.social-page #view-feed .follow-button.following{color:#e7ccff!important;background:#49256d!important}
+.social-page #view-feed .post-copy{color:#fff!important;line-height:1.5!important}
+.social-page #view-feed .post-actions{border-top:1px solid #51356c!important;border-bottom:1px solid #51356c!important;padding:5px 0!important;margin-top:10px!important}
+.social-page #view-feed .post-actions button,.social-page #view-feed .post-actions .post-action-static{color:#d7b4f1!important}
+.social-page #view-feed .post-actions .is-liked{color:#ff5688!important}
+.social-page #view-feed .comment-form input{background:#2c1b46!important;color:#fff!important;border:1px solid #51356c!important}
+.social-page #view-feed .comment-form input::placeholder{color:#c5a9e0!important;opacity:1!important}
+.social-page #view-feed .comment-form button{background:linear-gradient(135deg,#7932eb,#b52cf2)!important;color:#fff!important}
+.social-page .dilora-mobile-bottom-nav [aria-current="page"],.social-page .dilora-mobile-bottom-nav .active{color:#ffd267!important;box-shadow:inset 0 -2px #ffd267,0 0 14px #f7b83b44!important}
+}
+@media(max-width:380px){.social-page .social-header .brand-name{font-size:10px!important}.social-page .social-header .social-search{min-width:30px!important;padding:0 4px!important}.social-page .home-head-icon{width:27px}}
