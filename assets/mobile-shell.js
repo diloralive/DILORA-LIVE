@@ -120,9 +120,13 @@
     try {
       const next = reelIndex + direction;
       if (next >= reelSources.length && direction > 0 && typeof window.diloraLoadMoreReels === 'function') {
-        const loaded = await window.diloraLoadMoreReels();
-        reelSources = getReels();
-        if (!loaded && next >= reelSources.length) return;
+        // Some pages contain only muted users or unavailable signed media.
+        // Keep advancing while the API reports more pages, with a safety bound.
+        for (let page = 0; page < 20 && next >= reelSources.length; page++) {
+          const state = await window.diloraLoadMoreReels();
+          reelSources = getReels();
+          if (state !== true && !state?.hasMore) break;
+        }
       }
       const target = reelIndex + direction;
       if (target < 0) return;
