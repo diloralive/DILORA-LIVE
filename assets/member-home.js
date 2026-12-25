@@ -1451,8 +1451,9 @@ async function recordReelFromCamera(){
 async function uploadReel(){
  const input=$('#reel-upload-file'),file=input?.files?.[0];if(!file)return;
  const ext=(file.name.split('.').pop()||'').toLowerCase();
- const mime=file.type||(ext==='m4v'?'video/mp4':ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':ext==='mp4'?'video/mp4':'');
- const normalized=mime==='video/x-m4v'?'video/mp4':mime;
+ const byExtension={mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm'};
+ const detected=(file.type||'').toLowerCase();
+ const normalized=['video/mp4','video/webm','video/quicktime','video/x-m4v'].includes(detected)?(detected==='video/x-m4v'?'video/mp4':detected):(byExtension[ext]||'');
  if(!['video/mp4','video/webm','video/quicktime'].includes(normalized)){input.value='';message($('#reel-upload-status'),'Please choose an MP4, M4V, MOV or WebM video.',true);return;}
  if(file.size>50*1024*1024){input.value='';message($('#reel-upload-status'),'Reel must be 50 MB or less.',true);return;}
  const caption=window.prompt('Add a caption for your Reel (optional):')||'';
@@ -2197,7 +2198,8 @@ async function init(){
   $('#reel-review-upload').addEventListener('click',async()=>{$('#reel-review-upload').disabled=true;$('#reel-review-status').textContent='Uploading your Reel…';closeReelCamera();await uploadReel();$('#reel-review-upload').disabled=false;});
   $('#reel-camera-music-file').addEventListener('change',event=>{reelCameraMusic=event.target.files?.[0]||null;closeReelMusicPage();if(reelCameraMusic){$('#reel-camera-selected-music').textContent='♫ '+reelCameraMusic.name;$('#reel-camera-selected-music').hidden=false;$('#reel-camera-music-hint').textContent='♫ '+reelCameraMusic.name.slice(0,30);}message($('#reel-camera-status'),reelCameraMusic?'Music selected. It will play while you record.':'No music selected.');});
 
-  $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
+  $('#reel-upload-trigger').addEventListener('click',()=>{message($('#reel-upload-status'),'');$('#reel-upload-file').click();});
+  $('#reel-upload-file').addEventListener('click',()=>message($('#reel-upload-status'),''));
   $('#reel-upload-file').addEventListener('change',uploadReel);
   $('#stories-load-more').addEventListener('click',()=>loadStories(false));
   $('#story-highlights-refresh').addEventListener('click',loadStoryHighlights);
