@@ -1137,7 +1137,7 @@ async function loadStories(reset=true){
  const strip=$('#stories-strip'),more=$('#stories-load-more');
  if(storyLoading)return;
  storyLoading=true;
- if(reset){storyOffset=0;strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/x-m4v,.m4v" hidden></small></label>';}
+ if(reset){storyOffset=0;strip.innerHTML='<label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.m4v" hidden></small></label>';}
  if(more){more.disabled=true;more.hidden=true;more.textContent='Loading stories…';}
  try{
   const start=storyOffset;
@@ -1152,7 +1152,6 @@ async function loadStories(reset=true){
   strip.insertAdjacentHTML('beforeend',markup);
   const storyMap=new Map(signedStories.map(story=>[story.id,story]));
   strip.querySelectorAll('[data-story]').forEach(button=>{if(button.dataset.storyBound)return;button.dataset.storyBound='1';button.addEventListener('click',()=>{const story=storyMap.get(button.dataset.story);if(story)viewStory(story,map.get(story.user_id));});});
-  const file=$('#story-file');if(file)file.onchange=uploadStory;
   const hasMore=(data||[]).length===STORY_PAGE_SIZE;
   if(more){more.hidden=!hasMore;more.disabled=false;more.textContent='Load more stories';}
   if(reset&&!signedStories.length)strip.insertAdjacentHTML('beforeend','<small class="story-error">No active stories right now.</small>');
@@ -1178,7 +1177,7 @@ async function uploadStory(event){
  try{
   const ext=(file.name.split('.').pop()||'media').toLowerCase().replace(/[^a-z0-9]/g,'');
   storyPath=currentUser.id+'/'+crypto.randomUUID()+'.'+ext;
-  const {error:upErr}=await supabase.storage.from('stories-media').upload(storyPath,file,{contentType:file.type});
+  const {error:upErr}=await supabase.storage.from('stories-media').upload(storyPath,file,{contentType:normalizedMime,cacheControl:'3600',upsert:false});
   if(upErr)throw upErr;storyUploaded=true;
   const {data}=supabase.storage.from('stories-media').getPublicUrl(storyPath);
   const {error}=await supabase.from('stories').insert({user_id:currentUser.id,media_url:storyPath,media_type:normalizedMime.startsWith('video/')?'video':'image'});
@@ -1187,6 +1186,9 @@ async function uploadStory(event){
  }catch(e){if(storyUploaded&&!storySaved){try{await supabase.storage.from('stories-media').remove([storyPath]);}catch(cleanupError){}}message(status,e.message,true);}
  } finally {storyUploading=false;input.value='';input.disabled=false;}
 }
+// Delegate the story picker listener because loadStories() replaces its input markup.
+document.addEventListener('change',event=>{if(event.target?.matches?.('#story-file'))uploadStory(event);});
+
 async function loadStoryHighlights(){
  const box=$('#story-highlights-list');if(!box||!currentUser)return;
  box.innerHTML='<span class="editor-help">Loading your highlights…</span>';
