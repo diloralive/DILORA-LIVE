@@ -1,0 +1,81 @@
+/* DILORA LIVE — Home Experience v2
+   Facebook-inspired clarity with DILORA's own purple / gold identity.
+   Presentation-only overrides: existing feed, story, composer and action logic is preserved. */
+:root{--dl-bg:#0d0818;--dl-panel:#1b102b;--dl-panel2:#241438;--dl-line:#49305f;--dl-text:#fbf7ff;--dl-muted:#c2b0d5;--dl-purple:#a83df0;--dl-gold:#ffd36a}
+@media(max-width:760px){
+ body.social-page{background:var(--dl-bg)!important;color:var(--dl-text)!important}
+ .social-page .social-header{position:sticky!important;top:0!important;z-index:900!important;min-height:60px!important;padding:6px 10px!important;background:rgba(13,8,24,.97)!important;backdrop-filter:blur(18px)!important;border-bottom:1px solid #3a2550!important}
+ .social-page .social-header .brand{gap:6px!important;max-width:42vw!important}
+ .social-page .social-header .brand-logo{width:36px!important;height:36px!important;flex-basis:36px!important}
+ .social-page .social-header .brand-name{font-size:14px!important;letter-spacing:-.35px!important}
+ .social-page .social-header .social-search{flex:1 1 24px!important}
+ .social-page .social-header .social-head-actions{gap:2px!important}
+ .social-page .social-header .home-head-icon{width:30px!important;height:34px!important;font-size:19px!important}
+ .social-page .social-header .home-profile-shortcut{width:32px!important;height:32px!important}
+ .social-page .social-layout{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+ .social-page .social-sidebar{display:none!important}
+ .social-page .social-content{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+ .social-page .social-welcome{display:none!important}
+ .social-page #view-feed{padding:5px 0 18px!important}
+ .social-page #view-feed>.section-title{display:flex!important;align-items:center!important;justify-content:space-between!important;margin:8px 14px 10px!important;padding:0!important}
+ .social-page #view-feed>.section-title h2{font-size:23px!important;line-height:1.15!important;font-weight:850!important;letter-spacing:-.6px!important;margin:0!important}
+ .social-page #view-feed>.section-title p{font-size:12px!important;color:var(--dl-muted)!important;margin:4px 0 0!important}
+ .social-page #view-feed>.section-title .button{min-height:34px!important;border-radius:20px!important;padding:6px 11px!important;font-size:11px!important}
+ /* Stories: horizontal, thumb-first, with compact create-story tile. */
+ .social-page #view-feed .stories-strip{display:flex!important;align-items:flex-start!important;gap:11px!important;overflow-x:auto!important;overflow-y:hidden!important;margin:0!important;padding:7px 13px 12px!important;scroll-snap-type:x mandatory!important;scrollbar-width:none!important;border-bottom:1px solid #2d1d40!important}
+ .social-page #view-feed .stories-strip::-webkit-scrollbar{display:none!important}
+ .social-page #view-feed .story-own{order:0!important;position:relative!important;flex:0 0 82px!important;width:82px!important;height:116px!important;min-height:116px!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:flex-end!important;gap:7px!important;padding:0 5px 10px!important;border:1px solid #67408b!important;border-radius:17px!important;background:linear-gradient(160deg,#35204d,#1b102b 68%)!important;box-shadow:0 5px 16px #0004!important;scroll-snap-align:start!important}
+ .social-page #view-feed .story-own>span{position:absolute!important;top:12px!important;left:50%!important;transform:translateX(-50%)!important;width:49px!important;height:49px!important;display:grid!important;place-items:center!important;border:3px solid #27133c!important;border-radius:50%!important;background:linear-gradient(135deg,#a12cf4,#d53fd5)!important;color:#fff!important;font-size:31px!important;box-shadow:0 0 0 2px var(--dl-gold)!important}
+ .social-page #view-feed .story-own small{font-size:11px!important;font-weight:750!important;color:#fff!important}
+ .social-page #view-feed .story-item{flex:0 0 82px!important;width:82px!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:7px!important;padding:0!important;border:0!important;background:transparent!important;scroll-snap-align:start!important}
+ .social-page #view-feed .story-thumb{width:76px!important;height:76px!important;padding:3px!important;border:2px solid #d94bfa!important;outline:2px solid var(--dl-gold)!important;outline-offset:1px!important;border-radius:50%!important;overflow:hidden!important;background:#241438!important}
+ .social-page #view-feed .story-thumb img,.social-page #view-feed .story-thumb video{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:50%!important}
+ .social-page #view-feed .story-item small{max-width:82px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;font-size:11px!important;color:#f5eaff!important}
+ .social-page #view-feed .story-coming,.social-page #view-feed .story-error{align-self:center!important;min-height:0!important;padding:5px!important;border:0!important;background:transparent!important;color:#bda9d0!important;font-size:11px!important}
+ .social-page #view-feed #stories-load-more,.social-page #view-feed #feed-highlights{display:none!important}
+ /* Composer: one clear entry point and visible creation actions. */
+ .social-page #view-feed .composer{margin:11px 12px 13px!important;padding:12px!important;border:1px solid #4a3261!important;border-radius:18px!important;background:linear-gradient(145deg,#211333,#180d27)!important;box-shadow:0 5px 18px #0004!important}
+ .social-page #view-feed .composer-top{display:flex!important;align-items:center!important;gap:10px!important}
+ .social-page #view-feed .composer-top .profile-avatar{width:43px!important;height:43px!important;flex:0 0 43px!important;font-size:15px!important}
+ .social-page #view-feed .composer-top textarea{height:47px!important;min-height:47px!important;max-height:100px!important;padding:13px 15px!important;border:1px solid #4c3562!important;border-radius:25px!important;background:#2a1b3d!important;color:#fff!important;font-size:14px!important;line-height:1.4!important}
+ .social-page #view-feed .composer-top textarea::placeholder{color:#c4afd8!important}
+ .social-page #view-feed #caption-toggle{display:inline-flex!important;min-height:31px!important;margin:5px 0 0 52px!important;padding:3px 7px!important;color:#dca2ff!important;font-size:11px!important}
+ .social-page #view-feed .post-review-actions{display:none!important}
+ .social-page #view-feed .composer-bottom{display:flex!important;align-items:center!important;gap:5px!important;flex-wrap:nowrap!important;margin-top:7px!important;padding-top:8px!important;border-top:1px solid #48325b!important}
+ .social-page #view-feed .composer-bottom .upload-label,.social-page #view-feed .composer-bottom .home-composer-live,.social-page #view-feed .composer-bottom #publish-post{display:inline-flex!important;flex:1 1 0!important;min-width:0!important;min-height:37px!important;align-items:center!important;justify-content:center!important;padding:5px 4px!important;border-radius:10px!important;font-size:11px!important;white-space:nowrap!important}
+ .social-page #view-feed .composer-bottom .upload-label{color:#83e6b8!important}
+ .social-page #view-feed .composer-bottom .home-composer-live{border:0!important;background:transparent!important;color:#dfa1ff!important;font-weight:750!important}
+ .social-page #view-feed .composer-bottom #publish-post{border:0!important;background:linear-gradient(110deg,#8c2ce9,#c13be8)!important;color:#fff!important;font-weight:800!important}
+ .social-page #view-feed .composer-hint{display:none!important}
+ /* Feed cards: consistent author row, readable copy, edge-to-edge media. */
+ .social-page #view-feed .feed-list{display:flex!important;flex-direction:column!important;gap:11px!important;padding:0 10px!important}
+ .social-page #view-feed .feed-post{margin:0!important;padding:12px!important;border:1px solid #443056!important;border-radius:17px!important;background:linear-gradient(155deg,#211430,#180e27)!important;box-shadow:0 4px 15px #0003!important;overflow:hidden!important}
+ .social-page #view-feed .feed-post .post-author{display:flex!important;align-items:center!important;gap:9px!important;flex-wrap:nowrap!important}
+ .social-page #view-feed .feed-post .post-author .profile-avatar{width:43px!important;height:43px!important;flex:0 0 43px!important;border:2px solid #c75af0!important}
+ .social-page #view-feed .feed-post .post-author-info{min-width:0!important;flex:1 1 auto!important}
+ .social-page #view-feed .feed-post .post-author-info b{font-size:14px!important;color:#fff!important}
+ .social-page #view-feed .feed-post .post-author-info small{display:block!important;font-size:10px!important;color:#c4afd8!important;overflow-wrap:anywhere!important}
+ .social-page #view-feed .feed-post .post-copy{margin:10px 0!important;color:#fff!important;font-size:15px!important;line-height:1.48!important;overflow-wrap:anywhere!important}
+ .social-page #view-feed .feed-post .post-media{display:block!important;width:calc(100% + 24px)!important;max-width:none!important;margin:10px -12px!important;max-height:72vh!important;object-fit:contain!important;background:#08050d!important}
+ .social-page #view-feed .feed-post .post-actions{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:2px!important;flex-wrap:nowrap!important;margin-top:8px!important;padding:7px 0!important;border-top:1px solid #443056!important;border-bottom:1px solid #443056!important}
+ .social-page #view-feed .feed-post .post-actions button{flex:1 1 0!important;min-width:0!important;min-height:36px!important;padding:3px 1px!important;font-size:10px!important;white-space:nowrap!important;color:#e8d7f6!important}
+ .social-page #view-feed .feed-post .post-actions .post-action-static{font-size:10px!important;color:#c6b2d8!important;white-space:nowrap!important}
+ .social-page #view-feed .feed-post .comment-form{display:flex!important;gap:7px!important;margin-top:9px!important}
+ .social-page #view-feed .feed-post .comment-form input{flex:1!important;min-width:0!important;height:38px!important;border:1px solid #4b3561!important;border-radius:22px!important;background:#2a1b3d!important;color:#fff!important}
+ .social-page #view-feed .feed-post .comment-form button{min-height:38px!important;border-radius:20px!important}
+ /* Five destinations; Home remains the center anchor. */
+ .social-page .mobile-app-nav{height:67px!important;min-height:67px!important;padding:5px 7px calc(5px + env(safe-area-inset-bottom,0px))!important;background:rgba(15,8,27,.98)!important;backdrop-filter:blur(18px)!important;border-top:1px solid #54366d!important;box-shadow:0 -8px 24px #0005!important}
+ .social-page .mobile-app-nav [data-mobile-view]{top:5px!important;width:54px!important;height:57px!important;color:#cbb5df!important}
+ .social-page .mobile-app-nav [data-mobile-view="reels"]{left:8%!important}
+ .social-page .mobile-app-nav [data-mobile-view="live"]{left:29%!important}
+ .social-page .mobile-app-nav [data-mobile-view="feed"]{left:50%!important;top:-13px!important;width:65px!important;height:65px!important;border:2px solid #f0b6ff!important;border-radius:21px!important;background:linear-gradient(145deg,#a42ef1,#6c20c8)!important;color:#fff!important;box-shadow:0 0 0 4px #2a1640,0 0 22px #a43cf0a8!important}
+ .social-page .mobile-app-nav [data-mobile-view="feed"].active{color:#ffe18a!important;box-shadow:0 0 0 4px #2a1640,0 0 24px #a43cf0c0,inset 0 0 0 1px #ffe18a!important}
+ .social-page .mobile-app-nav [data-mobile-view="marketplace"]{left:71%!important}
+ .social-page .mobile-app-nav [data-mobile-view="profile"]{left:92%!important}
+ .social-page .mobile-app-nav [data-mobile-view]:not([data-mobile-view="feed"]).active{color:#f1c6ff!important;background:#a43cf01c!important}
+ body.social-page{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))!important}
+}
+@media(min-width:761px){
+ .social-page #view-feed .stories-strip{scrollbar-width:thin}
+ .social-page #view-feed .composer,.social-page #view-feed .feed-post{border-radius:18px}
+}
