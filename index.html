@@ -6,6 +6,14 @@
   <meta name="theme-color" content="#100b24">
   <title>DILORA LIVE — Connect. Create. Belong.</title>
   <meta name="description" content="DILORA LIVE is a place to connect, share videos, discover creators and build communities.">
+  <!-- Android app opens the member login; the public website keeps this landing page. -->
+  <script>
+    (function () {
+      var isAndroidApp = window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform();
+      var isCapacitorLocalApp = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+      if (isAndroidApp || isCapacitorLocalApp) location.replace('member.html');
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/styles.css">
   <script src="assets/app.js" defer></script>
 </head>
