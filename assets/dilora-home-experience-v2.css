@@ -223,3 +223,35 @@
 .dilora-image-viewer-close{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;width:44px;height:44px;border:0;border-radius:50%;background:#ffffffed;color:#241522;font-size:30px;line-height:1;z-index:2}
 body.dilora-image-viewer-open{overflow:hidden}
 #feed-list .feed-post img.post-media,#my-posts .feed-post img.post-media,#saved-posts .feed-post img.post-media{cursor:zoom-in}
+
+
+/* Feed video framing: preserve the original landscape or portrait orientation. */
+.social-page #view-feed .feed-post video.post-media,
+.social-page #my-posts .feed-post video.post-media,
+.social-page #saved-posts .feed-post video.post-media{
+  display:block!important;
+  width:100%!important;
+  height:auto!important;
+  max-width:100%!important;
+  max-height:78vh!important;
+  margin:10px auto!important;
+  object-fit:contain!important;
+  object-position:center!important;
+  background:#080808!important;
+}
+.social-page #view-feed .feed-post video.post-media.is-portrait,
+.social-page #my-posts .feed-post video.post-media.is-portrait,
+.social-page #saved-posts .feed-post video.post-media.is-portrait{
+  width:auto!important;
+  height:min(78vh,900px)!important;
+  max-width:100%!important;
+  aspect-ratio:auto!important;
+}
+.social-page #view-feed .feed-post video.post-media.is-landscape,
+.social-page #my-posts .feed-post video.post-media.is-landscape,
+.social-page #saved-posts .feed-post video.post-media.is-landscape{
+  width:100%!important;
+  height:auto!important;
+  max-height:78vh!important;
+  aspect-ratio:auto!important;
+}
