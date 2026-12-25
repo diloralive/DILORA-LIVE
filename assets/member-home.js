@@ -215,7 +215,63 @@ async function applySafetyAction(userId,action){
 }
 const FEED_PAGE_SIZE=12;
 const feedPageState=new Map();
+
 const feedPostCache=new Map();
+let creatorVideoAutoplay=false;
+let feedVideoObserver=null;
+function creatorMediaPreferenceKey(){return 'dilora_creator_video_autoplay_'+(currentUser?.id||'guest');}
+function setupCreatorMediaPreferences(){
+  creatorVideoAutoplay=localStorage.getItem(creatorMediaPreferenceKey())==='true';
+  const toggle=$('#creator-video-autoplay');
+  if(toggle){toggle.checked=creatorVideoAutoplay;toggle.addEventListener('change',()=>{
+    creatorVideoAutoplay=toggle.checked;
+    localStorage.setItem(creatorMediaPreferenceKey(),String(creatorVideoAutoplay));
+    const note=$('#creator-media-settings-status');
+    if(note)note.textContent=creatorVideoAutoplay?'Automatic video playback is ON. Videos play muted when visible.':'Automatic video playback is OFF. Videos stay paused until Play is pressed.';
+    refreshFeedVideoPlayback();
+  });}
+  if('IntersectionObserver' in window){
+    feedVideoObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
+      const video=entry.target;
+      if(!creatorVideoAutoplay||document.hidden||!entry.isIntersecting||entry.intersectionRatio<0.6){video.pause();return;}
+      video.muted=true;video.playsInline=true;
+      const attempt=video.play();if(attempt&&attempt.catch)attempt.catch(()=>{});
+    }),{threshold:[0,0.6,1]});
+  }
+  observeFeedVideos();
+}
+function observeFeedVideos(){
+  document.querySelectorAll('#feed-list .post-media, #my-posts .post-media, #saved-posts .post-media').forEach(media=>{
+    if(media.tagName!=='VIDEO')return;
+    if(feedVideoObserver){feedVideoObserver.observe(media);}
+    else if(creatorVideoAutoplay&&!document.hidden){media.muted=true;const p=media.play();if(p?.catch)p.catch(()=>{});}
+    else if(!creatorVideoAutoplay)media.pause();
+  });
+}
+function refreshFeedVideoPlayback(){
+  document.querySelectorAll('#feed-list .post-media, #my-posts .post-media, #saved-posts .post-media').forEach(video=>{
+    if(video.tagName!=='VIDEO')return;
+    if(!creatorVideoAutoplay){video.pause();if(feedVideoObserver)feedVideoObserver.unobserve(video);}
+    else if(feedVideoObserver)feedVideoObserver.observe(video);
+    else {video.muted=true;const p=video.play();if(p?.catch)p.catch(()=>{});}
+  });
+}
+function openFeedImageViewer(src,alt='Post photo'){
+  let modal=document.getElementById('dilora-image-viewer');
+  if(!modal){
+    modal=document.createElement('div');modal.id='dilora-image-viewer';modal.className='dilora-image-viewer';modal.hidden=true;
+    modal.innerHTML='<button type="button" class="dilora-image-viewer-close" aria-label="Close photo">×</button><img alt="">';
+    document.body.appendChild(modal);
+    modal.addEventListener('click',event=>{if(event.target===modal||event.target.closest('.dilora-image-viewer-close'))modal.hidden=true;});
+  }
+  const img=modal.querySelector('img');img.src=src;img.alt=alt;modal.hidden=false;
+  document.body.classList.add('dilora-image-viewer-open');
+}
+function closeFeedImageViewer(){
+  const modal=document.getElementById('dilora-image-viewer');if(modal)modal.hidden=true;
+  document.body.classList.remove('dilora-image-viewer-open');
+}
+
 async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, append=false){
   const container=$(target);
   let moreButton=document.querySelector('[data-feed-load-more="'+container.id+'"]');
@@ -279,6 +335,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   }).join('');
   if(append){if(markup)container.insertAdjacentHTML('beforeend',markup);}
   else container.innerHTML=markup||'<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';
+  observeFeedVideos();
   const hasMore=(posts||[]).length===FEED_PAGE_SIZE;
   moreButton.hidden=!hasMore;
   moreButton.disabled=false;
@@ -1893,12 +1950,21 @@ async function init(){
   const {data:{session}}=await supabase.auth.getSession();
   if(!session){location.replace('member.html');return;}
   currentUser=session.user;
+  setupCreatorMediaPreferences();
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
   try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories(),loadStoryHighlights()]);}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;loadFeed(target,target==='#my-posts',target==='#saved-posts',true);});
+  document.addEventListener('click',event=>{
+    const photo=event.target.closest('#feed-list .feed-post img.post-media, #my-posts .feed-post img.post-media, #saved-posts .feed-post img.post-media');
+    if(!photo)return;
+    event.preventDefault();openFeedImageViewer(photo.currentSrc||photo.src,photo.alt||'Post photo');
+  });
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')closeFeedImageViewer();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)document.querySelectorAll('#feed-list video.post-media,#my-posts video.post-media,#saved-posts video.post-media').forEach(v=>v.pause());else if(creatorVideoAutoplay)observeFeedVideos();});
+
   $('#post-form').addEventListener('submit',publishPost);
    $('#preview-post').addEventListener('click',previewPostDraft);
    $('#edit-post').addEventListener('click',closePostPreview);
