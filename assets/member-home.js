@@ -2066,3 +2066,32 @@ async function init(){
   $('#member-logout').addEventListener('click',async()=>{const button=$('#member-logout');button.disabled=true;const {error}=await supabase.auth.signOut();if(error){message(status,error.message,true);button.disabled=false;}else location.replace('member.html');});
 }
 init();
+
+/* Full-screen Reel actions reuse the authenticated feed data model. */
+window.diloraReelAction = async (action, postId, authorId, content) => {
+ if (!currentUser?.id) throw new Error('Please sign in first.');
+ const uid=currentUser.id;
+ if(action==='state'){
+  const [l,b,cm]=await Promise.all([supabase.from('post_likes').select('user_id').eq('post_id',postId),supabase.from('post_bookmarks').select('post_id').eq('post_id',postId).eq('user_id',uid),supabase.from('comments').select('id,content,user_id').eq('post_id',postId).order('created_at',{ascending:true}).limit(50)]);
+  for(const x of [l,b,cm])if(x.error)throw x.error;
+  return {likes:l.data.length,liked:l.data.some(x=>x.user_id===uid),saved:b.data.length>0,comments:cm.data,following:followingIds.has(authorId),pending:followRequestPendingIds.has(authorId),own:authorId===uid};
+ }
+ if(action==='like'||action==='save'){
+  const state=await window.diloraReelAction('state',postId,authorId);
+  const table=action==='like'?'post_likes':'post_bookmarks',active=action==='like'?state.liked:state.saved;
+  const res=active?await supabase.from(table).delete().eq('post_id',postId).eq('user_id',uid):await supabase.from(table).insert({post_id:postId,user_id:uid});
+  if(res.error)throw res.error;
+ }else if(action==='comment'){
+  if(!content?.trim())throw new Error('Write a comment first.');
+  const res=await supabase.from('comments').insert({post_id:postId,user_id:uid,content:content.trim()});if(res.error)throw res.error;
+ }else if(action==='follow'){
+  if(authorId===uid)throw new Error('This is your own Reel.');
+  let res;
+  if(followRequestPendingIds.has(authorId))res=await supabase.rpc('cancel_follow_request',{p_recipient:authorId});
+  else if(followingIds.has(authorId))res=await supabase.from('follows').delete().eq('follower_id',uid).eq('following_id',authorId);
+  else res=await supabase.rpc('request_to_follow',{p_recipient:authorId});
+  if(res.error)throw res.error;
+  await loadFollowing();await loadFollowRequests();
+ }
+ return window.diloraReelAction('state',postId,authorId);
+};
