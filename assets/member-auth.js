@@ -2,8 +2,15 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const supabase = createClient(
   'https://trxwzrdwessbcqfujswm.supabase.co',
-  'sb_publishable_foBb5oAjTpr3vL2nfzwoiw_HOnsYCNa'
+  'sb_publishable_foBb5oAjTpr3vL2nfzwoiw_HOnsYCNa',
+  { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage } }
 );
+
+// Keep the existing device session across app restarts; only sign out explicitly.
+const { data: existingSession } = await supabase.auth.getSession();
+if (existingSession.session && /(?:^|\\/)member\\.html$/.test(location.pathname)) {
+  location.replace('member-home.html');
+}
 
 const setMessage = (form, message, isError = false) => {
   const note = form.querySelector('[data-form-message]');
