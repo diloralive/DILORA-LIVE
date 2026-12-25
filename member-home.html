@@ -5,13 +5,13 @@
 <title>DILORA LIVE | Your Community</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/styles.css?v=41">
 <link rel="stylesheet" href="assets/dilora-mobile-premium.css?v=5">
-<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=112"></script>
+<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=113"></script>
 <link rel="stylesheet" href="assets/dilora-home-compact.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-premium3.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-refine4.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-reference.css?v=2">
 <link rel="stylesheet" href="assets/dilora-four-nav.css?v=4">
-<link rel="stylesheet" href="assets/dilora-home-experience-v2.css?v=12">
+<link rel="stylesheet" href="assets/dilora-home-experience-v2.css?v=13">
 </head>
 <body class="social-page">
 <header class="social-header">
@@ -154,7 +154,19 @@
    <div class="reel-review-actions"><button type="button" id="reel-review-retake">Retake</button><button type="button" id="reel-review-upload">Use video & Upload</button></div>
    <p id="reel-review-status" aria-live="polite"></p>
   </section>
-  <input id="reel-camera-music-file" type="file" accept="audio/*" hidden>
+ 
+  <section class="reel-gallery-crop" id="reel-gallery-crop" hidden>
+   <header><b>Crop / Trim Reel</b><button type="button" id="reel-gallery-cancel">×</button></header>
+   <video id="reel-gallery-preview" controls playsinline></video>
+   <p id="reel-gallery-duration"></p>
+   <label>Start time <span id="reel-gallery-start-label">0s</span><input id="reel-gallery-start" type="range" min="0" max="60" value="0"></label>
+   <label>End time <span id="reel-gallery-end-label">60s</span><input id="reel-gallery-end" type="range" min="1" max="60" value="60"></label>
+   <b id="reel-gallery-selected-duration">60 / 60 sec</b>
+   <p class="reel-gallery-note">Choose any section of your video. Maximum Reel length is 60 seconds.</p>
+   <button type="button" class="button" id="reel-gallery-use">✂ Trim & Continue</button>
+   <p id="reel-gallery-status" aria-live="polite"></p>
+  </section>
+ <input id="reel-camera-music-file" type="file" accept="audio/*" hidden>
  </div>
 </div><div id="reels-list" class="reels-list"><div class="empty-state">Loading Reels…</div></div><button id="reels-load-more" class="button button-small" type="button" hidden>Load more Reels</button></section>
     <section id="view-messages" class="social-view" hidden><div class="section-title"><div><h2>Messages</h2><p>Private messages between DILORA members.</p></div></div><div class="message-start"><input id="message-username" placeholder="Enter username (without @)" autocomplete="off"><button id="message-open" class="button button-small" type="button">Open chat</button></div><div class="message-inbox"><h3>Recent conversations</h3><div id="message-inbox-list" class="message-inbox-list"><div class="empty-state">Loading conversations…</div></div></div><div id="chat-peer" class="chat-peer">Choose a member to start chatting.</div><div id="chat-list" class="chat-list"></div><form id="message-form" class="message-form"><input id="message-text" maxlength="2000" placeholder="Write a message…" required><button class="button button-small" type="submit">Send</button></form><p id="message-status" class="inline-status"></p></section>
