@@ -303,7 +303,9 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   if(!append){state.offset=0;container.innerHTML='<div class="empty-state">Loading posts…</div>';moreButton.hidden=true;}
   moreButton.disabled=true;
   moreButton.textContent='Loading…';
+  const linkedPostId=target==='#feed-list'&&!ownOnly&&!savedOnly&&!append?location.hash.match(/^#post-([0-9a-f-]{36})$/i)?.[1]:null;
   let query=supabase.from('posts').select('id,user_id,content,media_url,media_type,thumbnail_url,remix_of,created_at').order('created_at',{ascending:false}).range(state.offset,state.offset+FEED_PAGE_SIZE-1);
+  if(linkedPostId)query=query.eq('id',linkedPostId);
   if(ownOnly)query=query.eq('user_id',currentUser.id);
   if(savedOnly){
     const {data:saved,error:savedError}=await supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false});
@@ -320,7 +322,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   feedPostCache.set(container.id,postsCache);
   state.offset+=(posts||[]).length;
   feedPageState.set(container.id,state);
-  if(!postsCache.length){container.innerHTML='<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';}
+  if(!postsCache.length){container.innerHTML='<div class="empty-state">'+(linkedPostId?'Post unavailable or you do not have permission to view it.':'No posts to show right now. Muted and blocked accounts are hidden from your feed.')+'</div>';}
   const userIds=[...new Set(pagePosts.map(post=>post.user_id))];
   const postIds=pagePosts.map(post=>post.id);
   const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}] = await Promise.all([
@@ -339,7 +341,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
     const postComments=commentRows.filter(row=>row.post_id===post.id);
     const liked=postLikes.some(row=>row.user_id===currentUser.id);
     const saved=bookmarkedPostIds.has(post.id);
-    const postUrl=window.location.origin+window.location.pathname+'#post-'+encodeURIComponent(post.id);
+    const postUrl='https://diloralive.github.io/DILORA-LIVE/member-home.html#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
     const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="none" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'" ':'')+'src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
@@ -351,7 +353,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   if(append){if(markup)container.insertAdjacentHTML('beforeend',markup);}
   else container.innerHTML=markup||'<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';
   observeFeedVideos();
-  const hasMore=(posts||[]).length===FEED_PAGE_SIZE;
+  const hasMore=!linkedPostId&&(posts||[]).length===FEED_PAGE_SIZE;
   moreButton.hidden=!hasMore;
   moreButton.disabled=false;
   moreButton.textContent='Load more posts';
@@ -1318,10 +1320,10 @@ async function startReelCamera(){
  try{
   stopReelCameraStream();
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera is unavailable. Check Android camera permission and use the installed app.');
-  const constraints={audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:{ideal:reelCameraFacing},width:{ideal:1080},height:{ideal:1920},aspectRatio:{ideal:9/16},frameRate:{ideal:30,max:30}}};
+  const constraints={audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:{ideal:reelCameraFacing},width:{ideal:1080},height:{ideal:1920},frameRate:{ideal:30,max:30}}};
   reelCameraStream=await navigator.mediaDevices.getUserMedia(constraints);
-  const video=$('#reel-camera-preview');video.srcObject=reelCameraStream;video.style.filter=reelCameraFilter;await video.play();
-  const track=reelCameraStream.getVideoTracks()[0],settings=track?.getSettings?.()||{};
+  const video=$('#reel-camera-preview');video.srcObject=reelCameraStream;video.style.filter=reelCameraFilter;video.style.objectFit='contain';video.style.transform='none';await video.play();
+  const track=reelCameraStream.getVideoTracks()[0];try{const caps=track?.getCapabilities?.();if(caps?.zoom&&caps.zoom.min!=null)await track.applyConstraints({advanced:[{zoom:caps.zoom.min}]});}catch(e){console.debug('Minimum zoom unavailable',e);}const settings=track?.getSettings?.()||{};
   message($('#reel-camera-status'),'Camera ready · '+(settings.width||video.videoWidth)+' × '+(settings.height||video.videoHeight));
   $('#reel-camera-top-status').textContent='Live camera';
  }catch(error){
@@ -1401,7 +1403,7 @@ function drawReelCameraFrame(){
  const ctx=reelCameraCanvas.getContext('2d',{alpha:false});const w=reelCameraCanvas.width,h=reelCameraCanvas.height;
  ctx.save();ctx.clearRect(0,0,w,h);const beauty= reelBeautyEnabled?Number($('#reel-beauty-level')?.value||0):0;ctx.filter=[reelCameraFilter,beauty?'brightness('+(1+beauty/500)+') saturate('+(1+beauty/180)+') contrast(.98)':''].filter(Boolean).join(' ');
  const scale=Math.max(w/video.videoWidth,h/video.videoHeight),sw=w/scale,sh=h/scale,sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2;
- if(reelCameraFacing==='user'){ctx.translate(w,0);ctx.scale(-1,1);}
+ /* Record the actual camera orientation; do not mirror saved video. */
  ctx.drawImage(video,sx,sy,sw,sh,0,0,w,h);ctx.restore();drawReelGreenScreen(ctx,w,h);if(reelTemplateText){ctx.save();ctx.fillStyle='rgba(10,10,18,.68)';ctx.fillRect(0,h-150,w,100);ctx.fillStyle='#fff';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.fillText(reelTemplateText.slice(0,34),w/2,h-88);ctx.restore();}reelCameraCanvasFrame=requestAnimationFrame(drawReelCameraFrame);
 }
 async function recordReelFromCamera(){
