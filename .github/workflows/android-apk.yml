@@ -65,6 +65,25 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Add camera and microphone permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          permissions = [
+              'android.permission.CAMERA',
+              'android.permission.RECORD_AUDIO',
+              'android.permission.MODIFY_AUDIO_SETTINGS',
+          ]
+          additions = ''.join(f'    <uses-permission android:name="{name}" />\\n' for name in permissions if f'android:name="{name}"' not in s)
+          if additions:
+              s = re.sub(r'(<manifest[^>]*>\\s*)', r'\\1' + additions, s, count=1)
+              p.write_text(s)
+          print('Camera/audio permissions ensured in AndroidManifest.xml')
+          PY
+
       - name: Apply DILORA LIVE launcher icons
         run: bash scripts/set-android-icons.sh
 
