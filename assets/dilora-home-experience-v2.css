@@ -360,3 +360,19 @@ body.reel-camera-open{overflow:hidden!important}
 .reel-creator-tools small{color:#c6c2d3;font-size:11px;line-height:1.5}
 .reel-teleprompter-overlay{position:absolute;z-index:8;top:15%;left:12%;right:82px;max-height:34%;overflow:auto;padding:12px;border-radius:12px;background:#090b16a8;color:#fff;font-size:18px;line-height:1.55;text-align:center;white-space:pre-wrap;pointer-events:none}
 .reel-template-overlay{position:absolute;z-index:7;left:10px;right:82px;bottom:14%;padding:12px;background:#090b16bb;color:#fff;font-size:19px;font-weight:900;text-align:center;letter-spacing:.06em;pointer-events:none}
+
+/* Mobile APK polish: keep the complete wordmark visible and make Reel media states clear. */
+@media(max-width:760px){
+ .social-page .social-header .brand{flex:0 0 auto!important;width:auto!important;max-width:none!important;min-width:0!important;white-space:nowrap!important}
+ .social-page .social-header .brand-name{display:inline-block!important;white-space:nowrap!important;overflow:visible!important;font-size:clamp(15px,4vw,18px)!important;letter-spacing:-.35px!important}
+ .social-page .social-header .brand-name b{font-size:10px!important;letter-spacing:1px!important}
+ .social-page .social-header .social-head-actions{flex:0 0 auto!important}
+ .social-page #view-reels{background:#fff8fc!important;color:#241522!important;min-height:65vh!important}
+ .social-page #view-reels>.section-title h2{color:#241522!important}
+ .social-page #view-reels>.section-title p{color:#806b79!important}
+ .social-page #reel-upload-status{min-height:0!important;margin:4px 12px!important;color:#b42358!important;font-size:12px!important}
+ .social-page .reel-card-media{position:relative!important;background:#17121a!important;min-height:220px!important}
+ .social-page .reel-card-media video{display:block!important;width:100%!important;max-height:72vh!important;object-fit:contain!important;background:#17121a!important}
+ .social-page .reel-card-media video:not([src]){visibility:hidden!important}
+ .social-page .reel-card>div:last-child{color:#241522!important}
+}
