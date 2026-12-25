@@ -219,3 +219,26 @@
  progress.addEventListener('input',()=>{if(Number.isFinite(video.duration))video.currentTime=video.duration*Number(progress.value)/1000});
  let last=0;video.addEventListener('click',()=>{const now=Date.now();if(now-last<350){last=0;run('like');}else last=now;});
 })();
+/* Keep custom Reel controls above the video on mobile WebView. */
+(() => {
+ const p=document.getElementById('reel-fullscreen');if(!p)return;
+ const v=p.querySelector('video');if(!v)return;
+ const enforce=()=>{if(v.controls){v.controls=false;v.removeAttribute('controls')}};
+ enforce();new MutationObserver(enforce).observe(v,{attributes:true,attributeFilter:['controls']});
+ const s=document.createElement('style');s.textContent=`
+ #reel-fullscreen:not([hidden]){position:fixed!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important;isolation:isolate!important}
+ #reel-fullscreen:not([hidden]) #reel-fullscreen-video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;z-index:0!important}
+ #reel-fullscreen:not([hidden]) #reel-fullscreen-video::-webkit-media-controls{display:none!important}
+ #reel-fullscreen:not([hidden]) .reel-actions{position:absolute!important;right:10px!important;left:auto!important;top:auto!important;bottom:12%!important;z-index:2147483000!important;display:flex!important;flex-direction:column!important;gap:10px!important;width:58px!important;transform:none!important;pointer-events:auto!important}
+ #reel-fullscreen:not([hidden]) .reel-actions button{position:static!important;inset:auto!important;transform:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;width:54px!important;height:53px!important;min-height:0!important;padding:2px!important;border:0!important;border-radius:14px!important;background:rgba(0,0,0,.45)!important;color:white!important;font:600 12px system-ui!important;pointer-events:auto!important}
+ #reel-fullscreen:not([hidden]) .reel-actions button[aria-pressed=true]{color:#ff4266!important}
+ #reel-fullscreen:not([hidden]) .reel-actions .reel-icon{font-size:24px!important;line-height:26px!important}
+ #reel-fullscreen:not([hidden]) [data-reel-prev],#reel-fullscreen:not([hidden]) [data-reel-next]{right:78px!important;left:auto!important;width:42px!important;height:42px!important;z-index:2147482999!important}
+ #reel-fullscreen:not([hidden]) .reel-follow{position:absolute!important;left:16px!important;bottom:19%!important;z-index:2147483001!important;pointer-events:auto!important}
+ #reel-fullscreen:not([hidden]) .reel-progress{position:absolute!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;height:4px!important;margin:0!important;z-index:2147483002!important;pointer-events:auto!important;accent-color:#fff!important}
+ #reel-fullscreen:not([hidden]) #reel-player-caption{position:absolute!important;left:16px!important;right:75px!important;bottom:8%!important;z-index:2147482998!important;pointer-events:none!important}
+ #reel-fullscreen:not([hidden]) .reel-comment-panel{position:absolute!important;z-index:2147483003!important;bottom:0!important;left:0!important;right:0!important;max-height:65%!important;overflow:auto!important;pointer-events:auto!important}
+ #reel-fullscreen:not([hidden]) .reel-comment-panel[hidden]{display:none!important}
+ #reel-fullscreen:not([hidden]) [data-reel-close],#reel-fullscreen:not([hidden]) [data-reel-expand],#reel-fullscreen:not([hidden]) .dilora-reel-counter{z-index:2147483004!important}
+ `;document.head.append(s);
+})();
