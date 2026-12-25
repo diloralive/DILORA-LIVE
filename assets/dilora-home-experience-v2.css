@@ -255,3 +255,15 @@ body.dilora-image-viewer-open{overflow:hidden}
   max-height:78vh!important;
   aspect-ratio:auto!important;
 }
+
+
+/* Mobile drawer readability fix: keep menu labels and icons high-contrast on dark drawer. */
+@media(max-width:800px){
+ #mobile-menu-drawer,.social-page #mobile-menu-drawer{background:#111426!important;color:#f8f5ff!important;border-color:#34384f!important;}
+ #mobile-menu-drawer *{color:#f8f5ff!important;}
+ #mobile-menu-drawer button,#mobile-menu-drawer a{background:#1b2035!important;color:#f8f5ff!important;border:1px solid #343a55!important;}
+ #mobile-menu-drawer button:active,#mobile-menu-drawer a:active{background:#303957!important;color:#fff!important;}
+ #mobile-menu-drawer button:first-of-type{background:linear-gradient(100deg,#9b2fe8,#7b2be0)!important;color:#fff!important;border-color:#b35cff!important;}
+ #mobile-menu-drawer button span,#mobile-menu-drawer a span{color:inherit!important;}
+ #mobile-menu-drawer svg,#mobile-menu-drawer svg *{color:#f8f5ff!important;stroke:#f8f5ff!important;}
+}
