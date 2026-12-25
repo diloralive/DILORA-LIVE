@@ -1179,8 +1179,8 @@ async function uploadStory(event){
   storyPath=currentUser.id+'/'+crypto.randomUUID()+'.'+ext;
   const {error:upErr}=await supabase.storage.from('stories-media').upload(storyPath,file,{contentType:normalizedMime,cacheControl:'3600',upsert:false});
   if(upErr)throw upErr;storyUploaded=true;
-  const {data}=supabase.storage.from('stories-media').getPublicUrl(storyPath);
-  const {error}=await supabase.from('stories').insert({user_id:currentUser.id,media_url:storyPath,media_type:normalizedMime.startsWith('video/')?'video':'image'});
+  const {data:storyMedia}=supabase.storage.from('stories-media').getPublicUrl(storyPath);
+  const {error}=await supabase.from('stories').insert({user_id:currentUser.id,media_url:storyMedia.publicUrl,media_type:normalizedMime.startsWith('video/')?'video':'image'});
   if(error)throw error;storySaved=true;
   message(status,'Your story is live for 24 hours.');await loadStories();
  }catch(e){if(storyUploaded&&!storySaved){try{await supabase.storage.from('stories-media').remove([storyPath]);}catch(cleanupError){}}message(status,e.message,true);}
