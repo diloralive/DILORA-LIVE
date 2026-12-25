@@ -240,9 +240,21 @@ function setupCreatorMediaPreferences(){
   }
   observeFeedVideos();
 }
+function setFeedVideoOrientation(video){
+  if(!video||video.tagName!=='VIDEO'||!video.videoWidth||!video.videoHeight)return;
+  const portrait=video.videoHeight>video.videoWidth;
+  video.classList.toggle('is-portrait',portrait);
+  video.classList.toggle('is-landscape',!portrait);
+  video.dataset.videoOrientation=portrait?'vertical':'horizontal';
+}
 function observeFeedVideos(){
   document.querySelectorAll('#feed-list .post-media, #my-posts .post-media, #saved-posts .post-media').forEach(media=>{
     if(media.tagName!=='VIDEO')return;
+    if(!media.dataset.orientationReady){
+      media.dataset.orientationReady='1';
+      media.addEventListener('loadedmetadata',()=>setFeedVideoOrientation(media),{once:true});
+    }
+    if(media.readyState>=1)setFeedVideoOrientation(media);
     if(feedVideoObserver){feedVideoObserver.observe(media);}
     else if(creatorVideoAutoplay&&!document.hidden){media.muted=true;const p=media.play();if(p?.catch)p.catch(()=>{});}
     else if(!creatorVideoAutoplay)media.pause();
