@@ -1356,9 +1356,18 @@ async function searchReelMusic(query){
   const data=await response.json(),pages=Object.values(data.query?.pages||{});
   const tracks=pages.map(p=>{const info=p.imageinfo?.[0]||{},meta=info.extmetadata||{};return {title:(p.title||'').replace(/^File:/,''),url:info.url,mime:info.mime||'',license:(meta.LicenseShortName?.value||'Licence details unavailable').replace(/<[^>]*>/g,''),artist:(meta.Artist?.value||'Unknown artist').replace(/<[^>]*>/g,'').replace(/&amp;/g,'&'),description:(meta.UsageTerms?.value||'').replace(/<[^>]*>/g,'')}}).filter(t=>t.url&&t.mime.startsWith('audio/'));
   if(!tracks.length){list.innerHTML='<p>No matching audio files found. Try another search.</p>';return;}
-  list.innerHTML=tracks.map((t,i)=>'<article class="reel-music-item"><div class="reel-music-track-info"><b>'+escapeHTML(t.title)+'</b><small>'+escapeHTML(t.artist.slice(0,110))+'</small><small>Licence: '+escapeHTML(t.license)+'</small></div><div class="reel-music-track-actions"><button type="button" data-music-preview="'+i+'">Listen</button><button type="button" data-music-use="'+i+'">Use</button><a href="'+escapeHTML(t.url)+'" download target="_blank" rel="noopener">Download</a></div></article>').join('');
+  list.innerHTML=tracks.map((t,i)=>'<article class="reel-music-item"><div class="reel-music-track-info"><b>'+escapeHTML(t.title)+'</b><small>'+escapeHTML(t.artist.slice(0,110))+'</small><small>Licence: '+escapeHTML(t.license)+'</small></div><div class="reel-music-track-actions"><button type="button" data-music-preview="'+i+'">Listen</button><button type="button" data-music-use="'+i+'">Use</button><button type="button" data-music-download="'+i+'">Download</button></div></article>').join('');
   window.__diloraReelMusicResults=tracks;
  }catch(error){list.innerHTML='<p>'+escapeHTML(error.message||'Could not load music.')+'</p>';}
+}
+async function downloadReelMusic(index){
+ const track=window.__diloraReelMusicResults?.[index];if(!track)return;
+ try{
+  const response=await fetch(track.url,{mode:'cors'});if(!response.ok)throw new Error('Download unavailable.');
+  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=track.title.replace(/[^a-z0-9._-]/gi,'_');document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+ }catch(error){message($('#reel-camera-status'),'Download failed. Open the track link from Wikimedia Commons and save it there.',true);window.open(track.url,'_blank','noopener');}
 }
 async function useReelMusic(index){
  const track=window.__diloraReelMusicResults?.[index];if(!track)return;
@@ -2156,6 +2165,7 @@ async function init(){
    const tool=event.target.closest('[data-reel-tool]');if(tool){const kind=tool.dataset.reelTool;if(kind==='flip'){reelCameraFacing=reelCameraFacing==='user'?'environment':'user';startReelCamera();}else showReelCameraOptions(kind);return;}
    const option=event.target.closest('[data-reel-option]');if(option){const kind=option.dataset.reelKind,value=option.dataset.reelOption;if(kind==='timer')reelCameraTimer=Number(value);if(kind==='speed'){reelCameraSpeed=Number(value);$('#reel-camera-preview').playbackRate=reelCameraSpeed;}return;}
    const preview=event.target.closest('[data-music-preview]');if(preview){const track=window.__diloraReelMusicResults?.[Number(preview.dataset.musicPreview)];if(track){window.__diloraMusicPreview?.pause();window.__diloraMusicPreview=new Audio(track.url);window.__diloraMusicPreview.play().catch(()=>message($('#reel-camera-status'),'Preview could not play on this device.',true));}return;}
+   const download=event.target.closest('[data-music-download]');if(download){downloadReelMusic(Number(download.dataset.musicDownload));return;}
    const use=event.target.closest('[data-music-use]');if(use){window.__diloraMusicPreview?.pause();useReelMusic(Number(use.dataset.musicUse));return;}
    const category=event.target.closest('[data-music-query]');if(category){searchReelMusic(category.dataset.musicQuery);$('#reel-music-search').value=category.dataset.musicQuery;return;}
   });
