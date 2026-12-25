@@ -2094,7 +2094,6 @@ async function init(){
   $('#reel-camera-gallery').addEventListener('click',()=>$('#reel-upload-file').click());
   $('#reel-camera-switch').addEventListener('click',async()=>{reelCameraFacing=reelCameraFacing==='user'?'environment':'user';await startReelCamera();});
   $('#reel-camera-record').addEventListener('click',()=>{if(reelCameraRecorder&&reelCameraRecorder.state==='recording'){reelCameraRecorder.stop();$('#reel-camera-record').classList.remove('recording');}else recordReelFromCamera();});
-  $('#reel-camera-tools').addEventListener('click',()=>{});
   $('#reel-camera-modal').addEventListener('click',event=>{
    const tool=event.target.closest('[data-reel-tool]');if(tool){const kind=tool.dataset.reelTool;if(kind==='flip'){reelCameraFacing=reelCameraFacing==='user'?'environment':'user';startReelCamera();}else showReelCameraOptions(kind);return;}
    const option=event.target.closest('[data-reel-option]');if(option){const kind=option.dataset.reelKind,value=option.dataset.reelOption;if(kind==='effects'||kind==='beauty')setReelCameraFilter(value);if(kind==='timer')reelCameraTimer=Number(value);if(kind==='speed'){reelCameraSpeed=Number(value);$('#reel-camera-preview').playbackRate=reelCameraSpeed;}return;}
