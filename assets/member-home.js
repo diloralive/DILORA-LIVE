@@ -1298,6 +1298,17 @@ async function loadReels(reset=true){
 
 window.diloraLoadMoreReels=async()=>{if(!reelHasMore)return {hasMore:false};try{const result=await loadReels(false);return result||{hasMore:reelHasMore};}catch(error){return {hasMore:false,error:true};}};
 
+
+let reelGreenScreenEnabled=false,reelBeautyEnabled=false,reelTemplateText='',reelLastRecordedBlob=null;
+function setReelStudioStatus(t){const n=$('#reel-studio-status');if(n)n.textContent=t;}
+function openReelCreatorTools(){ $('#reel-creator-tools').hidden=false;$('#reel-camera-effect-rail').hidden=true;$('#reel-camera-tools-bottom').hidden=true; }
+function closeReelCreatorTools(){ $('#reel-creator-tools').hidden=true;$('#reel-camera-effect-rail').hidden=false;$('#reel-camera-tools-bottom').hidden=false; }
+function applyReelBeauty(){const level=Number($('#reel-beauty-level').value||0);$('#reel-camera-preview').style.filter=[reelCameraFilter,level?'brightness('+(1+level/500)+') saturate('+(1+level/180)+') contrast(.98)':''].filter(Boolean).join(' ');}
+function applyReelTemplate(){const v=$('#reel-template-select').value,title=$('#reel-template-title').value.trim(),labels={breaking:'BREAKING NEWS',vlog:'MY DAILY VLOG',dance:'DANCE TIME',quote:'A MOMENT TO REMEMBER'};reelTemplateText=v?(title||labels[v]):'';const n=$('#reel-template-overlay');n.textContent=reelTemplateText;n.hidden=!reelTemplateText;setReelStudioStatus(reelTemplateText?'Template applied to camera preview.':'Template cleared.');}
+function openReelDraftDB(){return new Promise((resolve,reject)=>{const q=indexedDB.open('dilora-reel-drafts',1);q.onupgradeneeded=()=>q.result.createObjectStore('drafts');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});}
+async function saveReelDraft(){try{const db=await openReelDraftDB(),tx=db.transaction('drafts','readwrite');tx.objectStore('drafts').put({blob:reelLastRecordedBlob,script:$('#reel-teleprompter-text').value,template:reelTemplateText,musicName:reelCameraMusic?.name||'',savedAt:Date.now()},'latest');await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onerror=()=>no(tx.error);});db.close();setReelStudioStatus(reelLastRecordedBlob?'Draft saved on this device.':'Camera settings saved; record a clip to save video.');}catch(e){setReelStudioStatus('Draft save failed: '+(e.message||'storage unavailable'));}}
+async function loadReelDraft(){try{const db=await openReelDraftDB(),tx=db.transaction('drafts','readonly'),q=tx.objectStore('drafts').get('latest');const d=await new Promise((ok,no)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error);});db.close();if(!d){setReelStudioStatus('No saved draft found.');return;}$('#reel-teleprompter-text').value=d.script||'';reelTemplateText=d.template||'';$('#reel-template-overlay').textContent=reelTemplateText;$('#reel-template-overlay').hidden=!reelTemplateText;if(d.blob){reelLastRecordedBlob=d.blob;$('#reel-record-review').hidden=false;$('#reel-review-video').src=URL.createObjectURL(d.blob);}setReelStudioStatus('Draft loaded on this device.');}catch(e){setReelStudioStatus('Draft load failed: '+(e.message||'storage unavailable'));}}
+function drawReelGreenScreen(ctx,w,h){if(!reelGreenScreenEnabled)return;try{const frame=ctx.getImageData(0,0,w,h),d=frame.data,blue=$('#reel-greenscreen-color').value==='blue';for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],key=blue?(b>r*1.18&&b>g*1.08):(g>r*1.18&&g>b*1.12);if(key&&Math.max(r,g,b)-Math.min(r,g,b)>28)d[i+3]=0;}ctx.putImageData(frame,0,0);}catch{}}
 async function openReelCamera(){
  const modal=$('#reel-camera-modal');modal.hidden=false;document.body.classList.add('reel-camera-open');
  $('#reel-music-page').hidden=true;$('#reel-record-review').hidden=true;await startReelCamera();
@@ -1389,7 +1400,7 @@ function drawReelCameraFrame(){
  ctx.save();ctx.clearRect(0,0,w,h);ctx.filter=reelCameraFilter;
  const scale=Math.max(w/video.videoWidth,h/video.videoHeight),sw=w/scale,sh=h/scale,sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2;
  if(reelCameraFacing==='user'){ctx.translate(w,0);ctx.scale(-1,1);}
- ctx.drawImage(video,sx,sy,sw,sh,0,0,w,h);ctx.restore();reelCameraCanvasFrame=requestAnimationFrame(drawReelCameraFrame);
+ ctx.drawImage(video,sx,sy,sw,sh,0,0,w,h);ctx.restore();drawReelGreenScreen(ctx,w,h);if(reelTemplateText){ctx.save();ctx.fillStyle='rgba(10,10,18,.68)';ctx.fillRect(0,h-150,w,100);ctx.fillStyle='#fff';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.fillText(reelTemplateText.slice(0,34),w/2,h-88);ctx.restore();}reelCameraCanvasFrame=requestAnimationFrame(drawReelCameraFrame);
 }
 async function recordReelFromCamera(){
  if(!reelCameraStream){message($('#reel-camera-status'),'Camera is not ready.',true);return;}
@@ -1422,6 +1433,7 @@ async function recordReelFromCamera(){
   reelCameraRecorder.ondataavailable=e=>{if(e.data?.size)reelCameraChunks.push(e.data);};
   reelCameraRecorder.onstop=()=>{
    const blob=new Blob(reelCameraChunks,{type:reelCameraRecorder.mimeType||'video/webm'});
+   reelLastRecordedBlob=blob;
    const file=new File([blob],'dilora-reel-'+Date.now()+'.webm',{type:blob.type});
    const input=$('#reel-upload-file'),transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;
    stopReelCameraStream();canvasStream.getTracks().forEach(t=>t.stop());
@@ -2157,6 +2169,14 @@ async function init(){
   $('#followers-list').addEventListener('click',handleFollowBackClick);
   $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
   $('#reel-camera-open').addEventListener('click',openReelCamera);
+  const studioButton=document.createElement('button');studioButton.type='button';studioButton.id='reel-camera-studio-tools';studioButton.textContent='✦ Studio';$('#reel-camera-tools-bottom').appendChild(studioButton);studioButton.addEventListener('click',openReelCreatorTools);
+  $('#reel-tools-close').addEventListener('click',closeReelCreatorTools);
+  $('#reel-teleprompter-toggle').addEventListener('click',()=>{const n=$('#reel-teleprompter-overlay'),t=$('#reel-teleprompter-text').value.trim();if(!t){setReelStudioStatus('Add your script first.');return;}n.textContent=t;n.hidden=!n.hidden;$('#reel-teleprompter-toggle').textContent=n.hidden?'Show teleprompter':'Hide teleprompter';});
+  $('#reel-greenscreen-toggle').addEventListener('click',()=>{reelGreenScreenEnabled=!reelGreenScreenEnabled;$('#reel-greenscreen-toggle').textContent='Green screen: '+(reelGreenScreenEnabled?'On':'Off');setReelStudioStatus(reelGreenScreenEnabled?'Green/blue pixels will be keyed out in the recording.':'Green screen disabled.');});
+  $('#reel-beauty-toggle').addEventListener('click',()=>{reelBeautyEnabled=!reelBeautyEnabled;applyReelBeauty();$('#reel-beauty-toggle').textContent='Beauty: '+(reelBeautyEnabled?'On':'Off');});
+  $('#reel-beauty-level').addEventListener('input',()=>{if(reelBeautyEnabled)applyReelBeauty();});
+  $('#reel-template-apply').addEventListener('click',applyReelTemplate);
+  $('#reel-draft-save').addEventListener('click',saveReelDraft);$('#reel-draft-load').addEventListener('click',loadReelDraft);
   $('#reel-camera-close').addEventListener('click',closeReelCamera);
   $('#reel-camera-gallery').addEventListener('click',()=>{closeReelCamera();$('#reel-upload-file').click();});
   $('#reel-camera-record').addEventListener('click',()=>{if(reelCameraRecorder&&reelCameraRecorder.state==='recording'){reelCameraRecorder.stop();$('#reel-camera-record').classList.remove('recording');}else recordReelFromCamera();});
