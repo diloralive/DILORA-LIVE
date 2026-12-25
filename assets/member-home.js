@@ -1190,11 +1190,11 @@ async function loadReels(reset=true){
  }catch(error){
   if(reset)box.innerHTML='<div class="empty-state">'+escapeHTML(error.message||'Reels could not be loaded.')+'</div>';
   if(more){more.hidden=false;more.disabled=false;more.textContent='Retry loading Reels';}
-  throw error;
+  return {hasMore:false,error:true};
  }finally{reelLoading=false;}
 }
 
-window.diloraLoadMoreReels=async()=>{if(!reelHasMore)return {hasMore:false};try{await loadReels(false);return {hasMore:reelHasMore};}catch(error){return {hasMore:false,error:true};}};
+window.diloraLoadMoreReels=async()=>{if(!reelHasMore)return {hasMore:false};try{const result=await loadReels(false);return result||{hasMore:reelHasMore};}catch(error){return {hasMore:false,error:true};}};
 
 async function uploadReel(){
  const input=$('#reel-upload-file'),file=input?.files?.[0];if(!file)return;
