@@ -376,3 +376,15 @@ body.reel-camera-open{overflow:hidden!important}
  .social-page .reel-card-media video:not([src]){visibility:hidden!important}
  .social-page .reel-card>div:last-child{color:#241522!important}
 }
+
+/* Gallery video trim editor, capped to one-minute Reels */
+
+.reel-gallery-crop{position:fixed;z-index:100000;inset:0;background:#fff;color:#241522;padding:18px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.reel-gallery-crop[hidden]{display:none!important}
+.reel-gallery-crop header{display:flex;align-items:center;justify-content:space-between;font-size:19px}
+.reel-gallery-crop header button{border:0;background:#fce8f2;border-radius:50%;width:40px;height:40px;font-size:26px}
+.reel-gallery-crop video{width:100%;max-height:52vh;object-fit:contain;background:#111;border-radius:14px}
+.reel-gallery-crop label{display:flex;flex-direction:column;gap:7px;font-weight:600}
+.reel-gallery-crop input[type=range]{width:100%;accent-color:#d83c91}
+.reel-gallery-crop .reel-gallery-note{color:#806b79;font-size:13px}
+.reel-gallery-crop #reel-gallery-use{min-height:48px}
