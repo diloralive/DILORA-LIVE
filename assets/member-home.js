@@ -1348,11 +1348,10 @@ async function recordReelFromCamera(){
  countdown.hidden=true;
  const video=$('#reel-camera-preview');reelCameraCanvas=document.createElement('canvas');reelCameraCanvas.width=720;reelCameraCanvas.height=1280;
  const canvasStream=reelCameraCanvas.captureStream(30);reelCameraCanvasFrame=requestAnimationFrame(drawReelCameraFrame);
- reelCameraStream.getAudioTracks().forEach(track=>canvasStream.addTrack(track));
  if(reelCameraMusic){
-  try{reelCameraAudioContext=new AudioContext();await reelCameraAudioContext.resume();reelCameraMusicElement=new Audio(URL.createObjectURL(reelCameraMusic));reelCameraMusicElement.loop=true;const musicSource=reelCameraAudioContext.createMediaElementSource(reelCameraMusicElement);const musicOut=reelCameraAudioContext.createMediaStreamDestination();musicSource.connect(musicOut);musicOut.stream.getAudioTracks().forEach(track=>canvasStream.addTrack(track));await reelCameraMusicElement.play();}
-  catch(error){message($('#reel-camera-status'),'Music could not be mixed on this device; video will record without it.',true);}
- }
+  try{reelCameraAudioContext=new AudioContext();await reelCameraAudioContext.resume();const mixedAudio=reelCameraAudioContext.createMediaStreamDestination();const micSource=reelCameraAudioContext.createMediaStreamSource(new MediaStream(reelCameraStream.getAudioTracks()));micSource.connect(mixedAudio);reelCameraMusicElement=new Audio(URL.createObjectURL(reelCameraMusic));reelCameraMusicElement.loop=true;const musicSource=reelCameraAudioContext.createMediaElementSource(reelCameraMusicElement);musicSource.connect(mixedAudio);mixedAudio.stream.getAudioTracks().forEach(track=>canvasStream.addTrack(track));await reelCameraMusicElement.play();}
+  catch(error){reelCameraStream.getAudioTracks().forEach(track=>canvasStream.addTrack(track));message($('#reel-camera-status'),'Music could not be mixed on this device; recording with microphone only.',true);}
+ }else{reelCameraStream.getAudioTracks().forEach(track=>canvasStream.addTrack(track));}
  const type=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
  reelCameraChunks=[];reelCameraRecorder=new MediaRecorder(canvasStream,type?{mimeType:type}:undefined);
  reelCameraRecorder.ondataavailable=e=>{if(e.data?.size)reelCameraChunks.push(e.data);};
@@ -2091,7 +2090,7 @@ async function init(){
   $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
   $('#reel-camera-open').addEventListener('click',openReelCamera);
   $('#reel-camera-close').addEventListener('click',closeReelCamera);
-  $('#reel-camera-gallery').addEventListener('click',()=>$('#reel-upload-file').click());
+  $('#reel-camera-gallery').addEventListener('click',()=>{closeReelCamera();$('#reel-upload-file').click();});
   $('#reel-camera-switch').addEventListener('click',async()=>{reelCameraFacing=reelCameraFacing==='user'?'environment':'user';await startReelCamera();});
   $('#reel-camera-record').addEventListener('click',()=>{if(reelCameraRecorder&&reelCameraRecorder.state==='recording'){reelCameraRecorder.stop();$('#reel-camera-record').classList.remove('recording');}else recordReelFromCamera();});
   $('#reel-camera-modal').addEventListener('click',event=>{
