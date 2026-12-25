@@ -1,0 +1,17 @@
+/* Four-item mobile bottom navigation: Reels, Live, centered Home, Marketplace */
+@media(max-width:760px){
+ .mobile-app-nav{position:fixed!important;z-index:1000!important;left:0!important;right:0!important;bottom:0!important;height:68px!important;min-height:68px!important;display:flex!important;align-items:center!important;justify-content:space-around!important;gap:0!important;padding:5px 8px calc(5px + env(safe-area-inset-bottom,0px))!important;box-sizing:content-box!important;background:linear-gradient(180deg,#160d29,#0b0718)!important;border-top:1px solid #5a3679!important}
+ .mobile-app-nav [data-mobile-view]{position:relative!important;display:flex!important;flex:1 1 0!important;min-width:0!important;height:58px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;padding:4px 2px!important;border:0!important;border-radius:14px!important;background:transparent!important;color:#c5a7e6!important}
+ .mobile-app-nav [data-mobile-view] span{font-size:23px!important;line-height:26px!important}
+ .mobile-app-nav [data-mobile-view] small{font-size:10px!important;line-height:14px!important}
+ .mobile-app-nav [data-mobile-view="feed"]{position:absolute!important;left:50%!important;top:-13px!important;transform:translateX(-50%)!important;flex:none!important;width:66px!important;height:66px!important;border:2px solid #d48aff!important;border-radius:21px!important;background:linear-gradient(145deg,#922df1,#5d1bb7)!important;color:#fff!important;box-shadow:0 0 20px #9c39ff88!important}
+ .mobile-app-nav [data-mobile-view="feed"] span{font-size:29px!important;line-height:32px!important}
+ .mobile-app-nav [data-mobile-view="feed"] small{font-size:10px!important;font-weight:800!important}
+ .mobile-app-nav [data-mobile-view="feed"].active{color:#ffe27a!important;box-shadow:0 0 22px #a13cffaa,inset 0 0 0 1px #ffe27a!important}
+ .mobile-app-nav [data-mobile-view="reels"]{margin-right:auto!important;margin-left:4%!important}
+ .mobile-app-nav [data-mobile-view="live"]{margin-right:17%!important}
+ .mobile-app-nav [data-mobile-view="marketplace"]{margin-left:17%!important;margin-right:4%!important}
+ .mobile-app-nav [data-mobile-view]:not([data-mobile-view="feed"]).active{color:#f3c5ff!important;background:#8e37d822!important}
+ body.social-page{padding-bottom:calc(82px + env(safe-area-inset-bottom,0px))!important}
+ #mobile-menu-drawer{padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))!important}
+}
