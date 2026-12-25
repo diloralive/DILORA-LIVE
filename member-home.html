@@ -109,21 +109,42 @@
     <section id="view-reels" class="social-view" hidden><div class="section-title"><div><h2>Reels</h2><p>Short videos from the DILORA community.</p></div><div class="section-actions"><button class="button button-small" id="reels-refresh" type="button">↻ Refresh</button><button class="button button-small" id="reel-upload-trigger" type="button">＋ Upload Reel</button></div><input id="reel-upload-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov,.webm" hidden></div><p id="reel-upload-status" class="inline-status" aria-live="polite"></p>
 <div class="reel-create-actions"><button class="button" id="reel-camera-open" type="button">📷 Create Reel with Camera</button><span>Record, add music and effects, then edit before publishing.</span></div>
 <div class="reel-camera-modal" id="reel-camera-modal" hidden role="dialog" aria-modal="true" aria-label="Create a Reel">
- <div class="reel-camera-panel">
-  <div class="reel-camera-head"><div><b>Create Reel</b><small>Make a short video for DILORA LIVE</small></div><button type="button" id="reel-camera-close" aria-label="Close camera">×</button></div>
-  <div class="reel-camera-stage"><video id="reel-camera-preview" autoplay muted playsinline></video><div class="reel-camera-timer" id="reel-camera-countdown" hidden></div><span class="reel-camera-live-label">DILORA LIVE</span></div>
-  <div class="reel-camera-tools">
-   <button type="button" data-reel-tool="music">♫ <span>Add Music</span></button>
-   <button type="button" data-reel-tool="effects">✧ <span>Effects</span></button>
-   <button type="button" data-reel-tool="beauty">✦ <span>Beauty</span></button>
+ <div class="reel-camera-panel reel-camera-fullscreen">
+  <div class="reel-camera-head"><div><b>Create Reel</b><small id="reel-camera-top-status">Ready to create</small></div><button type="button" id="reel-camera-close" aria-label="Close camera">×</button></div>
+  <div class="reel-camera-stage reel-camera-stage-full"><video id="reel-camera-preview" autoplay muted playsinline></video><div class="reel-camera-timer" id="reel-camera-countdown" hidden></div><span class="reel-camera-live-label">DILORA LIVE</span><div class="reel-camera-selected-music" id="reel-camera-selected-music" hidden></div>
+   <div class="reel-camera-effect-rail" id="reel-camera-effect-rail" aria-label="Live camera effects">
+    <button type="button" data-reel-effect="none" class="active"><i>◉</i><span>Original</span></button>
+    <button type="button" data-reel-effect="contrast(1.18) saturate(1.35)"><i>✦</i><span>Vivid</span></button>
+    <button type="button" data-reel-effect="sepia(.45) saturate(1.2)"><i>☀</i><span>Warm</span></button>
+    <button type="button" data-reel-effect="grayscale(1)"><i>◐</i><span>B&W</span></button>
+    <button type="button" data-reel-effect="hue-rotate(35deg) saturate(1.3)"><i>✧</i><span>Dream</span></button>
+    <button type="button" data-reel-effect="brightness(1.15) contrast(1.08)"><i>☼</i><span>Glow</span></button>
+    <button type="button" data-reel-effect="brightness(1.08) contrast(.96) saturate(1.08)"><i>♡</i><span>Beauty</span></button>
+   </div>
+  </div>
+  <div class="reel-camera-tools reel-camera-tools-bottom">
+   <button type="button" data-reel-tool="music">♫ <span>Music</span></button>
    <button type="button" data-reel-tool="timer">◷ <span>Timer</span></button>
    <button type="button" data-reel-tool="speed">1× <span>Speed</span></button>
    <button type="button" data-reel-tool="flip">↻ <span>Flip</span></button>
+   <button type="button" id="reel-camera-gallery">▧ <span>Gallery</span></button>
   </div>
-  <div class="reel-camera-options" id="reel-camera-options" hidden></div>
-  <input id="reel-camera-music-file" type="file" accept="audio/*" hidden>
-  <div class="reel-camera-bottom"><button type="button" id="reel-camera-gallery">▧ Gallery</button><button type="button" id="reel-camera-record" class="reel-record-button" aria-label="Start recording"><span></span></button><button type="button" id="reel-camera-switch">Front / Back</button></div>
+  <div class="reel-camera-bottom"><span class="reel-camera-hint" id="reel-camera-music-hint">Add music for dance or acting</span><button type="button" id="reel-camera-record" class="reel-record-button" aria-label="Start recording"><span></span></button><span class="reel-camera-hint">Tap to record</span></div>
   <p id="reel-camera-status" class="inline-status" aria-live="polite">Allow camera and microphone access to start.</p>
+  <section class="reel-music-page" id="reel-music-page" hidden>
+   <header><button type="button" id="reel-music-back">‹</button><div><b>Choose Music</b><small>Open-license tracks from Wikimedia Commons</small></div></header>
+   <label class="reel-music-search">⌕ <input id="reel-music-search" type="search" placeholder="Search music, mood or artist"></label>
+   <div class="reel-music-categories"><button type="button" data-music-query="instrumental music">Instrumental</button><button type="button" data-music-query="dance music">Dance</button><button type="button" data-music-query="Indian music">Indian</button><button type="button" data-music-query="electronic music">Electronic</button></div>
+   <div id="reel-music-list" class="reel-music-list"><p>Loading music…</p></div>
+   <p class="reel-music-license-note">Check each track's licence and attribution before publishing. Downloaded tracks are saved only when you tap Download.</p>
+  </section>
+  <section class="reel-record-review" id="reel-record-review" hidden>
+   <header><b>Preview your Reel</b><button type="button" id="reel-review-close">×</button></header>
+   <video id="reel-review-video" controls playsinline></video>
+   <div class="reel-review-actions"><button type="button" id="reel-review-retake">Retake</button><button type="button" id="reel-review-upload">Use video & Upload</button></div>
+   <p id="reel-review-status" aria-live="polite"></p>
+  </section>
+  <input id="reel-camera-music-file" type="file" accept="audio/*" hidden>
  </div>
 </div><div id="reels-list" class="reels-list"><div class="empty-state">Loading Reels…</div></div><button id="reels-load-more" class="button button-small" type="button" hidden>Load more Reels</button></section>
     <section id="view-messages" class="social-view" hidden><div class="section-title"><div><h2>Messages</h2><p>Private messages between DILORA members.</p></div></div><div class="message-start"><input id="message-username" placeholder="Enter username (without @)" autocomplete="off"><button id="message-open" class="button button-small" type="button">Open chat</button></div><div class="message-inbox"><h3>Recent conversations</h3><div id="message-inbox-list" class="message-inbox-list"><div class="empty-state">Loading conversations…</div></div></div><div id="chat-peer" class="chat-peer">Choose a member to start chatting.</div><div id="chat-list" class="chat-list"></div><form id="message-form" class="message-form"><input id="message-text" maxlength="2000" placeholder="Write a message…" required><button class="button button-small" type="submit">Send</button></form><p id="message-status" class="inline-status"></p></section>
