@@ -204,3 +204,22 @@
  .social-page .mobile-app-nav [data-mobile-view="feed"].active{color:#fff!important;box-shadow:0 0 0 1px #e15a9b,0 5px 18px #df4b9650!important}
  .social-page .mobile-app-nav [data-mobile-view]:not([data-mobile-view="feed"]).active{color:#d83e8c!important;background:#fff0f7!important}
 }
+
+/* Creator-controlled Home feed media behaviour + immersive photo viewer */
+.creator-media-settings{margin:14px 0;padding:16px;border:1px solid #f1d7e4;border-radius:14px;background:#fff}
+.creator-media-settings h3{margin:0 0 5px;color:#291b25}
+.creator-media-settings p{margin:0 0 12px;color:#806b79;font-size:13px}
+.creator-media-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid #f1dce7;cursor:pointer}
+.creator-media-toggle span{display:grid;gap:4px}
+.creator-media-toggle b{color:#291b25;font-size:14px}
+.creator-media-toggle small{color:#806b79;font-size:12px;line-height:1.45}
+.creator-media-toggle input{appearance:none;width:48px;height:28px;flex:0 0 48px;border-radius:20px;background:#cbbec5;position:relative;cursor:pointer;transition:background .2s}
+.creator-media-toggle input:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0002;transition:transform .2s}
+.creator-media-toggle input:checked{background:#df438f}
+.creator-media-toggle input:checked:before{transform:translateX(20px)}
+.dilora-image-viewer[hidden]{display:none!important}
+.dilora-image-viewer{position:fixed;inset:0;z-index:99999;background:rgba(10,6,12,.97);display:flex;align-items:center;justify-content:center;padding:20px}
+.dilora-image-viewer img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.dilora-image-viewer-close{position:absolute;top:max(14px,env(safe-area-inset-top));right:16px;width:44px;height:44px;border:0;border-radius:50%;background:#ffffffed;color:#241522;font-size:30px;line-height:1;z-index:2}
+body.dilora-image-viewer-open{overflow:hidden}
+#feed-list .feed-post img.post-media,#my-posts .feed-post img.post-media,#saved-posts .feed-post img.post-media{cursor:zoom-in}
