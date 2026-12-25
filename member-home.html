@@ -43,7 +43,7 @@
     <div class="social-welcome"><div><div class="eyebrow">DILORA LIVE MEMBER</div><h1>Welcome, <span id="member-display-name">Member</span></h1><p id="member-email">Loading your account…</p></div><div class="username-chip"><small>YOUR USERNAME</small><strong id="member-username">@Loading…</strong></div></div>
     <section id="view-feed" class="social-view">
       <div class="section-title"><div><h2>Your Feed</h2><p>Moments shared by the DILORA community.</p></div><button class="button button-small" id="feed-refresh" type="button">↻ Refresh</button></div>
-      <div class="stories-strip" id="stories-strip"><label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/x-m4v,.m4v" hidden></small></label><div class="story-coming"><span>✦</span><small>Loading stories…</small></div></div>
+      <div class="stories-strip dilora-home-stories" id="stories-strip"><label class="story-own"><span>＋</span><small>Add story<input id="story-file" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,video/x-m4v,.m4v" hidden></small></label><div class="story-coming"><span>✦</span><small>Loading stories…</small></div></div>
       <button id="stories-load-more" class="button button-small" type="button" hidden>Load more stories</button>
       <section class="story-highlights-section" id="feed-highlights" ><div class="section-title"><div><h3>Story Highlights</h3><p>Save your favourite stories into collections so you can revisit them later.</p></div><button id="story-highlights-refresh" class="button button-small" type="button">Refresh</button></div><div id="story-highlights-list" class="story-highlights-list"><span class="editor-help">Loading your highlights…</span></div></section>
       <form id="post-form" class="composer">
@@ -90,7 +90,7 @@
  <div class="video-editor-actions"><button type="button" class="button button-small" id="video-editor-reset">Reset edits</button><button type="button" class="button button-small" id="video-editor-export">Apply edits to video</button></div>
  <p id="video-editor-status" class="inline-status" aria-live="polite">Choose a video to start editing.</p>
 </section>
-        <div class="composer-bottom"><label class="upload-label">▧ Photo / Video<input id="post-media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><span class="composer-hint">Be kind. Be real. Be DILORA.</span><button class="button button-small" id="publish-post" type="submit">Share post ↗</button></div>
+        <div class="composer-bottom"><label class="upload-label">▧ Photo / Video<input id="post-media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><button type="button" class="home-composer-live social-nav-item" data-view="live">◉ Go Live</button><span class="composer-hint">Be kind. Be real. Be DILORA.</span><button class="button button-small" id="publish-post" type="submit">Share post ↗</button></div>
         <p class="inline-status" id="post-status" aria-live="polite"></p>
       </form>
       <div id="feed-list" class="feed-list"><div class="empty-state">Loading your community feed…</div></div>
