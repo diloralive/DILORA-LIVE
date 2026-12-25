@@ -65,6 +65,7 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      # Ensure WebView camera and audio capture permissions are present in the generated APK.
       - name: Add camera and microphone permissions
         run: |
           python3 - <<'PY'
