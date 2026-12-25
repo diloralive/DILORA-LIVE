@@ -1306,7 +1306,7 @@ async function startReelCamera(){
  try{
   stopReelCameraStream();
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera is unavailable. Check Android camera permission and use the installed app.');
-  const constraints={audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:{ideal:reelCameraFacing},width:{ideal:1920},height:{ideal:1080},aspectRatio:{ideal:9/16},frameRate:{ideal:30,max:30}}};
+  const constraints={audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:{ideal:reelCameraFacing},width:{ideal:1080},height:{ideal:1920},aspectRatio:{ideal:9/16},frameRate:{ideal:30,max:30}}};
   reelCameraStream=await navigator.mediaDevices.getUserMedia(constraints);
   const video=$('#reel-camera-preview');video.srcObject=reelCameraStream;video.style.filter=reelCameraFilter;await video.play();
   const track=reelCameraStream.getVideoTracks()[0],settings=track?.getSettings?.()||{};
@@ -1333,6 +1333,7 @@ function setReelCameraFilter(filter){
  $('#reel-camera-effect-rail')?.querySelectorAll('[data-reel-effect]').forEach(b=>b.classList.toggle('active',b.dataset.reelEffect===filter));
 }
 function showReelCameraOptions(kind){
+ if(kind==='music'){openReelMusicPage();return;}
  const box=$('#reel-camera-options');if(!box)return;
  const options={timer:[['0','Off'],['3','3 sec'],['5','5 sec'],['10','10 sec']],speed:[['0.5','0.5×'],['1','1×'],['1.5','1.5×'],['2','2×']]};
  box.hidden=false;
@@ -2154,7 +2155,8 @@ async function init(){
    const effect=event.target.closest('[data-reel-effect]');if(effect){setReelCameraFilter(effect.dataset.reelEffect);return;}
    const tool=event.target.closest('[data-reel-tool]');if(tool){const kind=tool.dataset.reelTool;if(kind==='flip'){reelCameraFacing=reelCameraFacing==='user'?'environment':'user';startReelCamera();}else showReelCameraOptions(kind);return;}
    const option=event.target.closest('[data-reel-option]');if(option){const kind=option.dataset.reelKind,value=option.dataset.reelOption;if(kind==='timer')reelCameraTimer=Number(value);if(kind==='speed'){reelCameraSpeed=Number(value);$('#reel-camera-preview').playbackRate=reelCameraSpeed;}return;}
-   const use=event.target.closest('[data-music-use]');if(use){useReelMusic(Number(use.dataset.musicUse));return;}
+   const preview=event.target.closest('[data-music-preview]');if(preview){const track=window.__diloraReelMusicResults?.[Number(preview.dataset.musicPreview)];if(track){window.__diloraMusicPreview?.pause();window.__diloraMusicPreview=new Audio(track.url);window.__diloraMusicPreview.play().catch(()=>message($('#reel-camera-status'),'Preview could not play on this device.',true));}return;}
+   const use=event.target.closest('[data-music-use]');if(use){window.__diloraMusicPreview?.pause();useReelMusic(Number(use.dataset.musicUse));return;}
    const category=event.target.closest('[data-music-query]');if(category){searchReelMusic(category.dataset.musicQuery);$('#reel-music-search').value=category.dataset.musicQuery;return;}
   });
   $('#reel-music-back').addEventListener('click',closeReelMusicPage);
