@@ -1,0 +1,53 @@
+/* DILORA LIVE — premium mobile design, additive layer */
+:root{--dl-bg:#100b24;--dl-card:#1b1333;--dl-line:#382653;--dl-text:#f8f5ff;--dl-muted:#b4a6cc;--dl-gold:#f5c66a;--dl-purple:#8b5cf6}
+@media(max-width:800px){
+body.social-page{background:var(--dl-bg)!important;color:var(--dl-text)!important;padding-bottom:calc(76px + env(safe-area-inset-bottom));}
+.social-page .social-header{background:#100b24!important;border-color:var(--dl-line)!important;padding-top:env(safe-area-inset-top)}
+.social-page .social-layout{display:block;padding:12px;max-width:100%}
+.social-page .social-sidebar,.social-page .social-right{display:none}
+.social-page .social-content{width:100%;min-width:0}
+.social-page .social-welcome{display:none}
+.social-page .social-view{min-width:0}
+.social-page .social-view[hidden],.social-page [hidden]{display:none!important}
+.social-page .section-title{gap:10px;margin:8px 0 16px;align-items:center}
+.social-page h2,.social-page h3{color:var(--dl-text)}
+.social-page .section-title p,.social-page .editor-help,.social-page .composer-hint{color:var(--dl-muted)}
+.social-page .button{background:linear-gradient(135deg,#7c3aed,#a855f7);color:white;border:0;border-radius:12px}
+.social-page .button-small{padding:9px 12px}
+.social-page .composer,.social-page .post-card,.social-page .right-card,.social-page .friends-panel,.social-page .panel,.social-page .live-pro-card,.social-page .live-chat-panel,.social-page .safety-panel,.social-page .creator-promo,.social-page .story-highlights-section{background:var(--dl-card);border:1px solid var(--dl-line);border-radius:18px;color:var(--dl-text)}
+.social-page .composer{padding:14px;margin:14px 0}
+.social-page textarea,.social-page input:not([type=file]),.social-page select{color:var(--dl-text);background:#251a40;border-color:var(--dl-line);border-radius:10px}
+.social-page .stories-strip{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:3px 0 10px}
+.social-page .story-own,.social-page .story-coming{flex:0 0 86px;min-height:110px;border-radius:15px;background:#25163e;border:1px solid var(--dl-line)}
+.social-page .profile-avatar{background:linear-gradient(145deg,#8b5cf6,#ec4899);color:white}
+.social-page .mobile-app-nav{position:fixed;z-index:100;bottom:0;left:0;right:0;display:flex;overflow-x:auto;justify-content:flex-start;gap:0;background:rgba(16,11,36,.97);border-top:1px solid var(--dl-line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));scrollbar-width:none}
+.social-page .mobile-app-nav button{flex:1 0 12.5%;min-width:0;background:none;border:0;color:var(--dl-muted);display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 1px;border-radius:10px;font:inherit}
+.social-page .mobile-app-nav button span{font-size:21px;line-height:24px}
+.social-page .mobile-app-nav button small{font-size:10px}
+.social-page .mobile-app-nav button.active{color:var(--dl-gold);background:#2a1a43}
+.social-page .mobile-menu-drawer{background:#1b1333;color:var(--dl-text);border-color:var(--dl-line);padding-bottom:env(safe-area-inset-bottom)}
+.social-page .mobile-menu-drawer button{color:var(--dl-text);border-color:var(--dl-line)}
+.social-page .mobile-menu-drawer button:active{background:#35204e}
+.social-page .mobile-drawer-head strong{color:var(--dl-gold)}
+.social-page .feed-list{display:grid;gap:14px}
+.social-page .post-card{overflow:hidden}
+.social-page .post-media{max-width:100%;border-radius:12px}
+.social-page .empty-state{background:#1b1333;color:var(--dl-muted);border-color:var(--dl-line);border-radius:14px}
+.social-page .social-content:has(#view-reels:not([hidden])){width:100%}
+.social-page:has(#view-reels:not([hidden])){padding-bottom:0}
+.social-page:has(#view-reels:not([hidden])) .social-header,.social-page:has(#view-reels:not([hidden])) .mobile-app-nav{display:none}
+.social-page:has(#view-reels:not([hidden])) .social-layout{padding:0}
+.social-page #view-reels:not([hidden]){position:relative;min-height:100dvh;background:#000}
+.social-page #view-reels:not([hidden])>.section-title{padding:calc(8px + env(safe-area-inset-top)) 10px 0;margin:0;position:relative;z-index:2}
+.social-page #view-reels:not([hidden])>.section-title p{display:none}
+.social-page #view-reels:not([hidden]) .reels-list{scroll-snap-type:y mandatory;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.social-page #view-reels:not([hidden]) .reels-list video{max-width:100%;max-height:100dvh;background:#000;object-fit:contain}
+.social-page .reel-fullscreen:not([hidden]){position:fixed;inset:0;width:100%;height:100dvh;background:#000;z-index:1000}
+.social-page #reel-fullscreen-video{width:100%;height:100%;object-fit:contain;background:#000}
+.social-page .reel-player-caption{color:white;text-shadow:0 1px 5px #000;bottom:calc(65px + env(safe-area-inset-bottom))}
+.social-page .reel-player-close{top:calc(10px + env(safe-area-inset-top))}
+.social-page #view-wallet .panel,.social-page #view-wallet .wallet-card,.social-page #view-studio .panel,.social-page #view-studio .studio-card,.social-page #view-profile .profile-card,.social-page #view-communities .community-card{background:#1b1333;border:1px solid #382653;border-radius:18px;color:var(--dl-text)}
+.social-page #view-wallet h2,.social-page #view-wallet strong{color:var(--dl-gold)}
+.social-page #view-live .live-room-stage,.social-page #view-live video{background:#000;border-radius:16px}
+.social-page #view-profile button,.social-page #view-studio button,.social-page #view-wallet button,.social-page #view-communities button{touch-action:manipulation}
+}
