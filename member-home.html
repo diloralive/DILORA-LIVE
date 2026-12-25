@@ -20,6 +20,14 @@
   <div class="social-search"><span>⌕</span><input id="creator-search" type="search" placeholder="Search creators or usernames" aria-label="Search creators"></div>
   <div class="social-head-actions"><button type="button" class="home-head-icon" data-home-shortcut="notifications" aria-label="Notifications">♧<b id="home-notification-count" hidden>0</b></button><button type="button" class="home-head-icon" data-home-shortcut="messages" aria-label="Messages">✉<b id="home-message-count" hidden>0</b></button><button type="button" class="home-head-icon home-profile-shortcut" data-home-shortcut="profile" aria-label="My profile">●</button><span id="header-username" class="header-username">@member</span><button id="member-logout" class="logout-button" type="button">Log out</button></div>
 </header>
+<nav class="dilora-top-tabs" aria-label="Main sections">
+  <button type="button" data-top-view="feed" class="active" aria-label="Home">⌂</button>
+  <button type="button" data-top-view="studio" aria-label="Creator Studio">▥</button>
+  <button type="button" data-top-view="reels" aria-label="Reels">▣</button>
+  <button type="button" data-top-view="brand-hub" aria-label="Creator tools">⚑</button>
+  <button type="button" data-top-view="notifications" aria-label="Notifications">♧</button>
+  <button type="button" data-top-view="profile" aria-label="Profile">◉</button>
+</nav>
 <main class="social-layout">
   <aside class="social-sidebar">
     <div class="sidebar-profile"><div class="profile-avatar" id="sidebar-avatar">D</div><strong id="sidebar-name">Welcome</strong><small id="sidebar-handle">@member</small></div>
@@ -429,6 +437,15 @@ document.addEventListener('DOMContentLoaded',()=>{
 document.addEventListener('DOMContentLoaded',()=>{
  document.querySelectorAll('[data-home-shortcut]').forEach(button=>button.addEventListener('click',()=>{const target=document.querySelector('.social-nav-item[data-view="'+button.dataset.homeShortcut+'"]');if(target)target.click();}));
  [['notification-unread-badge','home-notification-count'],['message-unread-badge','home-message-count']].forEach(([sourceId,targetId])=>{const source=document.getElementById(sourceId),target=document.getElementById(targetId);if(!source||!target)return;const sync=()=>{target.textContent=source.textContent;target.hidden=source.hidden||source.textContent.trim()==='0';};new MutationObserver(sync).observe(source,{attributes:true,childList:true,characterData:true,subtree:true});sync();});
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ document.querySelectorAll('[data-top-view]').forEach(button=>button.addEventListener('click',()=>{
+   const target=document.querySelector('.social-nav-item[data-view="'+button.dataset.topView+'"]');
+   if(target) target.click();
+   document.querySelectorAll('[data-top-view]').forEach(item=>item.classList.toggle('active',item===button));
+ }));
 });
 </script>
 </body></html>
