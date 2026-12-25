@@ -1072,8 +1072,13 @@ async function loadStories(reset=true){
   if(more){more.hidden=false;more.disabled=false;more.textContent='Retry loading stories';}
  }finally{storyLoading=false;}
 }
+let storyUploading=false;
 async function uploadStory(event){
- const file=event.target.files?.[0];if(!file)return;
+ const input=event.target;
+ const file=input.files?.[0];if(!file||storyUploading)return;
+ storyUploading=true;
+ input.disabled=true;
+ try {
  const ext=(file.name.split('.').pop()||'').toLowerCase();
  const mime=file.type||(ext==='mp4'?'video/mp4':ext==='mov'?'video/quicktime':ext==='webm'?'video/webm':ext==='m4v'?'video/mp4':'');
  const normalizedMime=mime==='video/x-m4v'?'video/mp4':mime;
@@ -1091,6 +1096,7 @@ async function uploadStory(event){
   if(error)throw error;storySaved=true;
   message(status,'Your story is live for 24 hours.');await loadStories();
  }catch(e){if(storyUploaded&&!storySaved){try{await supabase.storage.from('stories-media').remove([storyPath]);}catch(cleanupError){}}message(status,e.message,true);}
+ } finally {storyUploading=false;input.value='';input.disabled=false;}
 }
 async function loadStoryHighlights(){
  const box=$('#story-highlights-list');if(!box||!currentUser)return;
@@ -1148,11 +1154,14 @@ async function openStoryHighlight(highlightId){
   await show();
  }catch(error){message(status,error.message||'Could not open Highlight.',true);}
 }
+let storyViewRequest=0;
 async function viewStory(story,person){
+ const request=++storyViewRequest;
  if(!story)return;
  const holder=$('#story-viewer-content');
  const viewer=$('#story-viewer');
  const mediaUrl=await getPrivateMediaUrl(story.media_url,'stories-media');
+ if(request!==storyViewRequest)return;
  if(!mediaUrl){message(status,'Story media could not be loaded. Please refresh Stories.',true);return;}
  if(story.media_type==='video'){
   holder.innerHTML='<video controls autoplay muted playsinline preload="auto" src="'+escapeHTML(mediaUrl)+'"></video><p>'+escapeHTML(person?.full_name||'DILORA Member')+' · '+escapeHTML(story.caption||'')+'</p>';
@@ -1874,7 +1883,7 @@ async function init(){
   $('#post-form').addEventListener('submit',publishPost);
    $('#preview-post').addEventListener('click',previewPostDraft);
    $('#edit-post').addEventListener('click',closePostPreview);
-  $('#story-close').addEventListener('click',()=>{$('#story-viewer').hidden=true;$('#story-viewer-content').innerHTML='';});
+  $('#story-close').addEventListener('click',()=>{storyViewRequest++;$('#story-viewer').hidden=true;$('#story-viewer-content').innerHTML='';});
   $('#report-close').addEventListener('click',()=>{$('#report-modal').hidden=true;reportTarget=null;});
   $('#report-modal').addEventListener('click',event=>{if(event.target.id==='report-modal'){$('#report-modal').hidden=true;reportTarget=null;}});
   $('#report-form').addEventListener('submit',submitReport);
