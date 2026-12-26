@@ -2143,6 +2143,16 @@ async function connectLive(roomName, role){
     $('#live-room-share').hidden=true;message(liveStatus,'Connected as a viewer. You can vote in polls and ask questions.');
   }
 }
+// Host-authenticated, idempotent replay publishing; only verified own recordings qualify.
+let replayClaimBusy=false;
+async function claimReadyLiveReplays(){
+ if(replayClaimBusy||!currentUser)return;
+ replayClaimBusy=true;
+ try{const {data,error}=await supabase.rpc('claim_ready_live_replays');if(error)throw error;if(data?.length){await loadFeed();}}catch(error){console.warn('Replay publishing pending:',error);}
+ finally{replayClaimBusy=false;}
+}
+claimReadyLiveReplays();
+setInterval(claimReadyLiveReplays,60000);
 async function startLive(){
   const roomName='dilora-'+currentUser.id;
   try{await connectLive(roomName,'host');}
