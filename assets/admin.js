@@ -84,27 +84,27 @@ async function saveReport(id,button){
 }
 
 async function loadMonetization(){
- const body=$('#mon-gifts-table');
- body.innerHTML='<tr><td colspan="5" class="empty">Loading gift activity…</td></tr>';
- const {data,error}=await db.rpc('get_admin_monetization_overview');
+ const ids=['#mon-watch-sessions','#mon-candidate-views','#mon-watch-seconds','#mon-verified-views','#mon-verified-receipts','#mon-verified-revenue','#mon-ledger-net'];
+ ids.forEach(id=>$(id).textContent='Loading…');
+ const {data,error}=await db.rpc('get_admin_watchtime_monetization_overview');
  if(error){
-  body.innerHTML='<tr><td colspan="5" class="empty">'+esc(error.message)+'</td></tr>';
-  status('Monetization data could not be loaded: '+error.message,true);
+  ids.forEach(id=>$(id).textContent='—');
+  $('#mon-policy-note').textContent='Could not load watchtime monetization data: '+error.message;
+  status('Watchtime monetization data could not be loaded: '+error.message,true);
   return;
  }
- const d=data||{};
- $('#mon-total-gifts').textContent=Number(d.total_gifts||0).toLocaleString();
- $('#mon-total-coins').textContent=Number(d.total_gift_coins||0).toLocaleString();
- $('#mon-received-points').textContent=Number(d.received_points||0).toLocaleString();
- $('#mon-wallet-count').textContent=Number(d.active_wallets||0).toLocaleString();
- $('#mon-wallet-coins').textContent=Number(d.wallet_coins||0).toLocaleString();
- const rows=Array.isArray(d.recent_gifts)?d.recent_gifts:[];
- body.innerHTML=rows.map(g=>'<tr><td>'+esc((g.gift_emoji||'🎁')+' '+(g.gift_code||'gift'))+'</td><td>'+esc(g.sender_name||'Member')+(g.sender_username?'<br><small>@'+esc(g.sender_username)+'</small>':'')+'</td><td>'+esc(g.receiver_name||'Creator')+(g.receiver_username?'<br><small>@'+esc(g.receiver_username)+'</small>':'')+'</td><td>'+Number(g.coins||0).toLocaleString()+'</td><td>'+new Date(g.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">No gift transactions yet.</td></tr>';
- $('#mon-support-count').textContent=Number(d.support_count||0).toLocaleString();
- $('#mon-support-points').textContent=Number(d.support_points||0).toLocaleString();
- $('#mon-membership-interest').textContent=Number(d.membership_interest_count||0).toLocaleString();
-
- status('Monetization data updated.');
+ const d=data||{},money=v=>'₹'+(Number(v||0)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+ $('#mon-watch-sessions').textContent=Number(d.raw_completed_watch_sessions||0).toLocaleString('en-IN');
+ $('#mon-candidate-views').textContent=Number(d.candidate_watch_views_5s||0).toLocaleString('en-IN');
+ const seconds=Number(d.candidate_watch_seconds||0);
+ $('#mon-watch-seconds').textContent=Math.floor(seconds/3600)+'h '+Math.floor((seconds%3600)/60)+'m';
+ $('#mon-verified-views').textContent=Number(d.verified_monetization_views||0).toLocaleString('en-IN');
+ $('#mon-verified-receipts').textContent=Number(d.verified_ad_receipts||0).toLocaleString('en-IN');
+ $('#mon-verified-revenue').textContent=money(d.verified_creator_revenue_paise);
+ $('#mon-ledger-net').textContent=money(d.ledger_net_paise);
+ $('#mon-payout-ready').textContent=d.watchtime_payout_ready?'Enabled':'Not enabled';
+ $('#mon-policy-note').textContent=d.note||'Observed watchtime is not automatically payable.';
+ status('Watchtime and ad monetization status updated. Raw activity is not treated as earnings.');
 }
 
 async function loadMarketplaceAdmin(){
