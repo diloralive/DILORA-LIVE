@@ -231,31 +231,10 @@
       <div id="my-posts" class="feed-list"><div class="empty-state">Your posts will appear here.</div></div>
     </section>
     <section id="view-wallet" class="social-view" hidden>
-      <div class="section-title"><div><h2>Wallet & Earnings</h2><p>Track verified creator earnings and account activity.</p></div><button class="button button-small" id="wallet-refresh" type="button">Refresh wallet</button></div>
-      <div class="studio-stats" id="wallet-balance-stats">
-        <div class="studio-stat"><b>—</b><small>Available virtual coins</small></div>
-        <div class="studio-stat"><b>—</b><small>Gift points received</small></div>
-        <div class="studio-stat"><b>—</b><small>Recent transactions</small></div>
-      </div>
-      <section class="panel studio-panel" id="creator-usd-earnings">
-        <div class="section-title"><div><h3>💰 Creator Earnings (USD)</h3><p>Only verified income records are shown; ad revenue and payouts are not enabled yet.</p></div><span class="editor-local-badge">USD TRACKING</span></div>
-        <div class="studio-stats" id="creator-usd-earning-stats">
-          <div class="studio-stat"><b>$0.00</b><small>Total earnings</small></div>
-          <div class="studio-stat"><b>$0.00</b><small>Approved (not yet paid)</small></div>
-          <div class="studio-stat"><b>$0.00</b><small>Pending earnings</small></div>
-          <div class="studio-stat"><b>$0.00</b><small>Paid to creator</small></div>
-        </div>
-        <p class="studio-note">All balances start at $0.00. Only verified USD earnings are counted. Virtual coins and gift points are not cash. Withdrawals and bank payouts are not enabled yet.</p>
-        <div class="studio-table-wrap"><table class="studio-table"><thead><tr><th>Income source</th><th>Net amount</th><th>Status</th><th>Date</th></tr></thead><tbody id="creator-usd-earning-history"><tr><td colspan="4">No verified monetization income yet. Your earning history will appear here.</td></tr></tbody></table></div>
-        <p id="creator-usd-earning-status" class="inline-status" aria-live="polite"></p>
-      </section>
-      <section class="panel studio-panel">
-        <h3>Virtual coin activity</h3>
-        <p class="studio-note">Coins are platform points used for virtual gifts and creator support. Gift points are recognition points only. Neither balance is cash or has a rupee value; withdrawals and cash payouts are not enabled.</p>
-        <div class="studio-table-wrap"><table class="studio-table"><thead><tr><th>Activity</th><th>Coins</th><th>Balance after</th><th>Date</th></tr></thead><tbody id="wallet-transaction-history"><tr><td colspan="4">Wallet activity will appear here.</td></tr></tbody></table></div>
-        <p id="wallet-status" class="inline-status" aria-live="polite"></p>
-      </section>
-      <div class="panel studio-panel"><h3>Grow as a creator</h3><p class="studio-note">Publish content, connect with your audience and receive virtual gifts during eligible live streams.</p><div class="studio-toolbar"><button class="button button-small" id="wallet-open-studio" type="button">Open Creator Studio</button><button class="button button-small" id="wallet-open-live" type="button">Go to Live Streaming</button></div></div>
+      <div class="section-title"><div><h2>Wallet & Earnings</h2><p>Only verified platform ad-revenue credits are shown here.</p></div><button class="button button-small" id="wallet-refresh" type="button">Refresh wallet</button></div>
+      <div class="studio-stats" id="wallet-balance-stats"><div class="studio-stat"><b>₹0.00</b><small>Net verified earnings</small></div><div class="studio-stat"><b>₹0.00</b><small>Verified ad credits</small></div><div class="studio-stat"><b>₹0.00</b><small>Invalid earnings deducted</small></div><div class="studio-stat"><b>Not connected</b><small>Available for payout</small></div></div>
+      <section class="panel studio-panel"><h3>Verified earnings & payout activity</h3><p class="studio-note">Live watchtime is measured separately. A view or watch session does not automatically earn money; only valid, verified ad-revenue receipts can be credited. No gift coins, paid likes or virtual points count as earnings.</p><div class="studio-table-wrap"><table class="studio-table"><thead><tr><th>Activity</th><th>Amount</th><th>Status</th><th>Date</th></tr></thead><tbody id="wallet-transaction-history"><tr><td colspan="4">Verified earning and payout activity will appear here.</td></tr></tbody></table></div><p id="wallet-status" class="inline-status" aria-live="polite"></p></section>
+      <div class="panel studio-panel"><h3>Grow as a creator</h3><p class="studio-note">Publish original content, build a real audience and follow the official monetization rules. Payout requests are subject to review.</p><div class="studio-toolbar"><button class="button button-small" id="wallet-open-studio" type="button">Open Creator Studio</button><button class="button button-small" id="wallet-open-live" type="button">Go to Live Streaming</button></div></div>
     </section>
     <section id="view-studio" class="social-view" hidden>
       <div class="section-title"><div><h2>Creator Studio</h2><p>Your content performance at a glance. Every member can create and grow.</p></div></div>
