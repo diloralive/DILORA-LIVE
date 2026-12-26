@@ -1549,8 +1549,12 @@ async function createGalleryReelClip(){
  }finally{button.disabled=false;}
 }
 
+function requireReelRights(){
+ const box=$('#reel-rights-confirm');if(box?.checked)return true;
+ message($('#reel-upload-status'),'Please confirm you have rights to all audio and video before uploading.',true);box?.focus();return false;
+}
 async function uploadReel(){
- const input=$('#reel-upload-file'),file=input?.files?.[0];if(!file)return;
+ const input=$('#reel-upload-file'),file=input?.files?.[0];if(!file||!requireReelRights())return;
  const ext=(file.name.split('.').pop()||'').toLowerCase();
  const byExtension={mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm'};
  const detected=(file.type||'').toLowerCase();
@@ -1566,7 +1570,7 @@ async function uploadReel(){
   uploaded=true;
   const {data}=supabase.storage.from('post-media').getPublicUrl(path);
   const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:caption.trim(),media_url:data.publicUrl,media_type:'video'});
-  if(error)throw error;saved=true;input.value='';message($('#reel-upload-status'),'Your Reel has been uploaded.');await loadReels();await loadFeed();
+  if(error)throw error;saved=true;input.value='';$('#reel-rights-confirm').checked=false;message($('#reel-upload-status'),'Your Reel has been uploaded.');await loadReels();await loadFeed();
  }catch(error){if(uploaded&&!saved)try{await supabase.storage.from('post-media').remove([path]);}catch{}message($('#reel-upload-status'),error.message||'Reel upload failed.',true);}
  finally{button.disabled=false;}
 }
@@ -2280,7 +2284,7 @@ async function init(){
   $('#reel-template-apply').addEventListener('click',applyReelTemplate);
   $('#reel-draft-save').addEventListener('click',saveReelDraft);$('#reel-draft-load').addEventListener('click',loadReelDraft);
   $('#reel-camera-close').addEventListener('click',closeReelCamera);
-  $('#reel-camera-gallery').addEventListener('click',()=>{closeReelCamera();$('#reel-upload-file').click();});
+  $('#reel-camera-gallery').addEventListener('click',()=>{closeReelCamera();showView('reels');if(requireReelRights())$('#reel-upload-file').click();});
   $('#reel-camera-record').addEventListener('click',()=>{if(reelCameraRecorder&&reelCameraRecorder.state==='recording'){clearTimeout(reelCameraMaxTimer);reelCameraMaxTimer=null;reelCameraRecorder.stop();$('#reel-camera-record').classList.remove('recording');}else recordReelFromCamera();});
   $('#reel-camera-modal').addEventListener('click',event=>{
    const effect=event.target.closest('[data-reel-effect]');if(effect){setReelCameraFilter(effect.dataset.reelEffect);return;}
@@ -2299,7 +2303,7 @@ async function init(){
   $('#reel-review-upload').addEventListener('click',async()=>{$('#reel-review-upload').disabled=true;$('#reel-review-status').textContent='Uploading your Reel…';closeReelCamera();await uploadReel();$('#reel-review-upload').disabled=false;});
   $('#reel-camera-music-file').addEventListener('change',event=>{event.target.value='';message($('#reel-camera-status'),'Local audio is disabled because its publishing rights cannot be verified. Choose a CC0 or Public Domain track from the library.',true);});
 
-  $('#reel-upload-trigger').addEventListener('click',()=>{message($('#reel-upload-status'),'');$('#reel-upload-file').click();});
+  $('#reel-upload-trigger').addEventListener('click',()=>{message($('#reel-upload-status'),'');if(requireReelRights())$('#reel-upload-file').click();});
   $('#reel-upload-file').addEventListener('click',()=>message($('#reel-upload-status'),''));
   $('#reel-upload-file').addEventListener('change',openGalleryReelCrop);
   $('#reel-gallery-cancel').addEventListener('click',()=>{closeGalleryReelCrop();$('#reel-upload-file').value='';});
