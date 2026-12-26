@@ -103,7 +103,6 @@ let liveRoomName = null;
 let liveRoomRole = null;
 let liveStartedAt = 0;
 let liveFeatureChannel = null;
-let liveGiftWallet = {coins:0,received_coins:0};
 let plannerEditingId = null;
 let reelCameraStream=null,reelCameraRecorder=null,reelCameraChunks=[],reelCameraFacing='user',reelCameraFilter='none',reelCameraTimer=3,reelCameraSpeed=1,reelCameraMusic=null,reelCameraCanvasFrame=0,reelCameraCanvas=null,reelCameraAudioContext=null,reelCameraMusicElement=null,reelCameraMaxTimer=null;
 let reelGallerySourceFile=null,reelGalleryVideo=null,reelGalleryObjectUrl='',reelGalleryDuration=0,reelGalleryStart=0,reelGalleryEnd=60;
@@ -816,42 +815,6 @@ async function sendCollaborationInvite(event){event.preventDefault();const usern
 async function handleGrowthClick(event){const action=event.target.closest('[data-growth-action]');if(action){action.disabled=true;const status=action.dataset.growthAction==='accept'?'accepted':action.dataset.growthAction==='decline'?'declined':'cancelled';try{const {error}=await supabase.from('creator_collaborations').update({status,updated_at:new Date().toISOString()}).eq('id',action.dataset.growthId);if(error)throw error;message($('#collab-status'),'Invitation updated.');await loadCreatorGrowth();}catch(error){message($('#collab-status'),error.message,true);}return;}const join=event.target.closest('[data-challenge-join]');if(join){join.disabled=true;try{const {error}=await supabase.from('creator_challenge_entries').insert({challenge_id:join.dataset.challengeJoin,user_id:currentUser.id,entry_text:'Joined challenge'});if(error)throw error;message($('#challenge-status'),'You joined the challenge! Publish a post with its hashtag to participate.');await loadCreatorGrowth();}catch(error){message($('#challenge-status'),error.message,true);} }}
 
 
-async function loadMonetizationPro(){
- const stats=$('#support-stats'),list=$('#membership-interest-list'),ledger=$('#creator-coin-ledger');if(!currentUser||!stats)return;stats.innerHTML='<div class="studio-stat"><b>…</b><small>Support points received</small></div><div class="studio-stat"><b>…</b><small>Supporters</small></div>';
- try{
-  const [{data:supports,error:sErr},{data:interests,error:iErr},{data:transactions,error:tErr}]=await Promise.all([
-   supabase.from('creator_supports').select('id,sender_id,coins,created_at').eq('creator_id',currentUser.id).order('created_at',{ascending:false}).limit(100),
-   supabase.from('creator_membership_interest').select('id,supporter_id,creator_id,tier_code,created_at').or('supporter_id.eq.'+currentUser.id+',creator_id.eq.'+currentUser.id).order('created_at',{ascending:false}).limit(100),
-   supabase.from('creator_coin_transactions').select('id,counterparty_id,transaction_type,coins,wallet_balance_after,created_at').eq('actor_id',currentUser.id).order('created_at',{ascending:false}).limit(100)
-  ]);
-  if(sErr)throw sErr;if(iErr)throw iErr;if(tErr)throw tErr;
-  const rows=supports||[];
-  stats.innerHTML='<div class="studio-stat"><b>'+rows.reduce((sum,x)=>sum+Number(x.coins||0),0).toLocaleString()+'</b><small>Support points received (recent 100)</small></div><div class="studio-stat"><b>'+new Set(rows.map(x=>x.sender_id)).size+'</b><small>Supporters (recent 100)</small></div>';
-  if(ledger){
-   const labels={live_gift_sent:'Live gift sent',live_gift_received:'Live gift received',fan_support_sent:'Fan support sent',fan_support_received:'Fan support received'};
-   ledger.innerHTML=(transactions||[]).map(x=>{const incoming=String(x.transaction_type||'').endsWith('_received'),amount=(incoming?'+':'−')+Number(x.coins||0).toLocaleString();return '<tr><td>'+escapeHTML(labels[x.transaction_type]||'Coin transaction')+'</td><td><b>'+amount+'</b></td><td>'+(x.wallet_balance_after===null?'—':Number(x.wallet_balance_after).toLocaleString())+'</td><td>'+new Date(x.created_at).toLocaleString()+'</td></tr>';}).join('')||'<tr><td colspan="4">No new ledger transactions yet. New coin activity will appear here.</td></tr>';
-  }
-  const interestRows=interests||[];
-  if(!interestRows.length){list.innerHTML='<div class="empty-state">No membership interest yet. When someone registers interest in your creator page, it will appear here.</div>';return;}
-  const ids=[...new Set(interestRows.map(x=>x.creator_id===currentUser.id?x.supporter_id:x.creator_id))];
-  const {data:profiles,error}=await supabase.from('profiles').select('id,full_name,username').in('id',ids);if(error)throw error;
-  const map=new Map((profiles||[]).map(p=>[p.id,p]));
-  list.innerHTML=interestRows.map(x=>{
-   const received=x.creator_id===currentUser.id,other=map.get(received?x.supporter_id:x.creator_id)||{};
-   const heading=received?'Interested in your creator membership':'Your membership interest';
-   const person=(other.full_name||'DILORA Creator')+(other.username?' (@'+other.username+')':'');
-   return '<article class="growth-item"><b>'+escapeHTML(heading)+'</b><p>'+escapeHTML(person)+' · '+escapeHTML(x.tier_code)+' membership</p><small>'+(received?'A member registered interest in your creator page.':'You registered interest in this creator.')+' Paid membership is not active.</small></article>';
-  }).join('');
- }catch(error){
-  stats.innerHTML='<div class="studio-stat"><b>—</b><small>Support points</small></div><div class="studio-stat"><b>—</b><small>Supporters</small></div>';
-  if(ledger)ledger.innerHTML='<tr><td colspan="4">Transaction history unavailable: '+escapeHTML(error.message||'Please try again.')+'</td></tr>';
-  list.innerHTML='<div class="empty-state">'+escapeHTML(error.message||'Could not load membership data.')+'</div>';
- }
-}
-async function submitCreatorFanSupport(event){event.preventDefault();const username=$('#support-username').value.trim().replace(/^@/,'').toLowerCase(),coins=Number($('#support-coins').value),button=event.submitter;if(!username)return;button.disabled=true;try{const {data:creator,error}=await supabase.from('profiles').select('id,username').eq('username',username).maybeSingle();if(error)throw error;if(!creator){message($('#support-status'),'Creator not found.',true);return;}const {data,error:invokeError}=await supabase.functions.invoke('live-gifts',{body:{action:'support',creator_id:creator.id,coins}});if(invokeError)throw invokeError;if(data?.error)throw new Error(data.error);message($('#support-status'),'Sent '+coins+' virtual coins to @'+creator.username+'.');$('#creator-fan-support-form').reset();await loadLiveGiftWallet();await loadMonetizationPro();}catch(error){message($('#support-status'),error.message||'Support could not be sent.',true);}finally{button.disabled=false;}}
-async function submitMembershipInterest(event){event.preventDefault();const username=$('#membership-username').value.trim().replace(/^@/,'').toLowerCase(),tier=$('#membership-tier').value,button=event.submitter;if(!username)return;button.disabled=true;try{const {data:creator,error}=await supabase.from('profiles').select('id,username').eq('username',username).maybeSingle();if(error)throw error;if(!creator){message($('#membership-status'),'Creator not found.',true);return;}if(creator.id===currentUser.id){message($('#membership-status'),'You cannot subscribe to your own membership.',true);return;}const {error:insertError}=await supabase.from('creator_membership_interest').insert({supporter_id:currentUser.id,creator_id:creator.id,tier_code:tier});if(insertError&&insertError.code!=='23505')throw insertError;message($('#membership-status'),'Membership interest saved. This is not a paid subscription.');$('#membership-interest-form').reset();await loadMonetizationPro();}catch(error){message($('#membership-status'),error.message||'Could not save interest.',true);}finally{button.disabled=false;}}
-
-
 let currentBusinessProfile=null;
 function marketplaceMessage(node,text,bad=false){node.textContent=text;node.classList.toggle('error',bad);}
 function safeMarketplaceUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:'';}catch{return '';}}
@@ -974,26 +937,6 @@ async function submitCreatorSupportTicket(event){
  catch(error){brandHubMsg('creator-support-status',error.message,true);}finally{button.disabled=false;}
 }
 
-async function loadCreatorUSDEarnings(){
-  const stats=$('#creator-usd-earning-stats'),history=$('#creator-usd-earning-history'),note=$('#creator-usd-earning-status');
-  if(!currentUser||!stats||!history)return;
-  const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0);
-  stats.innerHTML='<div class="studio-stat"><b>…</b><small>Total earnings</small></div><div class="studio-stat"><b>…</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>…</b><small>Pending earnings</small></div><div class="studio-stat"><b>…</b><small>Paid to creator</small></div>';
-  history.innerHTML='<tr><td colspan="4">Loading verified earnings…</td></tr>';
-  if(note)note.textContent='';
-  try{
-    const {data,error}=await supabase.rpc('get_creator_usd_earnings_summary');
-    if(error)throw error;
-    const summary=data||{},rows=Array.isArray(summary.history)?summary.history:[];
-    stats.innerHTML='<div class="studio-stat"><b>'+money(summary.total)+'</b><small>Total earnings</small></div><div class="studio-stat"><b>'+money(summary.approved)+'</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>'+money(summary.pending)+'</b><small>Pending earnings</small></div><div class="studio-stat"><b>'+money(summary.paid)+'</b><small>Paid to creator</small></div>';
-    const labels={live_gifts:'Live gifts',video_reels:'Video / Reels monetization',ad_revenue:'Ad revenue share',subscriptions:'Creator subscriptions',brand_collaboration:'Brand collaboration',fan_support:'Fan support',creator_bonus:'Creator bonus',other:'Other income'};
-    history.innerHTML=rows.map(row=>'<tr><td>'+escapeHTML(row.description||labels[row.source]||'Creator income')+'</td><td><b>'+money(row.net_amount)+'</b></td><td>'+escapeHTML(row.status==='approved'?'Approved':row.status==='paid'?'Paid':row.status==='pending'?'Pending':'—')+'</td><td>'+new Date(row.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="4">$0.00 — No verified monetization income yet.</td></tr>';
-  }catch(error){
-    stats.innerHTML='<div class="studio-stat"><b>—</b><small>Total earnings</small></div><div class="studio-stat"><b>—</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>—</b><small>Pending earnings</small></div><div class="studio-stat"><b>—</b><small>Paid to creator</small></div>';
-    history.innerHTML='<tr><td colspan="4">Earnings ledger is temporarily unavailable. Please refresh.</td></tr>';
-    if(note)note.textContent='Earnings could not be refreshed: '+(error.message||'Please try again.');
-  }
-}
 async function loadMemberWallet(){
  const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status');
  if(!currentUser||!stats||!history)return;
@@ -1012,7 +955,7 @@ async function loadMemberWallet(){
    [w.verified_credits_paise,'Verified ad credits'],
    [w.reversals_paise,'Invalid earnings deducted'],
    [w.available_for_payout_paise,'Available for payout']
-  ].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+
+  ].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(v===null?'Not connected':money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+
   '<div class="studio-stat"><label for="wallet-payout-amount">Request payout (₹)</label><input id="wallet-payout-amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Amount in ₹"><button id="wallet-payout-request" type="button">Request payout</button></div>';
   const rows=[];
   if(!historyResult.error)(historyResult.data||[]).forEach(x=>rows.push({date:x.created_at,label:x.entry_type==='reversal'?'Invalid earning reversal':'Verified ad earning',amount:x.amount_paise,status:x.entry_type==='reversal'?'Adjusted':'Verified'}));
@@ -1044,7 +987,7 @@ function showView(name){
   if(name==='friends'){loadFriendData().then(loadFriendsCenter).catch(error=>message($('#friends-status'),error.message,true));}
   if(name==='safety')loadSafetySettings();
   if(name==='wallet')loadMemberWallet();
-  if(name==='studio'){loadCreatorStudio();loadGiftEarnings();loadContentPlanner();loadCreatorGrowth();loadMonetizationPro();loadAcademyHub();}
+  if(name==='studio'){loadCreatorStudio();loadContentPlanner();loadCreatorGrowth();loadAcademyHub();}
   if(name==='marketplace')loadMarketplace();
   if(name==='brand-hub')loadBrandCollaborationHub();
   if(name==='live'){loadLiveRooms();loadLiveGuestInvites();loadLiveHighlights();}
@@ -1758,24 +1701,6 @@ async function handleLiveQuestionAction(event){
 async function loadLiveHighlights(){
  const list=$('#live-highlight-list');if(!list||!currentUser)return;const {data,error}=await supabase.from('live_highlight_markers').select('id,label,elapsed_seconds,created_at').eq('host_id',currentUser.id).order('created_at',{ascending:false}).limit(30);if(error){list.innerHTML='<p class="live-empty">'+escapeHTML(error.message)+'</p>';return;}list.innerHTML=(data||[]).map(x=>'<article class="live-pro-item"><b>'+escapeHTML(x.label)+'</b><small>'+Math.floor(x.elapsed_seconds/60)+':'+String(x.elapsed_seconds%60).padStart(2,'0')+' into live</small></article>').join('')||'<p class="live-empty">No highlight markers saved yet.</p>';
 }
-async function loadLiveSupporterLeaderboard(){
- const panel=$('#live-supporter-leaderboard'),list=$('#live-supporter-list');
- if(!panel||!list||!liveIsHost||!liveRoomName||!currentUser)return;
- panel.hidden=false;list.innerHTML='<p class="live-empty">Loading live supporters…</p>';
- try{
-  const {data:gifts,error}=await supabase.from('live_gifts').select('sender_id,coins,created_at').eq('receiver_id',currentUser.id).eq('room_name',liveRoomName).order('created_at',{ascending:false}).limit(500);
-  if(error)throw error;
-  const totals=new Map();
-  (gifts||[]).forEach(g=>{const row=totals.get(g.sender_id)||{coins:0,gifts:0};row.coins+=Number(g.coins)||0;row.gifts++;totals.set(g.sender_id,row);});
-  const ranked=[...totals.entries()].sort((a,b)=>b[1].coins-a[1].coins).slice(0,10);
-  if(!ranked.length){list.innerHTML='<p class="live-empty">No gifts received in this live yet. Your supporters will appear here.</p>';return;}
-  const ids=ranked.map(x=>x[0]);
-  const {data:people,error:profileError}=await supabase.from('profiles').select('id,full_name,username').in('id',ids);
-  if(profileError)throw profileError;
-  const names=new Map((people||[]).map(p=>[p.id,p]));
-  list.innerHTML=ranked.map(([id,score],index)=>{const p=names.get(id)||{};const label=escapeHTML(p.full_name||p.username||'DILORA Member');const handle=p.username?'@'+escapeHTML(p.username):'';return '<article class="live-pro-item live-supporter-row"><span class="live-supporter-rank">#'+(index+1)+'</span><div class="live-supporter-person"><b>'+label+'</b><small>'+handle+' · '+score.gifts+' gift(s)</small></div><strong>'+score.coins.toLocaleString()+' pts</strong></article>';}).join('');
- }catch(error){list.innerHTML='<p class="live-empty">'+escapeHTML(error.message||'Could not load supporters.')+'</p>';}
-}
 async function markLiveHighlight(){
  if(!liveIsHost||!liveStartedAt)return;const elapsed=Math.min(7200,Math.floor((Date.now()-liveStartedAt)/1000));const label=prompt('Highlight label (optional):','Highlight moment');if(label===null)return;try{const {error}=await supabase.from('live_highlight_markers').insert({host_id:currentUser.id,room_name:liveRoomName,label:label.trim().slice(0,80)||'Highlight',elapsed_seconds:elapsed});if(error)throw error;message($('#live-highlight-status'),'Highlight marker saved at '+Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0')+'.');await loadLiveHighlights();}catch(error){message($('#live-highlight-status'),error.message||'Could not save highlight.',true);}
 }
@@ -1818,77 +1743,6 @@ function addLiveSystemMessage(text){
   while(list.querySelectorAll('.live-chat-message,.live-chat-system').length>100)list.firstElementChild?.remove();
   list.scrollTop=list.scrollHeight;
 }
-const LIVE_GIFTS={
-  rose:{name:'Rose',emoji:'🌹',coins:10},
-  heart:{name:'Heart',emoji:'💝',coins:50},
-  star:{name:'Star',emoji:'⭐',coins:100},
-  crown:{name:'Crown',emoji:'👑',coins:500}
-};
-async function loadGiftEarnings(){
-  const stats=$('#gift-earnings-stats'), history=$('#gift-earnings-history');
-  if(!currentUser||!stats||!history)return;
-  stats.innerHTML='<div class="studio-stat"><b>…</b><small>Total points</small></div><div class="studio-stat"><b>…</b><small>Gift count</small></div>';
-  history.innerHTML='<tr><td colspan="3">Loading gift history…</td></tr>';
-  try{
-    const [{data:walletData,error:walletError},{data:gifts,error:giftsError,count}]=await Promise.all([
-      supabase.functions.invoke('live-gifts',{body:{action:'wallet'}}),
-      supabase.from('live_gifts').select('id,gift_code,gift_emoji,coins,created_at',{count:'exact'}).eq('receiver_id',currentUser.id).order('created_at',{ascending:false}).limit(25)
-    ]);
-    if(walletError)throw walletError;
-    if(walletData?.error)throw new Error(walletData.error);
-    if(giftsError)throw giftsError;
-    const wallet=walletData?.wallet||{};
-    const points=Number(wallet.received_coins)||0;
-    stats.innerHTML='<div class="studio-stat"><b>'+points.toLocaleString()+'</b><small>Total gift points</small></div><div class="studio-stat"><b>'+(count??(gifts||[]).length)+'</b><small>Gifts received</small></div>';
-    if(!gifts?.length){history.innerHTML='<tr><td colspan="3">No gifts received yet. Start a live stream and share it with your community.</td></tr>';return;}
-    history.innerHTML=gifts.map(gift=>'<tr><td>'+escapeHTML(gift.gift_emoji||'🎁')+' '+escapeHTML(gift.gift_code||'Gift')+'</td><td>'+Number(gift.coins||0).toLocaleString()+'</td><td>'+new Date(gift.created_at).toLocaleString()+'</td></tr>').join('');
-  }catch(error){
-    stats.innerHTML='<div class="studio-stat"><b>—</b><small>Gift points</small></div><div class="studio-stat"><b>—</b><small>Gift count</small></div>';
-    history.innerHTML='<tr><td colspan="3">Could not load gift history: '+escapeHTML(error.message||'Please try again.')+'</td></tr>';
-  }
-}
-async function loadLiveGiftWallet(){
-  const balance=$('#live-gift-balance'), received=$('#live-gift-received');
-  if(!currentUser)return;
-  const {data,error}=await supabase.functions.invoke('live-gifts',{body:{action:'wallet'}});
-  if(error||data?.error){if(balance)balance.textContent='Gift wallet unavailable';return;}
-  const wallet=data?.wallet;
-  if(!wallet)return;
-  liveGiftWallet={coins:Number(wallet.coins)||0,received_coins:Number(wallet.received_coins)||0};
-  if(balance)balance.textContent=liveIsHost?'Your gift points: '+liveGiftWallet.received_coins:'Your coins: '+liveGiftWallet.coins;
-  if(received&&liveIsHost){received.hidden=false;received.textContent='Total gift points received: '+liveGiftWallet.received_coins+' (not cash / not withdrawable).';}
-}
-function showLiveGift(emoji,name){
-  const stage=$('#live-stage');if(!stage)return;
-  const gift=document.createElement('div');gift.className='live-gift-float';
-  const icon=document.createElement('strong');icon.textContent=emoji;
-  const label=document.createElement('span');label.textContent=(name||'A viewer')+' sent a gift';
-  gift.append(icon,label);stage.append(gift);
-  window.setTimeout(()=>gift.remove(),2600);
-}
-async function sendLiveGift(code){
-  const gift=LIVE_GIFTS[code];
-  if(!gift||!liveRoom||!liveHostId||liveIsHost)return;
-  const statusNode=$('#live-gift-status');
-  if(liveGiftWallet.coins<gift.coins){message(statusNode,'Not enough coins for this gift.',true);return;}
-  const buttons=document.querySelectorAll('#live-gifts [data-live-gift]');
-  buttons.forEach(button=>button.disabled=true);
-  try{
-    const {data,error}=await supabase.functions.invoke('live-gifts',{body:{action:'send',receiver_id:liveHostId,room:'dilora-'+liveHostId,gift_code:code}});
-    if(error)throw error;
-    const result=data;
-    if(!result?.success)throw new Error('Gift could not be sent.');
-    liveGiftWallet.coins=Number(result.balance);
-    const balance=$('#live-gift-balance');if(balance)balance.textContent='Your coins: '+liveGiftWallet.coins;
-    message(statusNode,gift.emoji+' '+gift.name+' sent successfully!');
-    showLiveGift(gift.emoji,currentProfile?.username||'You');
-    try{
-      const packet={type:'gift',emoji:gift.emoji,name:currentProfile?.username||'A viewer',gift:gift.name,coins:gift.coins};
-      await liveRoom.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(packet)),{reliable:true,topic:'dilora-live-gifts'});
-    }catch(broadcastError){}
-  }catch(error){message(statusNode,error.message||'Could not send gift.',true);}
-  finally{buttons.forEach(button=>button.disabled=!liveRoom||liveIsHost);}
-}
 const LIVE_REACTIONS=['❤️','👏','😂','🔥','😍'];
 function showLiveReaction(emoji){
   if(!LIVE_REACTIONS.includes(emoji))return;
@@ -1909,7 +1763,6 @@ async function sendLiveReaction(emoji){
 function setLiveChatEnabled(enabled){
   $('#live-chat-input').disabled=!enabled;$('#live-chat-send').disabled=!enabled;
   document.querySelectorAll('#live-reactions [data-live-reaction]').forEach(button=>{button.disabled=!enabled;});
-  document.querySelectorAll('#live-gifts [data-live-gift]').forEach(button=>{button.disabled=!enabled||liveIsHost;});
 }
 function refreshLiveParticipants(){
   const list=$('#live-participant-list');
@@ -2023,7 +1876,7 @@ async function connectLive(roomName, role){
       const packet=JSON.parse(new TextDecoder().decode(payload));
       if(topic==='dilora-live-chat'&&packet.type==='chat'&&typeof packet.body==='string')addLiveChatMessage(packet.name,packet.body,false,packet.sentAt);
       if(topic==='dilora-live-reactions'&&packet.type==='reaction')showLiveReaction(packet.emoji);
-      if(topic==='dilora-live-gifts'&&packet.type==='gift'&&LIVE_GIFTS[Object.keys(LIVE_GIFTS).find(key=>LIVE_GIFTS[key].emoji===packet.emoji)]){showLiveGift(packet.emoji,packet.name);if(liveIsHost)loadLiveSupporterLeaderboard();}
+      
     }catch{}
   });
   room.on(RoomEvent.TrackUnsubscribed,(track)=>{
@@ -2076,7 +1929,7 @@ async function connectLive(roomName, role){
     if(liveFeatureChannel){supabase.removeChannel(liveFeatureChannel);liveFeatureChannel=null;}
     setLiveChatEnabled(false);
     $('#live-host-controls').hidden=true;
-    $('#live-host-moderation').hidden=true;$('#live-invite-form').hidden=true;$('#live-poll-form').hidden=true;$('#live-question-form').hidden=false;$('#live-highlights-panel').hidden=true;$('#live-supporter-leaderboard').hidden=true;
+    $('#live-host-moderation').hidden=true;$('#live-invite-form').hidden=true;$('#live-poll-form').hidden=true;$('#live-question-form').hidden=false;$('#live-highlights-panel').hidden=true;
     $('#live-room-share').hidden=true;
     const count=$('#live-participant-count');if(count)count.hidden=true;
     const leave=$('#live-leave');if(leave)leave.disabled=true;
@@ -2094,7 +1947,7 @@ async function connectLive(roomName, role){
   liveRoomName=roomName;liveRoomRole=role;liveStartedAt=Date.now();subscribeLiveFeatures(roomName);syncLiveQuickControls();
   await Promise.all([loadLivePolls(roomName),loadLiveQuestions(roomName)]);
   updateLiveParticipantCount();
-  $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);await loadLiveGiftWallet();
+  $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);
   let hostMediaNotice='';
   if(role==='host'||role==='guest'){
     try{
@@ -2141,12 +1994,12 @@ async function connectLive(roomName, role){
           });
       }
     }
-    $('#live-invite-form').hidden=role!=='host';$('#live-poll-form').hidden=role!=='host';$('#live-question-form').hidden=role==='host';$('#live-highlights-panel').hidden=role!=='host';$('#live-supporter-leaderboard').hidden=role!=='host';
+    $('#live-invite-form').hidden=role!=='host';$('#live-poll-form').hidden=role!=='host';$('#live-question-form').hidden=role==='host';$('#live-highlights-panel').hidden=role!=='host';
     $('#live-mic-toggle').textContent='Mute microphone';$('#live-mic-toggle').setAttribute('aria-pressed','true');
     $('#live-camera-toggle').textContent='Turn camera off';$('#live-camera-toggle').setAttribute('aria-pressed','true');
     $('#live-room-share').hidden=role!=='host';$('#live-room-code-display').textContent=roomName;
     message(liveStatus,hostMediaNotice||(role==='host'?'You are live! Share the room code so members can join.':'You joined as a guest speaker.'),!!hostMediaNotice);
-    await loadLiveGuestInvites();if(role==='host'){await Promise.all([loadLiveHighlights(),loadLiveSupporterLeaderboard()]);}
+    await loadLiveGuestInvites();if(role==='host'){await loadLiveHighlights();}
   }else{
     $('#live-host-controls').hidden=true;
     $('#live-host-moderation').hidden=true;$('#live-invite-form').hidden=true;$('#live-poll-form').hidden=true;$('#live-question-form').hidden=false;$('#live-highlights-panel').hidden=true;
@@ -2210,7 +2063,7 @@ async function leaveLive(){
   liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
   liveLocalTracks=[];
   if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
-  document.body.classList.remove('live-active');$('#live-quick-controls').hidden=true;const screenActions=$('#live-screen-actions');if(screenActions)screenActions.hidden=true;const giftMenu=$('#live-screen-gift-menu');if(giftMenu)giftMenu.hidden=true;
+  document.body.classList.remove('live-active');$('#live-quick-controls').hidden=true;const screenActions=$('#live-screen-actions');if(screenActions)screenActions.hidden=true;
   setLiveChatEnabled(false);liveIsHost=false;liveHostId=null;liveRoomName=null;liveRoomRole=null;liveStartedAt=0;if(liveFeatureChannel){supabase.removeChannel(liveFeatureChannel);liveFeatureChannel=null;}
   $('#live-invite-form').hidden=true;$('#live-poll-form').hidden=true;$('#live-question-form').hidden=false;$('#live-highlights-panel').hidden=true;
   const participantList=$('#live-participant-list');if(participantList){participantList.hidden=true;participantList.innerHTML='';}
@@ -2355,9 +2208,6 @@ async function init(){
   $('#studio-refresh').addEventListener('click',loadCreatorStudio);
   $('#planner-refresh').addEventListener('click',loadContentPlanner);
   $('#growth-refresh').addEventListener('click',loadCreatorGrowth);
-  $('#monetization-refresh').addEventListener('click',loadMonetizationPro);
-  $('#creator-fan-support-form').addEventListener('submit',submitCreatorFanSupport);
-  $('#membership-interest-form').addEventListener('submit',submitMembershipInterest);
   $('#collab-invite-form').addEventListener('submit',sendCollaborationInvite);
   $('#collab-incoming').addEventListener('click',handleGrowthClick);
   $('#collab-outgoing').addEventListener('click',handleGrowthClick);
@@ -2367,7 +2217,6 @@ async function init(){
   $('#planner-cancel-edit').addEventListener('click',resetPlannerForm);
   $('#planner-drafts').addEventListener('click',handlePlannerAction);
   $('#planner-scheduled').addEventListener('click',handlePlannerAction);
-  $('#gift-earnings-refresh').addEventListener('click',loadGiftEarnings);
   $('#refresh-friends').addEventListener('click',async()=>{try{await loadFriendData();await loadFriendsCenter();}catch(error){message($('#friends-status'),error.message,true);}});
   ['friend-requests-incoming','friend-requests-outgoing','friends-list'].forEach(id=>$('#'+id).addEventListener('click',async event=>{const button=event.target.closest('[data-friend-action]');if(!button)return;await handleFriendAction(button.dataset.friendAction,button.dataset.friendRequest,null);}));
   $('#followers-list').addEventListener('click',handleFollowBackClick);
@@ -2415,13 +2264,10 @@ async function init(){
   $('#feed-refresh').addEventListener('click',async()=>{const b=$('#feed-refresh');b.disabled=true;b.textContent='Refreshing…';try{await loadFeed();}finally{b.disabled=false;b.textContent='↻ Refresh';}});
   $('#reels-refresh').addEventListener('click',async()=>{const b=$('#reels-refresh');b.disabled=true;b.textContent='Refreshing…';try{await loadReels(true);}finally{b.disabled=false;b.textContent='↻ Refresh';}});
   $('#live-start').addEventListener('click',startLive);
-  $('#live-supporter-refresh').addEventListener('click',loadLiveSupporterLeaderboard);
   $('#live-screen-like').addEventListener('click',()=>sendLiveReaction('❤️'));
   $('#live-screen-emoji').addEventListener('click',()=>sendLiveReaction('😍'));
   $('#live-screen-follow').addEventListener('click',async()=>{if(!liveHostId||liveIsHost)return;const b=$('#live-screen-follow');b.disabled=true;try{if(!followingIds.has(liveHostId)){const {data,error}=await supabase.rpc('request_to_follow',{p_recipient:liveHostId});if(error)throw error;await loadFollowing();b.textContent=data==='requested'?'Request sent':'✓ Following';}}catch(e){message($('#live-status'),e.message,true);}finally{b.disabled=false;}});
   $('#live-screen-share').addEventListener('click',async()=>{const url=location.origin+location.pathname+'?live='+encodeURIComponent(liveRoomName||'');try{if(navigator.share)await navigator.share({title:'DILORA LIVE',text:'Join this live stream on DILORA LIVE',url});else{await navigator.clipboard.writeText(url);message($('#live-status'),'Live link copied.');}}catch(e){if(e?.name!=='AbortError')message($('#live-status'),'Could not share this live link.',true);}});
-  $('#live-screen-gift').addEventListener('click',()=>{$('#live-screen-gift-menu').hidden=!$('#live-screen-gift-menu').hidden;});
-  $('#live-screen-gift-menu').addEventListener('click',event=>{const b=event.target.closest('[data-screen-gift]');if(!b)return;sendLiveGift(b.dataset.screenGift);$('#live-screen-gift-menu').hidden=true;});
   $('#live-screen-end').addEventListener('click',requestLiveExit);
   $('#live-quick-end').addEventListener('click',requestLiveExit);
   $('#live-quick-mic').addEventListener('click',async()=>{await toggleLiveMicrophone();syncLiveQuickControls();});
@@ -2455,7 +2301,6 @@ async function init(){
   $('#live-camera-toggle').addEventListener('click',toggleLiveCamera);
   $('#live-chat-form').addEventListener('submit',sendLiveChatMessage);
   $('#live-reactions').addEventListener('click',event=>{const button=event.target.closest('[data-live-reaction]');if(button)sendLiveReaction(button.dataset.liveReaction);});
-  $('#live-gifts').addEventListener('click',event=>{const button=event.target.closest('[data-live-gift]');if(button)sendLiveGift(button.dataset.liveGift);});
   $('#live-copy-code').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#live-room-code-display').textContent);message($('#live-status'),'Room code copied. Share it with viewers.');}catch{message($('#live-status'),'Please copy the room code manually.');}});
   window.addEventListener('beforeunload',()=>{liveLocalTracks.forEach(track=>track.stop());liveRoom?.disconnect();if(messageRealtimeChannel)supabase.removeChannel(messageRealtimeChannel);if(notificationRealtimeChannel)supabase.removeChannel(notificationRealtimeChannel);});
   $('#message-username').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openChatByUsername();}});
