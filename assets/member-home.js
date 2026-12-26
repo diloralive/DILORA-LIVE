@@ -1054,10 +1054,10 @@ async function loadProfileStats(){
 }
 
  
-async function loadCreatorStudio(){
+async function loadStudioLive(days){const box=$('#studio-live-stats'),note=$('#studio-live-note');if(!box)return;try{const {data,error}=await supabase.functions.invoke('creator-live-analytics',{body:{days}});if(error||data?.error)throw error||new Error(data.error);const duration=s=>Math.floor(Number(s||0)/3600)+'h '+Math.floor(Number(s||0)%3600/60)+'m';box.replaceChildren(...[[duration(data.live_watch_seconds),'Live watch time'],[data.live_views,'Viewing sessions'],[data.unique_viewers,'Unique viewers'],[duration(data.average_seconds),'Average duration'],[data.peak_viewers,'Peak viewers'],[duration(data.replay_watch_seconds),'Replay watch time']].map(([v,l])=>{const el=document.createElement('div');el.className='studio-stat';const b=document.createElement('b'),small=document.createElement('small');b.textContent=String(v);small.textContent=l;el.append(b,small);return el;}));note.textContent='Recorded activity; not verified for monetization.';}catch(e){note.textContent='Live analytics unavailable: '+e.message;}}\nasync function loadCreatorStudio(){
   const requestId=++studioAnalyticsRequest;
   const stats=$('#studio-stats'),period=$('#studio-period-stats'),table=$('#studio-posts'),topTable=$('#studio-top-posts'),chart=$('#studio-activity-chart');
-  const days=Number($('#studio-range')?.value||7);
+  const days=Number($('#studio-range')?.value||7);loadStudioLive(days);
   const insights=$('#studio-advanced-insights'),mix=$('#studio-content-mix'),note=$('#studio-measurement-note');
   stats.innerHTML='<div class="studio-stat"><b>…</b><small>Posts</small></div><div class="studio-stat"><b>…</b><small>Followers</small></div><div class="studio-stat"><b>…</b><small>Likes</small></div><div class="studio-stat"><b>…</b><small>Comments</small></div>';
   period.innerHTML='<div class="studio-stat"><b>…</b><small>New posts</small></div><div class="studio-stat"><b>…</b><small>New followers</small></div><div class="studio-stat"><b>…</b><small>Likes received</small></div><div class="studio-stat"><b>…</b><small>Comments received</small></div>';
