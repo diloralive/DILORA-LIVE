@@ -997,15 +997,42 @@ async function loadCreatorUSDEarnings(){
 async function loadMemberWallet(){
  const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status');
  if(!currentUser||!stats||!history)return;
- const money=p=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(p)/100);
+ const money=p=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(p||0)/100);
  stats.textContent='Loading verified wallet…';
  try{
-  const [walletResult,historyResult]=await Promise.all([supabase.rpc('get_my_verified_wallet'),supabase.rpc('get_my_wallet_transactions',{p_limit:50})]);
-  const {data,error}=walletResult;
-  if(error||!data)throw error||new Error('Unavailable');
-  stats.innerHTML=[[data.net_verified_paise,'Net verified earnings'],[data.verified_credits_paise,'Verified credits'],[data.reversals_paise,'Invalid earnings deducted']].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+'<div class="studio-stat"><b>—</b><small>Available for payout</small></div>';
-  if(historyResult.error){history.innerHTML='<tr><td colspan="4">Transaction history unavailable.</td></tr>';}else{history.innerHTML=(historyResult.data||[]).map(x=>'<tr><td>'+escapeHTML(x.entry_type==='reversal'?'Invalid earning reversal':'Verified ad earning')+'</td><td>'+escapeHTML(money(x.amount_paise))+'</td><td>'+escapeHTML(x.currency)+'</td><td>'+escapeHTML(new Date(x.created_at).toLocaleString())+'</td></tr>').join('')||'<tr><td colspan="4">No verified earning transactions yet.</td></tr>'; }
-  if(note)note.textContent='Verified ad receipts only. Payout is not connected; this balance is not withdrawable.';
+  const [walletResult,historyResult,payoutResult]=await Promise.all([
+   supabase.rpc('get_my_verified_wallet'),
+   supabase.rpc('get_my_wallet_transactions',{p_limit:50}),
+   supabase.rpc('get_my_payout_requests')
+  ]);
+  if(walletResult.error||!walletResult.data)throw walletResult.error||new Error('Wallet unavailable');
+  const w=walletResult.data;
+  stats.innerHTML=[
+   [w.net_verified_paise,'Net verified earnings'],
+   [w.verified_credits_paise,'Verified ad credits'],
+   [w.reversals_paise,'Invalid earnings deducted'],
+   [w.available_for_payout_paise,'Available for payout']
+  ].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+
+  '<div class="studio-stat"><label for="wallet-payout-amount">Request payout (₹)</label><input id="wallet-payout-amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Amount in ₹"><button id="wallet-payout-request" type="button">Request payout</button></div>';
+  const rows=[];
+  if(!historyResult.error)(historyResult.data||[]).forEach(x=>rows.push({date:x.created_at,label:x.entry_type==='reversal'?'Invalid earning reversal':'Verified ad earning',amount:x.amount_paise,status:x.entry_type==='reversal'?'Adjusted':'Verified'}));
+  if(!payoutResult.error)(payoutResult.data||[]).forEach(x=>rows.push({date:x.requested_at,label:'Payout request',amount:-Number(x.amount_paise),status:x.status}));
+  rows.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  history.innerHTML=rows.map(x=>'<tr><td>'+escapeHTML(x.label)+'</td><td>'+escapeHTML(money(x.amount))+'</td><td>'+escapeHTML(x.status)+'</td><td>'+escapeHTML(new Date(x.date).toLocaleString('en-IN'))+'</td></tr>').join('')||'<tr><td colspan="4">No verified earning or payout activity yet.</td></tr>';
+  const requestButton=stats.querySelector('#wallet-payout-request');
+  requestButton?.addEventListener('click',async()=>{
+   const input=stats.querySelector('#wallet-payout-amount');
+   const amount=Math.round(Number(input?.value)*100);
+   if(!Number.isSafeInteger(amount)||amount<100){if(note)note.textContent='Enter a valid amount of at least ₹1.';return;}
+   requestButton.disabled=true;requestButton.textContent='Submitting…';
+   try{
+    const {error}=await supabase.rpc('request_creator_payout',{p_amount_paise:amount});
+    if(error)throw error;
+    if(note)note.textContent='Payout request submitted. It is pending manual review; no bank transfer has happened.';
+    await loadMemberWallet();
+   }catch(e){if(note)note.textContent=e?.message||'Payout request could not be submitted.';requestButton.disabled=false;requestButton.textContent='Request payout';}
+  });
+  if(note)note.textContent='Verified ad receipts only. Payout requests require manual review; DILORA LIVE has not connected a bank/payment provider.';
  }catch(e){stats.textContent='Verified wallet unavailable';history.innerHTML='<tr><td colspan="4">Please retry.</td></tr>';if(note)note.textContent='No balance is estimated.';}
 }
 
