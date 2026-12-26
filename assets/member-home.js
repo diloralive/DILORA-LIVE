@@ -2292,12 +2292,12 @@ async function init(){
    const category=event.target.closest('[data-music-query]');if(category){searchReelMusic(category.dataset.musicQuery);$('#reel-music-search').value=category.dataset.musicQuery;return;}
   });
   $('#reel-music-back').addEventListener('click',closeReelMusicPage);
-  $('#reel-music-choose-file').addEventListener('click',()=>$('#reel-camera-music-file').click());
+  $('#reel-music-choose-file').hidden=true;
   $('#reel-music-search').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();searchReelMusic(event.currentTarget.value.trim()||'instrumental music');}});
   $('#reel-review-retake').addEventListener('click',async()=>{$('#reel-record-review').hidden=true;$('#reel-camera-effect-rail').hidden=false;$('#reel-camera-tools-bottom').hidden=false;$('#reel-camera-preview').srcObject=null;await startReelCamera();});
   $('#reel-review-close').addEventListener('click',()=>{$('#reel-record-review').hidden=true;closeReelCamera();});
   $('#reel-review-upload').addEventListener('click',async()=>{$('#reel-review-upload').disabled=true;$('#reel-review-status').textContent='Uploading your Reel…';closeReelCamera();await uploadReel();$('#reel-review-upload').disabled=false;});
-  $('#reel-camera-music-file').addEventListener('change',event=>{reelCameraMusic=event.target.files?.[0]||null;closeReelMusicPage();if(reelCameraMusic){$('#reel-camera-selected-music').textContent='♫ '+reelCameraMusic.name;$('#reel-camera-selected-music').hidden=false;$('#reel-camera-music-hint').textContent='♫ '+reelCameraMusic.name.slice(0,30);}message($('#reel-camera-status'),reelCameraMusic?'Music selected. It will play while you record.':'No music selected.');});
+  $('#reel-camera-music-file').addEventListener('change',event=>{event.target.value='';message($('#reel-camera-status'),'Local audio is disabled because its publishing rights cannot be verified. Choose a CC0 or Public Domain track from the library.',true);});
 
   $('#reel-upload-trigger').addEventListener('click',()=>{message($('#reel-upload-status'),'');$('#reel-upload-file').click();});
   $('#reel-upload-file').addEventListener('click',()=>message($('#reel-upload-status'),''));
