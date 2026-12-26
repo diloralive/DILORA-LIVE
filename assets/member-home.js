@@ -1000,10 +1000,11 @@ async function loadMemberWallet(){
  const money=p=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(p)/100);
  stats.textContent='Loading verified wallet…';
  try{
-  const {data,error}=await supabase.rpc('get_my_verified_wallet');
+  const [walletResult,historyResult]=await Promise.all([supabase.rpc('get_my_verified_wallet'),supabase.rpc('get_my_wallet_transactions',{p_limit:50})]);
+  const {data,error}=walletResult;
   if(error||!data)throw error||new Error('Unavailable');
   stats.innerHTML=[[data.net_verified_paise,'Net verified earnings'],[data.verified_credits_paise,'Verified credits'],[data.reversals_paise,'Invalid earnings deducted']].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+'<div class="studio-stat"><b>—</b><small>Available for payout</small></div>';
-  history.innerHTML='<tr><td colspan="4">Payment history is not connected.</td></tr>';
+  if(historyResult.error){history.innerHTML='<tr><td colspan="4">Transaction history unavailable.</td></tr>';}else{history.innerHTML=(historyResult.data||[]).map(x=>'<tr><td>'+escapeHTML(x.entry_type==='reversal'?'Invalid earning reversal':'Verified ad earning')+'</td><td>'+escapeHTML(money(x.amount_paise))+'</td><td>'+escapeHTML(x.currency)+'</td><td>'+escapeHTML(new Date(x.created_at).toLocaleString())+'</td></tr>').join('')||'<tr><td colspan="4">No verified earning transactions yet.</td></tr>'; }
   if(note)note.textContent='Verified ad receipts only. Payout is not connected; this balance is not withdrawable.';
  }catch(e){stats.textContent='Verified wallet unavailable';history.innerHTML='<tr><td colspan="4">Please retry.</td></tr>';if(note)note.textContent='No balance is estimated.';}
 }
