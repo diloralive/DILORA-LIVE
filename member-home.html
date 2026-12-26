@@ -5,7 +5,7 @@
 <title>DILORA LIVE | Your Community</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/styles.css?v=41">
 <link rel="stylesheet" href="assets/dilora-mobile-premium.css?v=5">
-<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=120"></script>
+<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=121"></script>
 <link rel="stylesheet" href="assets/dilora-home-compact.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-premium3.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-refine4.css?v=1">
@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="assets/dilora-four-nav.css?v=4">
 <link rel="stylesheet" href="assets/dilora-home-experience-v2.css?v=13">
 <style>.live-quick-controls{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:8px;z-index:12;padding:10px;margin:8px 0;background:#181326;border-radius:14px}.live-quick-controls[hidden]{display:none}.live-quick-controls button{flex:1;min-width:70px;border:1px solid #ffffff30;border-radius:10px;padding:12px 8px;color:#fff;background:#302842;font-weight:700}.live-quick-controls .live-quick-end{background:#c92740;border-color:#ef6174}.live-quick-controls button:disabled{opacity:.45}.live-quick-controls button:focus-visible{outline:3px solid #fff;outline-offset:2px}</style>
-</head>
+<style>.live-feed-card{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #ffffff22;border-radius:16px;background:#171323;color:inherit;text-align:left;cursor:pointer;width:100%}.live-feed-card b,.live-feed-card small{display:block}.live-feed-card small{opacity:.75;margin-top:5px}.live-feed-badge{color:#ff526a;font-weight:800}.live-feed-card .live-watch{margin-left:auto;background:#d62848;color:white;padding:10px;border-radius:10px;white-space:nowrap}</style></head>
 <body class="social-page">
 <header class="social-header">
   <a class="brand" href="index.html"><img class="brand-logo" src="assets/dilora-logo.svg" alt="DILORA LIVE"><span class="brand-name">DILORA <b>LIVE</b></span></a>
@@ -105,7 +105,7 @@
         <div class="composer-bottom"><label class="upload-label">▧ Photo / Video<input id="post-media" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><button type="button" class="home-composer-live social-nav-item" data-view="live">◉ Go Live</button><span class="composer-hint">Be kind. Be real. Be DILORA.</span><button class="button button-small" id="publish-post" type="submit">Share post ↗</button></div>
         <p class="inline-status" id="post-status" aria-live="polite"></p>
       </form>
-      <div id="feed-list" class="feed-list"><div class="empty-state">Loading your community feed…</div></div>
+      <section id="home-live-posts" class="feed-list" aria-label="Live now" hidden></section><div id="feed-list" class="feed-list"><div class="empty-state">Loading your community feed…</div></div>
     </section>
     <section id="view-reels" class="social-view" hidden><div class="section-title"><div><h2>Reels</h2><p>Short videos from the DILORA community.</p></div><div class="section-actions"><button class="button button-small" id="reels-refresh" type="button">↻ Refresh</button><button class="button button-small" id="reel-upload-trigger" type="button">＋ Upload Reel</button></div><input id="reel-upload-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov,.webm" hidden></div><label style="display:block;margin:10px 0"><input type="checkbox" id="reel-rights-confirm"> I confirm I own or have permission to use all video and audio in this Reel, including background music. I understand copyrighted audio may be removed.</label><p id="reel-upload-status" class="inline-status" aria-live="polite"></p>
 <div class="reel-create-actions"><button class="button" id="reel-camera-open" type="button">📷 Create Reel with Camera</button><span>Record, add music and effects, then edit before publishing.</span></div>
@@ -228,7 +228,7 @@
       </section>
       <div class="profile-stats" id="profile-stats"></div>
       <div class="section-title profile-post-heading"><div><h2>Your posts</h2></div></div>
-      <div id="my-posts" class="feed-list"><div class="empty-state">Your posts will appear here.</div></div>
+      <section id="profile-live-posts" class="feed-list" aria-label="My live" hidden></section><div id="my-posts" class="feed-list"><div class="empty-state">Your posts will appear here.</div></div>
     </section>
     <section id="view-wallet" class="social-view" hidden>
       <div class="section-title"><div><h2>Wallet & Earnings</h2><p>Track verified creator earnings and account activity.</p></div><button class="button button-small" id="wallet-refresh" type="button">Refresh wallet</button></div>
