@@ -937,26 +937,6 @@ async function submitCreatorSupportTicket(event){
  catch(error){brandHubMsg('creator-support-status',error.message,true);}finally{button.disabled=false;}
 }
 
-async function loadCreatorUSDEarnings(){
-  const stats=$('#creator-usd-earning-stats'),history=$('#creator-usd-earning-history'),note=$('#creator-usd-earning-status');
-  if(!currentUser||!stats||!history)return;
-  const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0);
-  stats.innerHTML='<div class="studio-stat"><b>…</b><small>Total earnings</small></div><div class="studio-stat"><b>…</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>…</b><small>Pending earnings</small></div><div class="studio-stat"><b>…</b><small>Paid to creator</small></div>';
-  history.innerHTML='<tr><td colspan="4">Loading verified earnings…</td></tr>';
-  if(note)note.textContent='';
-  try{
-    const {data,error}=await supabase.rpc('get_creator_usd_earnings_summary');
-    if(error)throw error;
-    const summary=data||{},rows=Array.isArray(summary.history)?summary.history:[];
-    stats.innerHTML='<div class="studio-stat"><b>'+money(summary.total)+'</b><small>Total earnings</small></div><div class="studio-stat"><b>'+money(summary.approved)+'</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>'+money(summary.pending)+'</b><small>Pending earnings</small></div><div class="studio-stat"><b>'+money(summary.paid)+'</b><small>Paid to creator</small></div>';
-    const labels={live_gifts:'Live gifts',video_reels:'Video / Reels monetization',ad_revenue:'Ad revenue share',subscriptions:'Creator subscriptions',brand_collaboration:'Brand collaboration',fan_support:'Fan support',creator_bonus:'Creator bonus',other:'Other income'};
-    history.innerHTML=rows.map(row=>'<tr><td>'+escapeHTML(row.description||labels[row.source]||'Creator income')+'</td><td><b>'+money(row.net_amount)+'</b></td><td>'+escapeHTML(row.status==='approved'?'Approved':row.status==='paid'?'Paid':row.status==='pending'?'Pending':'—')+'</td><td>'+new Date(row.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="4">$0.00 — No verified monetization income yet.</td></tr>';
-  }catch(error){
-    stats.innerHTML='<div class="studio-stat"><b>—</b><small>Total earnings</small></div><div class="studio-stat"><b>—</b><small>Approved (not yet paid)</small></div><div class="studio-stat"><b>—</b><small>Pending earnings</small></div><div class="studio-stat"><b>—</b><small>Paid to creator</small></div>';
-    history.innerHTML='<tr><td colspan="4">Earnings ledger is temporarily unavailable. Please refresh.</td></tr>';
-    if(note)note.textContent='Earnings could not be refreshed: '+(error.message||'Please try again.');
-  }
-}
 async function loadMemberWallet(){
  const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status');
  if(!currentUser||!stats||!history)return;
@@ -975,7 +955,7 @@ async function loadMemberWallet(){
    [w.verified_credits_paise,'Verified ad credits'],
    [w.reversals_paise,'Invalid earnings deducted'],
    [w.available_for_payout_paise,'Available for payout']
-  ].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+
+  ].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(v===null?'Not connected':money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+
   '<div class="studio-stat"><label for="wallet-payout-amount">Request payout (₹)</label><input id="wallet-payout-amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Amount in ₹"><button id="wallet-payout-request" type="button">Request payout</button></div>';
   const rows=[];
   if(!historyResult.error)(historyResult.data||[]).forEach(x=>rows.push({date:x.created_at,label:x.entry_type==='reversal'?'Invalid earning reversal':'Verified ad earning',amount:x.amount_paise,status:x.entry_type==='reversal'?'Adjusted':'Verified'}));
