@@ -5,7 +5,7 @@
 <title>DILORA LIVE | Your Community</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/styles.css?v=41">
 <link rel="stylesheet" href="assets/dilora-mobile-premium.css?v=5">
-<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=115"></script>
+<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=116"></script>
 <link rel="stylesheet" href="assets/dilora-home-compact.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-premium3.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-refine4.css?v=1">
@@ -141,10 +141,12 @@
   <div class="reel-camera-bottom"><span class="reel-camera-hint" id="reel-camera-music-hint">Add music for dance or acting</span><button type="button" id="reel-camera-record" class="reel-record-button" aria-label="Start recording"><span></span></button><span class="reel-camera-hint">Max 60 sec</span></div>
   <p id="reel-camera-status" class="inline-status" aria-live="polite">Allow camera and microphone access to start.</p>
   <section class="reel-music-page" id="reel-music-page" hidden>
-   <header><button type="button" id="reel-music-back">‹</button><div><b>Choose Music</b><small>Open-license tracks from Wikimedia Commons</small></div></header>
-   <label class="reel-music-search">⌕ <input id="reel-music-search" type="search" placeholder="Search music, mood or artist"></label>
+   <header><button type="button" id="reel-music-back">‹</button><div><b>Music</b><small>Open-license tracks from Wikimedia Commons</small></div></header>
+   <label class="reel-music-search">⌕ <input id="reel-music-search" type="search" placeholder="Search music, song or artist"></label>
    <button type="button" id="reel-music-choose-file" class="reel-music-choose-file">Choose music from phone</button>
-   <div class="reel-music-categories"><button type="button" data-music-query="instrumental music">Instrumental</button><button type="button" data-music-query="dance music">Dance</button><button type="button" data-music-query="Indian music">Indian</button><button type="button" data-music-query="electronic music">Electronic</button></div>
+   <div class="reel-music-tabs" role="tablist" aria-label="Audio library"><button type="button" role="tab" id="reel-tab-music" aria-selected="true" data-audio-tab="music">🎵 Music</button><button type="button" role="tab" id="reel-tab-songs" aria-selected="false" data-audio-tab="songs">🎤 Songs</button></div>
+   <div class="reel-music-categories" id="reel-audio-categories"><button type="button" data-music-query="instrumental music">Instrumental</button><button type="button" data-music-query="dance music">Dance</button><button type="button" data-music-query="Indian music">Indian</button><button type="button" data-music-query="electronic music">Electronic</button></div>
+   <style>.reel-music-tabs{display:flex;gap:8px;padding:12px}.reel-music-tabs button{flex:1;padding:12px;border:1px solid #6e55cf;border-radius:12px;background:transparent;color:inherit}.reel-music-tabs [aria-selected="true"]{background:#7046d9;color:white}.reel-music-item [data-music-download]:disabled{opacity:.6}</style>
    <div id="reel-music-list" class="reel-music-list"><p>Loading music…</p></div>
    <p class="reel-music-license-note">Check each track's licence and attribution before publishing. Downloaded tracks are saved only when you tap Download.</p>
   </section>
