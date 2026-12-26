@@ -1973,6 +1973,21 @@ async function sendLiveChatMessage(event){
   }catch(error){message($('#live-status'),error.message||'Could not send live chat message.',true);}
   finally{button.disabled=!liveRoom;}
 }
+function syncLiveQuickControls(){
+  const panel=$('#live-quick-controls');if(!panel)return;
+  const active=!!liveRoom&&!!liveRoomRole;panel.hidden=!active;
+  const host=liveRoomRole==='host',publisher=host||liveRoomRole==='guest';
+  const end=$('#live-quick-end');end.textContent=host?'End live':'Leave live';end.setAttribute('aria-label',host?'End live for everyone':'Leave live');
+  for(const [id,track,label] of [['live-quick-mic','audio',liveMicMuted?'🎙 Unmute':'🎙 Mic'],['live-quick-camera','video',liveCameraOff?'📷 Camera on':'📷 Camera']]){const b=$('#'+id);b.hidden=!publisher;b.disabled=!liveLocalTracks.some(t=>t.kind===track);b.textContent=label;}
+}
+let liveExitPending=false;
+async function requestLiveExit(){
+  if(!liveRoom||liveExitPending)return;
+  const host=liveIsHost;
+  if(!window.confirm(host?'End this live for everyone? Viewers will be disconnected.':'Leave this live?'))return;
+  liveExitPending=true;const buttons=[$('#live-quick-end'),$('#live-screen-end'),$('#live-leave')].filter(Boolean);buttons.forEach(b=>b.disabled=true);
+  try{await leaveLive();}finally{liveExitPending=false;buttons.forEach(b=>b.disabled=!liveRoom);syncLiveQuickControls();}
+}
 async function connectLive(roomName, role){
   const liveStatus=$('#live-status'), stage=$('#live-stage');
   if(liveRoom) await leaveLive();
@@ -2042,6 +2057,7 @@ async function connectLive(roomName, role){
   });
   room.on(RoomEvent.Disconnected,()=>{
     if(liveRoom!==room)return;
+    document.body.classList.remove('live-active');$('#live-quick-controls').hidden=true;
     liveRoom=null;
     liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
     liveLocalTracks=[];
@@ -2064,7 +2080,7 @@ async function connectLive(roomName, role){
   const fullscreenButton=$('#live-fullscreen');if(fullscreenButton)fullscreenButton.disabled=false;
   liveIsHost=role==='host';
   liveHostId=roomName.startsWith('dilora-')?roomName.slice(7):null;
-  liveRoomName=roomName;liveRoomRole=role;liveStartedAt=Date.now();subscribeLiveFeatures(roomName);
+  liveRoomName=roomName;liveRoomRole=role;liveStartedAt=Date.now();subscribeLiveFeatures(roomName);syncLiveQuickControls();
   await Promise.all([loadLivePolls(roomName),loadLiveQuestions(roomName)]);
   updateLiveParticipantCount();
   $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);await loadLiveGiftWallet();
@@ -2088,7 +2104,7 @@ async function connectLive(roomName, role){
     if(!liveLocalTracks.length&&!hostMediaNotice)hostMediaNotice='Could not start camera or microphone. Check device permissions.';
   }
   $('#live-leave').disabled=false;
-  $('#live-leave').textContent=role==='host'?'End live':'Leave live';
+  $('#live-leave').textContent=role==='host'?'End live':'Leave live';syncLiveQuickControls();
   if(role==='host'||role==='guest'){
     liveMicMuted=false;liveCameraOff=false;
     $('#live-host-controls').hidden=false;
@@ -2155,7 +2171,7 @@ async function leaveLive(){
   liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
   liveLocalTracks=[];
   if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
-  document.body.classList.remove('live-active');const screenActions=$('#live-screen-actions');if(screenActions)screenActions.hidden=true;const giftMenu=$('#live-screen-gift-menu');if(giftMenu)giftMenu.hidden=true;
+  document.body.classList.remove('live-active');$('#live-quick-controls').hidden=true;const screenActions=$('#live-screen-actions');if(screenActions)screenActions.hidden=true;const giftMenu=$('#live-screen-gift-menu');if(giftMenu)giftMenu.hidden=true;
   setLiveChatEnabled(false);liveIsHost=false;liveHostId=null;liveRoomName=null;liveRoomRole=null;liveStartedAt=0;if(liveFeatureChannel){supabase.removeChannel(liveFeatureChannel);liveFeatureChannel=null;}
   $('#live-invite-form').hidden=true;$('#live-poll-form').hidden=true;$('#live-question-form').hidden=false;$('#live-highlights-panel').hidden=true;
   const participantList=$('#live-participant-list');if(participantList){participantList.hidden=true;participantList.innerHTML='';}
@@ -2367,7 +2383,11 @@ async function init(){
   $('#live-screen-share').addEventListener('click',async()=>{const url=location.origin+location.pathname+'?live='+encodeURIComponent(liveRoomName||'');try{if(navigator.share)await navigator.share({title:'DILORA LIVE',text:'Join this live stream on DILORA LIVE',url});else{await navigator.clipboard.writeText(url);message($('#live-status'),'Live link copied.');}}catch(e){if(e?.name!=='AbortError')message($('#live-status'),'Could not share this live link.',true);}});
   $('#live-screen-gift').addEventListener('click',()=>{$('#live-screen-gift-menu').hidden=!$('#live-screen-gift-menu').hidden;});
   $('#live-screen-gift-menu').addEventListener('click',event=>{const b=event.target.closest('[data-screen-gift]');if(!b)return;sendLiveGift(b.dataset.screenGift);$('#live-screen-gift-menu').hidden=true;});
-  $('#live-screen-end').addEventListener('click',leaveLive);
+  $('#live-screen-end').addEventListener('click',requestLiveExit);
+  $('#live-quick-end').addEventListener('click',requestLiveExit);
+  $('#live-quick-mic').addEventListener('click',async()=>{await toggleLiveMicrophone();syncLiveQuickControls();});
+  $('#live-quick-camera').addEventListener('click',async()=>{await toggleLiveCamera();syncLiveQuickControls();});
+  $('#live-quick-chat').addEventListener('click',()=>{$('.live-chat-panel')?.scrollIntoView({behavior:'smooth',block:'start'});$('#live-chat-input')?.focus({preventScroll:true});});
   let lastLiveTap=0;$('#live-stage').addEventListener('pointerup',event=>{if(event.target.closest('button'))return;const now=Date.now();if(now-lastLiveTap<320){sendLiveReaction('❤️');lastLiveTap=0;}else lastLiveTap=now;});
   $('#live-stage').addEventListener('click',async event=>{if(!event.target.closest('#live-fullscreen'))return;const stage=$('#live-stage');try{if(document.fullscreenElement){await document.exitFullscreen();}else if(stage.requestFullscreen){await stage.requestFullscreen();}else if(stage.webkitRequestFullscreen){stage.webkitRequestFullscreen();}else{message($('#live-status'),'Full screen is not supported by this browser.',true);}}catch(error){message($('#live-status'),error.message||'Could not enter full screen.',true);}});
   document.addEventListener('fullscreenchange',()=>{const button=$('#live-fullscreen');if(button){const active=document.fullscreenElement===$('#live-stage');button.textContent=active?'✕ Exit full screen':'⛶ Full screen';button.setAttribute('aria-label',active?'Exit full screen':'View live in full screen');}});
@@ -2381,7 +2401,7 @@ async function init(){
   $('#live-refresh').addEventListener('click',loadLiveRooms);
   $('#live-discovery').addEventListener('click',event=>{const button=event.target.closest('[data-live-room]');if(button){$('#live-room-code').value=button.dataset.liveRoom;joinLive();}});
   $('#live-join').addEventListener('click',joinLive);
-  $('#live-leave').addEventListener('click',leaveLive);
+  $('#live-leave').addEventListener('click',requestLiveExit);
   $('#live-mic-toggle').addEventListener('click',toggleLiveMicrophone);
   $('#live-participant-list').addEventListener('click',event=>{
     const remove=event.target.closest('[data-live-remove]');
