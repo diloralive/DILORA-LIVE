@@ -950,13 +950,14 @@ async function loadMemberWallet(){
   ]);
   if(walletResult.error||!walletResult.data)throw walletResult.error||new Error('Wallet unavailable');
   const w=walletResult.data;
+  const payoutEnabled=w.payout_connected===true;
   stats.innerHTML=[
    [w.net_verified_paise,'Net verified earnings'],
    [w.verified_credits_paise,'Verified ad credits'],
    [w.reversals_paise,'Invalid earnings deducted'],
-   [w.available_for_payout_paise,'Available for payout']
-  ].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(v===null?'Not connected':money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+
-  '<div class="studio-stat"><label for="wallet-payout-amount">Request payout (₹)</label><input id="wallet-payout-amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Amount in ₹"><button id="wallet-payout-request" type="button">Request payout</button></div>';
+   [w.available_for_payout_paise,payoutEnabled?'Available for payout':'Payout setup']
+  ].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(l==='Payout setup'?'Not connected':money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+
+  (payoutEnabled?'<div class="studio-stat"><label for="wallet-payout-amount">Request payout (₹)</label><input id="wallet-payout-amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Amount in ₹"><button id="wallet-payout-request" type="button">Request payout</button></div>':'<div class="studio-stat"><b>Disabled</b><small>Connect a verified payout account first</small></div>');
   const rows=[];
   if(!historyResult.error)(historyResult.data||[]).forEach(x=>rows.push({date:x.created_at,label:x.entry_type==='reversal'?'Invalid earning reversal':'Verified ad earning',amount:x.amount_paise,status:x.entry_type==='reversal'?'Adjusted':'Verified'}));
   if(!payoutResult.error)(payoutResult.data||[]).forEach(x=>rows.push({date:x.requested_at,label:'Payout request',amount:-Number(x.amount_paise),status:x.status}));
@@ -975,7 +976,7 @@ async function loadMemberWallet(){
     await loadMemberWallet();
    }catch(e){if(note)note.textContent=e?.message||'Payout request could not be submitted.';requestButton.disabled=false;requestButton.textContent='Request payout';}
   });
-  if(note)note.textContent='Verified ad receipts only. Payout requests require manual review; DILORA LIVE has not connected a bank/payment provider.';
+  if(note)note.textContent=payoutEnabled?'Verified ad receipts only. Payout requests require manual review.':'Verified ad receipts only. Payout requests are disabled until a verified payout account and payment provider are connected.';
  }catch(e){stats.textContent='Verified wallet unavailable';history.innerHTML='<tr><td colspan="4">Please retry.</td></tr>';if(note)note.textContent='No balance is estimated.';}
 }
 
