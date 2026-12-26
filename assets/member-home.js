@@ -31,7 +31,7 @@ async function getPrivateMediaUrl(value,bucket){
 }
 async function signPostMedia(post){
  return {...post,
-  media_url:post.media_url?await getPrivateMediaUrl(post.media_url,post.media_url.startsWith('live-replays/')?'live-replays':'post-media'):null,
+  media_url:post.media_url?await getPrivateMediaUrl(post.media_url.startsWith('live-replays/')?post.media_url.slice('live-replays/'.length):post.media_url,post.media_url.startsWith('live-replays/')?'live-replays':'post-media'):null,
   thumbnail_url:post.thumbnail_url?await getPrivateMediaUrl(post.thumbnail_url,'post-media'):null
  };
 }
