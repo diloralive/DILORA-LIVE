@@ -168,7 +168,8 @@ async function loadProfile(){
   $('#sidebar-handle').textContent=handle;
   $('#sidebar-avatar').textContent=initials(name);
   $('#composer-avatar').textContent=initials(name);
-  $('#profile-avatar').textContent=initials(name);\n  showCreatorPhoto(data.avatar_url);
+  $('#profile-avatar').textContent=initials(name);
+  showCreatorPhoto(data.avatar_url);
   $('#profile-full-name').value=name;
   $('#profile-bio').value=data.bio || '';
   $('#profile-location').value=data.location || '';
