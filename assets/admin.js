@@ -206,6 +206,8 @@ async function loadLiveReplaySetup(){
    livekit_api_key:'LiveKit API key',
    livekit_api_secret:'LiveKit API secret',
    replay_s3_access_key:'Supabase Storage S3 access key',
+   replay_s3_endpoint:'Supabase Storage S3 endpoint',
+   replay_s3_region:'Supabase Storage S3 region',
    replay_s3_secret_key:'Supabase Storage S3 secret key',
    replay_bucket:'Private live-replays bucket (2 GB)',
    replay_bucket_private:'Replay bucket privacy',
