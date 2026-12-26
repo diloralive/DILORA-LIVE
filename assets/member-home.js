@@ -1054,7 +1054,29 @@ async function loadProfileStats(){
 }
 
  
+
+let liveWatchSession=null,liveWatchTimer=null,liveWatchBusy=false;
+function formatLiveWatch(seconds){seconds=Math.max(0,Number(seconds)||0);return Math.floor(seconds/3600)+'h '+Math.floor(seconds%3600/60)+'m '+Math.floor(seconds%60)+'s';}
+async function loadLiveWatchAnalytics(){
+ const box=$('#live-watch-stats'),note=$('#live-watch-note');if(!box)return;
+ const days=Math.max(1,Math.min(90,Number($('#studio-range')?.value)||7));
+ try{const {data,error}=await supabase.rpc('get_live_watch_analytics',{p_days:days});if(error)throw error;
+ const stats=[['Total watch time',formatLiveWatch(data?.total_seconds)],['Today',formatLiveWatch(data?.today_seconds)],['Unique viewers',Number(data?.unique_viewers)||0],['Average duration',formatLiveWatch(data?.average_seconds)],['Live sessions',Number(data?.live_sessions)||0],['Replay watch time','Not enabled']];
+ box.innerHTML=stats.map(([label,value])=>'<div class="studio-stat"><b>'+escapeHTML(String(value))+'</b><small>'+escapeHTML(label)+'</small></div>').join('');
+ note.textContent='Viewer heartbeat metrics; not verified monetization watch time.';
+ }catch(error){box.innerHTML='<div class="empty-state">Live analytics unavailable. Database setup is pending.</div>';note.textContent='';}
+}
+async function sendLiveWatchHeartbeat(){
+ const session=liveWatchSession;if(!session||liveWatchBusy||document.hidden||!liveRoom||liveRoomRole!=='viewer')return;
+ liveWatchBusy=true;
+ try{const {error}=await supabase.rpc('record_live_watch_heartbeat',{p_session_id:session.id,p_host_id:session.host,p_room_name:session.room});if(error)console.warn('Live watch heartbeat:',error.message);}
+ finally{liveWatchBusy=false;}
+}
+function stopLiveWatchTracking(){clearInterval(liveWatchTimer);liveWatchTimer=null;liveWatchSession=null;}
+function startLiveWatchTracking(roomName){stopLiveWatchTracking();if(liveRoomRole!=='viewer'||!liveHostId||liveHostId===currentUser.id)return;liveWatchSession={id:crypto.randomUUID(),host:liveHostId,room:roomName};sendLiveWatchHeartbeat();liveWatchTimer=setInterval(sendLiveWatchHeartbeat,15000);}
+
 async function loadCreatorStudio(){
+  loadLiveWatchAnalytics();
   const requestId=++studioAnalyticsRequest;
   const stats=$('#studio-stats'),period=$('#studio-period-stats'),table=$('#studio-posts'),topTable=$('#studio-top-posts'),chart=$('#studio-activity-chart');
   const days=Number($('#studio-range')?.value||7);
@@ -1803,7 +1825,7 @@ async function openLiveFromFeed(roomName){
  await joinLive();
 }
 document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-live-room]');if(button)openLiveFromFeed(button.dataset.feedLiveRoom);});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLiveFeedPosts();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshLiveFeedPosts();sendLiveWatchHeartbeat();}});
 setInterval(()=>{if(currentUser&&!document.hidden)refreshLiveFeedPosts();},30000);
 
 async function loadLiveRooms(){
@@ -2093,7 +2115,7 @@ async function connectLive(roomName, role){
   room.on(RoomEvent.Disconnected,()=>{
     if(liveRoom!==room)return;
     document.body.classList.remove('live-active');$('#live-quick-controls').hidden=true;
-    liveRoom=null;
+    liveRoom=null;stopLiveWatchTracking();
     liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
     liveLocalTracks=[];
     liveIsHost=false;liveHostId=null;liveRoomName=null;liveRoomRole=null;liveStartedAt=0;
@@ -2115,7 +2137,7 @@ async function connectLive(roomName, role){
   const fullscreenButton=$('#live-fullscreen');if(fullscreenButton)fullscreenButton.disabled=false;
   liveIsHost=role==='host';
   liveHostId=roomName.startsWith('dilora-')?roomName.slice(7):null;
-  liveRoomName=roomName;liveRoomRole=role;liveStartedAt=Date.now();subscribeLiveFeatures(roomName);syncLiveQuickControls();if(role==='host')refreshLiveFeedPosts();
+  liveRoomName=roomName;liveRoomRole=role;liveStartedAt=Date.now();startLiveWatchTracking(roomName);subscribeLiveFeatures(roomName);syncLiveQuickControls();if(role==='host')refreshLiveFeedPosts();
   await Promise.all([loadLivePolls(roomName),loadLiveQuestions(roomName)]);
   updateLiveParticipantCount();
   $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);await loadLiveGiftWallet();
@@ -2205,7 +2227,7 @@ async function leaveLive(){
   }
   liveLocalTracks.forEach(track=>{try{track.stop();track.detach().forEach(el=>el.remove());}catch{}});
   liveLocalTracks=[];
-  if(liveRoom){const room=liveRoom;liveRoom=null;try{await room.disconnect();}catch{}}
+  if(liveRoom){const room=liveRoom;liveRoom=null;stopLiveWatchTracking();try{await room.disconnect();}catch{}}
   document.body.classList.remove('live-active');$('#live-quick-controls').hidden=true;const screenActions=$('#live-screen-actions');if(screenActions)screenActions.hidden=true;const giftMenu=$('#live-screen-gift-menu');if(giftMenu)giftMenu.hidden=true;
   setLiveChatEnabled(false);liveIsHost=false;liveHostId=null;liveRoomName=null;liveRoomRole=null;liveStartedAt=0;if(liveFeatureChannel){supabase.removeChannel(liveFeatureChannel);liveFeatureChannel=null;}
   $('#live-invite-form').hidden=true;$('#live-poll-form').hidden=true;$('#live-question-form').hidden=false;$('#live-highlights-panel').hidden=true;
