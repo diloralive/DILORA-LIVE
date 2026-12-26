@@ -1374,21 +1374,29 @@ async function openReelMusicPage(query='instrumental music'){
 function closeReelMusicPage(){
  $('#reel-music-page').hidden=true;$('#reel-camera-effect-rail').hidden=false;$('#reel-camera-tools-bottom').hidden=false;
 }
+// Fail closed: only explicitly marked CC0 1.0 or Public Domain Mark 1.0.
+function isReelPublicDomain(meta){
+ const url=String(meta.LicenseUrl?.value||'').trim();
+ try{const u=new URL(url);if(!['http:','https:'].includes(u.protocol)||!['creativecommons.org','www.creativecommons.org'].includes(u.hostname.toLowerCase()))return false;
+ const path=u.pathname.replace(/\/+$/,'').toLowerCase();
+ return path==='/publicdomain/zero/1.0'||path==='/publicdomain/mark/1.0';
+ }catch{return false;}
+}
 async function searchReelMusic(query){
- const request=++reelAudioRequest;const list=$('#reel-music-list');list.innerHTML='<p>Searching open-license '+(reelAudioTab==='songs'?'songs':'music')+'…</p>';
+ const request=++reelAudioRequest;window.__diloraReelMusicResults=[];const list=$('#reel-music-list');list.innerHTML='<p>Searching open-license '+(reelAudioTab==='songs'?'songs':'music')+'…</p>';
  try{
   const params=new URLSearchParams({action:'query',generator:'search',gsrsearch:'filetype:audio '+query,gsrnamespace:'6',gsrlimit:'24',prop:'imageinfo',iiprop:'url|mime|extmetadata',format:'json',origin:'*'});
   const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString());
   if(!response.ok)throw new Error('Music library is temporarily unavailable.');
   const data=await response.json();if(request!==reelAudioRequest)return;const pages=Object.values(data.query?.pages||{});
-  const tracks=pages.map(p=>{const info=p.imageinfo?.[0]||{},meta=info.extmetadata||{};return {title:(p.title||'').replace(/^File:/,''),url:info.url,mime:info.mime||'',license:(meta.LicenseShortName?.value||'Licence details unavailable').replace(/<[^>]*>/g,''),artist:(meta.Artist?.value||'Unknown artist').replace(/<[^>]*>/g,'').replace(/&amp;/g,'&'),description:(meta.UsageTerms?.value||'').replace(/<[^>]*>/g,'')}}).filter(t=>t.url&&t.mime.startsWith('audio/'));
-  if(!tracks.length){list.innerHTML='<p>No matching audio files found. Try another search.</p>';return;}
+  const tracks=pages.map(p=>{const info=p.imageinfo?.[0]||{},meta=info.extmetadata||{};return {title:(p.title||'').replace(/^File:/,''),url:info.url,mime:info.mime||'',license:(meta.LicenseShortName?.value||'Licence details unavailable').replace(/<[^>]*>/g,''),artist:(meta.Artist?.value||'Unknown artist').replace(/<[^>]*>/g,'').replace(/&amp;/g,'&'),description:(meta.UsageTerms?.value||'').replace(/<[^>]*>/g,''),publicDomain:isReelPublicDomain(meta)}}).filter(t=>t.publicDomain&&t.url&&t.mime.startsWith('audio/'));
+  if(!tracks.length){list.innerHTML='<p>No explicitly CC0 or Public Domain audio found. Try another search.</p>';return;}
   list.innerHTML=tracks.map((t,i)=>'<article class="reel-music-item"><div class="reel-music-track-info"><b>'+escapeHTML(t.title)+'</b><small>'+escapeHTML(t.artist.slice(0,110))+'</small><small>Licence: '+escapeHTML(t.license)+'</small></div><div class="reel-music-track-actions"><button type="button" data-music-preview="'+i+'">Listen</button><button type="button" data-music-use="'+i+'">Use</button><button type="button" data-music-download="'+i+'">Download</button></div></article>').join('');
   window.__diloraReelMusicResults=tracks;
  }catch(error){if(request===reelAudioRequest)list.innerHTML='<p>'+escapeHTML(error.message||'Could not load music.')+'</p>';}
 }
 async function downloadReelMusic(index){
- const track=window.__diloraReelMusicResults?.[index];if(!track)return;
+ const track=window.__diloraReelMusicResults?.[index];if(!track?.publicDomain)return;
  const button=$('#reel-music-list')?.querySelector('[data-music-download="'+index+'"]');if(button){button.disabled=true;button.textContent='Downloading…';}
  try{
   const response=await fetch(track.url,{mode:'cors'});if(!response.ok)throw new Error('Download unavailable.');
