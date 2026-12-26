@@ -2111,7 +2111,25 @@ async function connectLive(roomName, role){
     $('#live-mic-toggle').disabled=!liveLocalTracks.some(track=>track.kind==='audio');
     $('#live-camera-toggle').disabled=!liveLocalTracks.some(track=>track.kind==='video');
     $('#live-host-moderation').hidden=role!=='host';
-    if(role==='host'){refreshLiveParticipants();await loadBlockedViewers();}
+    if(role==='host'){
+      refreshLiveParticipants();await loadBlockedViewers();
+      // Recording is optional: a failure must never interrupt the live broadcast.
+      if(liveLocalTracks.some(track=>track.kind==='video')){
+        const recordingRoom=roomName;
+        supabase.functions.invoke('live-replay-start',{body:{room:recordingRoom}})
+          .then(({data,error})=>{
+            if(liveRoom!==room||liveRoomName!==recordingRoom)return;
+            if(error||!data?.recording){
+              addLiveSystemMessage('Replay recording is unavailable for this live. Broadcasting continues normally.');
+              return;
+            }
+            addLiveSystemMessage('Replay recording request accepted. Replay is not ready until processing completes.');
+          })
+          .catch(()=>{
+            if(liveRoom===room&&liveRoomName===recordingRoom)addLiveSystemMessage('Replay recording is unavailable. Broadcasting continues normally.');
+          });
+      }
+    }
     $('#live-invite-form').hidden=role!=='host';$('#live-poll-form').hidden=role!=='host';$('#live-question-form').hidden=role==='host';$('#live-highlights-panel').hidden=role!=='host';$('#live-supporter-leaderboard').hidden=role!=='host';
     $('#live-mic-toggle').textContent='Mute microphone';$('#live-mic-toggle').setAttribute('aria-pressed','true');
     $('#live-camera-toggle').textContent='Turn camera off';$('#live-camera-toggle').setAttribute('aria-pressed','true');
