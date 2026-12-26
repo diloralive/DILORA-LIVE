@@ -1772,7 +1772,42 @@ function subscribeLiveFeatures(roomName){
  if(liveFeatureChannel)supabase.removeChannel(liveFeatureChannel);liveFeatureChannel=supabase.channel('live-pro-'+roomName).on('postgres_changes',{event:'*',schema:'public',table:'live_polls',filter:'room_name=eq.'+roomName},()=>loadLivePolls(roomName)).on('postgres_changes',{event:'*',schema:'public',table:'live_poll_votes'},()=>loadLivePolls(roomName)).on('postgres_changes',{event:'*',schema:'public',table:'live_questions',filter:'room_name=eq.'+roomName},()=>loadLiveQuestions(roomName)).subscribe();
 }
 
+
+let liveFeedGeneration=0;
+const liveFeedRoomPattern=/^dilora-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function refreshLiveFeedPosts(){
+ const generation=++liveFeedGeneration;
+ const containers=[$('#home-live-posts'),$('#profile-live-posts')];
+ if(!currentUser||containers.some(el=>!el))return;
+ try{
+  const {data,error}=await supabase.functions.invoke('livekit-rooms',{body:{}});
+  if(error||data?.error)throw error||new Error(data.error);
+  const rooms=(Array.isArray(data?.rooms)?data.rooms:[]).filter(x=>liveFeedRoomPattern.test(x.room));
+  const ids=rooms.map(x=>x.room.slice(7));
+  let profiles=[];
+  if(ids.length){const result=await supabase.from('profiles').select('id,full_name,username').in('id',ids);if(result.error)throw result.error;profiles=result.data||[];}
+  if(generation!==liveFeedGeneration)return;
+  const visible=rooms.filter(room=>profiles.some(p=>p.id===room.room.slice(7)));
+  containers.forEach((container,index)=>{
+   const items=index===1?visible.filter(room=>room.room==='dilora-'+currentUser.id):visible;
+   container.hidden=!items.length;
+   container.innerHTML=items.map(room=>{const p=profiles.find(p=>p.id===room.room.slice(7));const name=p.full_name||p.username||'Creator';return '<button type="button" class="live-feed-card" data-feed-live-room="'+escapeHTML(room.room)+'"><span><span class="live-feed-badge">🔴 LIVE</span><b>'+escapeHTML(name)+'</b><small>'+Math.max(0,Number(room.participants)||0)+' connected</small></span><span class="live-watch">Watch Live ›</span></button>';}).join('');
+  });
+ }catch(error){console.warn('Live feed unavailable',error);}
+}
+async function openLiveFromFeed(roomName){
+ if(!liveFeedRoomPattern.test(roomName))return;
+ if(liveRoomName===roomName){showView('live');return;}
+ showView('live');$('#live-room-code').value=roomName;
+ if(roomName==='dilora-'+currentUser.id){message($('#live-status'),'This is your live. Reconnect using your host controls if needed.');return;}
+ await joinLive();
+}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-live-room]');if(button)openLiveFromFeed(button.dataset.feedLiveRoom);});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshLiveFeedPosts();});
+setInterval(()=>{if(currentUser&&!document.hidden)refreshLiveFeedPosts();},30000);
+
 async function loadLiveRooms(){
+  refreshLiveFeedPosts();
   const list=$('#live-discovery');
   if(!list)return;
   list.innerHTML='<p class="live-empty">Checking who is live…</p>';
@@ -2080,7 +2115,7 @@ async function connectLive(roomName, role){
   const fullscreenButton=$('#live-fullscreen');if(fullscreenButton)fullscreenButton.disabled=false;
   liveIsHost=role==='host';
   liveHostId=roomName.startsWith('dilora-')?roomName.slice(7):null;
-  liveRoomName=roomName;liveRoomRole=role;liveStartedAt=Date.now();subscribeLiveFeatures(roomName);syncLiveQuickControls();
+  liveRoomName=roomName;liveRoomRole=role;liveStartedAt=Date.now();subscribeLiveFeatures(roomName);syncLiveQuickControls();if(role==='host')refreshLiveFeedPosts();
   await Promise.all([loadLivePolls(roomName),loadLiveQuestions(roomName)]);
   updateLiveParticipantCount();
   $('#live-chat-messages').innerHTML='';setLiveChatEnabled(true);await loadLiveGiftWallet();
@@ -2181,7 +2216,7 @@ async function leaveLive(){
   const leave=$('#live-leave');if(leave){leave.disabled=true;leave.textContent='Leave live';}
   const share=$('#live-room-share');if(share)share.hidden=true;
   const stage=$('#live-stage');if(stage){stage.querySelectorAll('.live-tile,audio').forEach(node=>node.remove());if(!stage.querySelector('.live-placeholder')){const placeholder=document.createElement('div');placeholder.className='live-placeholder';placeholder.textContent='Your live video will appear here.';stage.append(placeholder);}const fullscreen=$('#live-fullscreen');if(fullscreen)fullscreen.disabled=true;}
-  if(endingHost)message($('#live-status'),'Your live has ended. All viewers were disconnected.');
+  if(endingHost){message($('#live-status'),'Your live has ended. All viewers were disconnected.');refreshLiveFeedPosts();}
 }
 
 
@@ -2286,6 +2321,7 @@ async function init(){
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
   try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories(),loadStoryHighlights()]);}catch(error){message(status,error.message,true);}
+  refreshLiveFeedPosts();const requestedLive=new URLSearchParams(location.search).get('live');if(requestedLive&&liveFeedRoomPattern.test(requestedLive)){history.replaceState(null,'',location.pathname+location.hash);await openLiveFromFeed(requestedLive);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;loadFeed(target,target==='#my-posts',target==='#saved-posts',true);});
   document.addEventListener('click',event=>{
