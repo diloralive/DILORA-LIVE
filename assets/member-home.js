@@ -112,6 +112,26 @@ let reelGallerySourceFile=null,reelGalleryVideo=null,reelGalleryObjectUrl='',ree
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
 
+function showCreatorPhoto(url){
+ if(!url)return;
+ ['#profile-avatar','#sidebar-avatar','#composer-avatar'].forEach(sel=>{const el=$(sel);if(!el)return;const img=document.createElement('img');img.src=url;img.alt='Profile photo';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';el.replaceChildren(img);});
+}
+document.addEventListener('change',async event=>{
+ if(event.target.id!=='creator-photo-file')return;
+ const input=event.target,file=input.files?.[0],status=$('#profile-status');if(!file)return;
+ const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
+ if(!ext||file.size>5*1024*1024){message(status,'Choose JPG, PNG or WebP up to 5 MB.',true);input.value='';return;}
+ try{
+  message(status,'Uploading profile photo…');
+  const path=currentUser.id+'/avatar-'+crypto.randomUUID()+'.'+ext;
+  const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;
+  const {data}=supabase.storage.from('post-media').getPublicUrl(path);
+  const result=await supabase.auth.updateUser({data:{avatar_url:data.publicUrl}});
+  if(result.error){await supabase.storage.from('post-media').remove([path]);throw result.error;}
+  currentUser=result.data.user;showCreatorPhoto(data.publicUrl);message(status,'Profile photo updated.');
+ }catch(error){message(status,error.message||'Photo upload failed. Check storage permissions.',true);}
+ finally{input.value='';}
+});
 async function loadProfile(){
   const {data,error}=await supabase.from('profiles').select('id,full_name,username,bio,website,location,is_discoverable,is_private').eq('id',currentUser.id).single();
   if(error) throw error;
@@ -126,7 +146,7 @@ async function loadProfile(){
   $('#sidebar-handle').textContent=handle;
   $('#sidebar-avatar').textContent=initials(name);
   $('#composer-avatar').textContent=initials(name);
-  $('#profile-avatar').textContent=initials(name);
+  $('#profile-avatar').textContent=initials(name);\n  showCreatorPhoto(currentUser.user_metadata?.avatar_url);
   $('#profile-full-name').value=name;
   $('#profile-bio').value=data.bio || '';
   $('#profile-location').value=data.location || '';
@@ -1286,7 +1306,7 @@ async function loadReels(reset=true){
   const profilePromise=rows.length?supabase.from('profiles').select('id,full_name,username').in('id',[...new Set(rows.map(v=>v.user_id))]):Promise.resolve({data:[]});
   const [visibleVideos,profileResult]=await Promise.all([Promise.all(rows.map(signPostMedia)),profilePromise]);
   const map=new Map((profileResult.data||[]).map(p=>[p.id,p]));
-  const markup=visibleVideos.filter(v=>v.media_url).map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card" data-reel-id="'+escapeHTML(v.id)+'" data-reel-author="'+escapeHTML(v.user_id)+'"><div class="reel-card-media"><video muted playsinline preload="none" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p></div></article>';}).join('');
+  const markup=visibleVideos.filter(v=>v.media_url).map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card" data-reel-id="'+escapeHTML(v.id)+'" data-reel-author="'+escapeHTML(v.user_id)+'"><div class="reel-card-media"><video muted playsinline preload="none" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div><b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p><button type="button" data-reel-copyright="'+escapeHTML(v.id)+'">Report copyright audio</button></div></article>';}).join('');
   if(reset)box.innerHTML=markup||'<div class="empty-state">No Reels to show right now.</div>';
   else if(markup)box.insertAdjacentHTML('beforeend',markup);
   const hasMore=(videos||[]).length===REEL_PAGE_SIZE;
@@ -2468,3 +2488,5 @@ window.diloraReelAction = async (action, postId, authorId, content) => {
  }
  return window.diloraReelAction('state',postId,authorId);
 };
+
+document.addEventListener('click',async event=>{const b=event.target.closest('[data-reel-copyright]');if(!b)return;event.stopPropagation();const details=window.prompt('Describe the copyright audio issue. Rights owners: include work title and contact details.');if(!details?.trim())return;b.disabled=true;try{const result=await supabase.from('reports').insert({reporter_id:currentUser.id,target_type:'post',target_id:b.dataset.reelCopyright,reason:'Copyright audio: '+details.trim()});if(result.error)throw result.error;window.alert('Report submitted for review.');}catch(error){window.alert('Report could not be submitted: '+error.message);}finally{b.disabled=false;}});
