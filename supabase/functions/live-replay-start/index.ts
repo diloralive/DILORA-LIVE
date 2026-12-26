@@ -18,7 +18,7 @@ Deno.serve(async (req: Request) => {
   if (!supabaseUrl || !serviceKey) return reply({ error: "Server configuration unavailable" }, 503);
   const authorization = req.headers.get("Authorization") || "";
   const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
-  const { data: authData, error: authError } = await db.auth.getUser(authorization.replace(/^Bearer\\s+/i, ""));
+  const { data: authData, error: authError } = await db.auth.getUser(authorization.replace(/^Bearer\s+/i, ""));
   const user = authData?.user;
   if (authError || !user) return reply({ error: "Unauthorized" }, 401);
   const body = await req.json().catch(() => ({}));
