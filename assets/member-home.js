@@ -31,7 +31,7 @@ async function getPrivateMediaUrl(value,bucket){
 }
 async function signPostMedia(post){
  return {...post,
-  media_url:post.media_url?await getPrivateMediaUrl(post.media_url,'post-media'):null,
+  media_url:post.media_url?await getPrivateMediaUrl(post.media_url.startsWith('live-replays/')?post.media_url.slice('live-replays/'.length):post.media_url,post.media_url.startsWith('live-replays/')?'live-replays':'post-media'):null,
   thumbnail_url:post.thumbnail_url?await getPrivateMediaUrl(post.thumbnail_url,'post-media'):null
  };
 }
@@ -995,36 +995,47 @@ async function loadCreatorUSDEarnings(){
   }
 }
 async function loadMemberWallet(){
-  const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status');
-  if(!currentUser||!stats||!history)return;
-  stats.innerHTML='<div class="studio-stat"><b>…</b><small>Available virtual coins</small></div><div class="studio-stat"><b>…</b><small>Gift points received</small></div><div class="studio-stat"><b>…</b><small>Recent transactions</small></div>';
-  history.innerHTML='<tr><td colspan="4">Loading wallet activity…</td></tr>';
-  if(note)note.textContent='';
-  const earningsTask=loadCreatorUSDEarnings();
-  try{
-    const [{data:walletData,error:walletError},{data:rows,error:ledgerError}]=await Promise.all([
-      supabase.functions.invoke('live-gifts',{body:{action:'wallet'}}),
-      supabase.from('creator_coin_transactions').select('id,transaction_type,coins,wallet_balance_after,created_at').eq('actor_id',currentUser.id).order('created_at',{ascending:false}).limit(100)
-    ]);
-    if(walletError)throw walletError;
-    if(walletData?.error)throw new Error(walletData.error);
-    if(ledgerError)throw ledgerError;
-    const wallet=walletData?.wallet||{};
-    const coins=Number(wallet.coins)||0,received=Number(wallet.received_coins)||0,transactions=rows||[];
-    stats.innerHTML='<div class="studio-stat"><b>'+coins.toLocaleString()+'</b><small>Available virtual coins</small></div><div class="studio-stat"><b>'+received.toLocaleString()+'</b><small>Gift points received</small></div><div class="studio-stat"><b>'+transactions.length.toLocaleString()+'</b><small>Recent transactions</small></div>';
-    const labels={live_gift_sent:'Live gift sent',live_gift_received:'Live gift received',fan_support_sent:'Fan support sent',fan_support_received:'Fan support received'};
-    history.innerHTML=transactions.map(item=>{
-      const incoming=String(item.transaction_type||'').endsWith('_received');
-      const amount=(incoming?'+':'−')+Number(item.coins||0).toLocaleString();
-      return '<tr><td>'+escapeHTML(labels[item.transaction_type]||'Coin transaction')+'</td><td><b>'+amount+'</b></td><td>'+(item.wallet_balance_after===null?'—':Number(item.wallet_balance_after).toLocaleString())+'</td><td>'+new Date(item.created_at).toLocaleString()+'</td></tr>';
-    }).join('')||'<tr><td colspan="4">No wallet transactions yet. Your coin activity will appear here.</td></tr>';
-  }catch(error){
-    stats.innerHTML='<div class="studio-stat"><b>—</b><small>Available virtual coins</small></div><div class="studio-stat"><b>—</b><small>Gift points received</small></div><div class="studio-stat"><b>—</b><small>Recent transactions</small></div>';
-    history.innerHTML='<tr><td colspan="4">Wallet data could not be loaded.</td></tr>';
-    if(note)note.textContent='Wallet error: '+(error.message||'Please try again.');
-  }
-  await earningsTask;
+ const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status');
+ if(!currentUser||!stats||!history)return;
+ const money=p=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(p||0)/100);
+ stats.textContent='Loading verified wallet…';
+ try{
+  const [walletResult,historyResult,payoutResult]=await Promise.all([
+   supabase.rpc('get_my_verified_wallet'),
+   supabase.rpc('get_my_wallet_transactions',{p_limit:50}),
+   supabase.rpc('get_my_payout_requests')
+  ]);
+  if(walletResult.error||!walletResult.data)throw walletResult.error||new Error('Wallet unavailable');
+  const w=walletResult.data;
+  stats.innerHTML=[
+   [w.net_verified_paise,'Net verified earnings'],
+   [w.verified_credits_paise,'Verified ad credits'],
+   [w.reversals_paise,'Invalid earnings deducted'],
+   [w.available_for_payout_paise,'Available for payout']
+  ].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+
+  '<div class="studio-stat"><label for="wallet-payout-amount">Request payout (₹)</label><input id="wallet-payout-amount" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Amount in ₹"><button id="wallet-payout-request" type="button">Request payout</button></div>';
+  const rows=[];
+  if(!historyResult.error)(historyResult.data||[]).forEach(x=>rows.push({date:x.created_at,label:x.entry_type==='reversal'?'Invalid earning reversal':'Verified ad earning',amount:x.amount_paise,status:x.entry_type==='reversal'?'Adjusted':'Verified'}));
+  if(!payoutResult.error)(payoutResult.data||[]).forEach(x=>rows.push({date:x.requested_at,label:'Payout request',amount:-Number(x.amount_paise),status:x.status}));
+  rows.sort((a,b)=>new Date(b.date)-new Date(a.date));
+  history.innerHTML=rows.map(x=>'<tr><td>'+escapeHTML(x.label)+'</td><td>'+escapeHTML(money(x.amount))+'</td><td>'+escapeHTML(x.status)+'</td><td>'+escapeHTML(new Date(x.date).toLocaleString('en-IN'))+'</td></tr>').join('')||'<tr><td colspan="4">No verified earning or payout activity yet.</td></tr>';
+  const requestButton=stats.querySelector('#wallet-payout-request');
+  requestButton?.addEventListener('click',async()=>{
+   const input=stats.querySelector('#wallet-payout-amount');
+   const amount=Math.round(Number(input?.value)*100);
+   if(!Number.isSafeInteger(amount)||amount<100){if(note)note.textContent='Enter a valid amount of at least ₹1.';return;}
+   requestButton.disabled=true;requestButton.textContent='Submitting…';
+   try{
+    const {error}=await supabase.rpc('request_creator_payout',{p_amount_paise:amount});
+    if(error)throw error;
+    if(note)note.textContent='Payout request submitted. It is pending manual review; no bank transfer has happened.';
+    await loadMemberWallet();
+   }catch(e){if(note)note.textContent=e?.message||'Payout request could not be submitted.';requestButton.disabled=false;requestButton.textContent='Request payout';}
+  });
+  if(note)note.textContent='Verified ad receipts only. Payout requests require manual review; DILORA LIVE has not connected a bank/payment provider.';
+ }catch(e){stats.textContent='Verified wallet unavailable';history.innerHTML='<tr><td colspan="4">Please retry.</td></tr>';if(note)note.textContent='No balance is estimated.';}
 }
+
 function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
@@ -2111,7 +2122,25 @@ async function connectLive(roomName, role){
     $('#live-mic-toggle').disabled=!liveLocalTracks.some(track=>track.kind==='audio');
     $('#live-camera-toggle').disabled=!liveLocalTracks.some(track=>track.kind==='video');
     $('#live-host-moderation').hidden=role!=='host';
-    if(role==='host'){refreshLiveParticipants();await loadBlockedViewers();}
+    if(role==='host'){
+      refreshLiveParticipants();await loadBlockedViewers();
+      // Recording is optional: a failure must never interrupt the live broadcast.
+      if(liveLocalTracks.some(track=>track.kind==='video')){
+        const recordingRoom=roomName;
+        supabase.functions.invoke('live-replay-start',{body:{room:recordingRoom}})
+          .then(({data,error})=>{
+            if(liveRoom!==room||liveRoomName!==recordingRoom)return;
+            if(error||!data?.recording){
+              addLiveSystemMessage('Replay recording is unavailable for this live. Broadcasting continues normally.');
+              return;
+            }
+            addLiveSystemMessage('Replay recording request accepted. Replay is not ready until processing completes.');
+          })
+          .catch(()=>{
+            if(liveRoom===room&&liveRoomName===recordingRoom)addLiveSystemMessage('Replay recording is unavailable. Broadcasting continues normally.');
+          });
+      }
+    }
     $('#live-invite-form').hidden=role!=='host';$('#live-poll-form').hidden=role!=='host';$('#live-question-form').hidden=role==='host';$('#live-highlights-panel').hidden=role!=='host';$('#live-supporter-leaderboard').hidden=role!=='host';
     $('#live-mic-toggle').textContent='Mute microphone';$('#live-mic-toggle').setAttribute('aria-pressed','true');
     $('#live-camera-toggle').textContent='Turn camera off';$('#live-camera-toggle').setAttribute('aria-pressed','true');
@@ -2125,6 +2154,16 @@ async function connectLive(roomName, role){
     $('#live-room-share').hidden=true;message(liveStatus,'Connected as a viewer. You can vote in polls and ask questions.');
   }
 }
+// Host-authenticated, idempotent replay publishing; only verified own recordings qualify.
+let replayClaimBusy=false;
+async function claimReadyLiveReplays(){
+ if(replayClaimBusy||!currentUser)return;
+ replayClaimBusy=true;
+ try{const {data,error}=await supabase.rpc('claim_ready_live_replays');if(error)throw error;if(data?.length){await loadFeed();}}catch(error){console.warn('Replay publishing pending:',error);}
+ finally{replayClaimBusy=false;}
+}
+claimReadyLiveReplays();
+setInterval(claimReadyLiveReplays,60000);
 async function startLive(){
   const roomName='dilora-'+currentUser.id;
   try{await connectLive(roomName,'host');}

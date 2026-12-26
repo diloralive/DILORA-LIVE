@@ -84,27 +84,27 @@ async function saveReport(id,button){
 }
 
 async function loadMonetization(){
- const body=$('#mon-gifts-table');
- body.innerHTML='<tr><td colspan="5" class="empty">Loading gift activity…</td></tr>';
- const {data,error}=await db.rpc('get_admin_monetization_overview');
+ const ids=['#mon-watch-sessions','#mon-candidate-views','#mon-watch-seconds','#mon-verified-views','#mon-verified-receipts','#mon-verified-revenue','#mon-ledger-net'];
+ ids.forEach(id=>$(id).textContent='Loading…');
+ const {data,error}=await db.rpc('get_admin_watchtime_monetization_overview');
  if(error){
-  body.innerHTML='<tr><td colspan="5" class="empty">'+esc(error.message)+'</td></tr>';
-  status('Monetization data could not be loaded: '+error.message,true);
+  ids.forEach(id=>$(id).textContent='—');
+  $('#mon-policy-note').textContent='Could not load watchtime monetization data: '+error.message;
+  status('Watchtime monetization data could not be loaded: '+error.message,true);
   return;
  }
- const d=data||{};
- $('#mon-total-gifts').textContent=Number(d.total_gifts||0).toLocaleString();
- $('#mon-total-coins').textContent=Number(d.total_gift_coins||0).toLocaleString();
- $('#mon-received-points').textContent=Number(d.received_points||0).toLocaleString();
- $('#mon-wallet-count').textContent=Number(d.active_wallets||0).toLocaleString();
- $('#mon-wallet-coins').textContent=Number(d.wallet_coins||0).toLocaleString();
- const rows=Array.isArray(d.recent_gifts)?d.recent_gifts:[];
- body.innerHTML=rows.map(g=>'<tr><td>'+esc((g.gift_emoji||'🎁')+' '+(g.gift_code||'gift'))+'</td><td>'+esc(g.sender_name||'Member')+(g.sender_username?'<br><small>@'+esc(g.sender_username)+'</small>':'')+'</td><td>'+esc(g.receiver_name||'Creator')+(g.receiver_username?'<br><small>@'+esc(g.receiver_username)+'</small>':'')+'</td><td>'+Number(g.coins||0).toLocaleString()+'</td><td>'+new Date(g.created_at).toLocaleString()+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">No gift transactions yet.</td></tr>';
- $('#mon-support-count').textContent=Number(d.support_count||0).toLocaleString();
- $('#mon-support-points').textContent=Number(d.support_points||0).toLocaleString();
- $('#mon-membership-interest').textContent=Number(d.membership_interest_count||0).toLocaleString();
-
- status('Monetization data updated.');
+ const d=data||{},money=v=>'₹'+(Number(v||0)/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+ $('#mon-watch-sessions').textContent=Number(d.raw_completed_watch_sessions||0).toLocaleString('en-IN');
+ $('#mon-candidate-views').textContent=Number(d.candidate_watch_views_5s||0).toLocaleString('en-IN');
+ const seconds=Number(d.candidate_watch_seconds||0);
+ $('#mon-watch-seconds').textContent=Math.floor(seconds/3600)+'h '+Math.floor((seconds%3600)/60)+'m';
+ $('#mon-verified-views').textContent=Number(d.verified_monetization_views||0).toLocaleString('en-IN');
+ $('#mon-verified-receipts').textContent=Number(d.verified_ad_receipts||0).toLocaleString('en-IN');
+ $('#mon-verified-revenue').textContent=money(d.verified_creator_revenue_paise);
+ $('#mon-ledger-net').textContent=money(d.ledger_net_paise);
+ $('#mon-payout-ready').textContent=d.watchtime_payout_ready?'Enabled':'Not enabled';
+ $('#mon-policy-note').textContent=d.note||'Observed watchtime is not automatically payable.';
+ status('Watchtime and ad monetization status updated. Raw activity is not treated as earnings.');
 }
 
 async function loadMarketplaceAdmin(){
@@ -162,5 +162,34 @@ async function replyCreatorSupport(id,resolve=false){
  if(error){status(error.message,true);return;}status(resolve?'Support request resolved.':'Support reply sent.');await loadBrandAdminQueues();
 }
 
-function page(name){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='reports')loadReports();if(name==='users')loadAccountAudit();if(name==='monetization')loadMonetization();if(name==='marketplace'){loadMarketplaceAdmin();loadBrandAdminQueues();}$('#page-title').textContent=({overview:'Dashboard',users:'User Management',posts:'Post Management',creators:'Creators',marketplace:'Marketplace Review',reports:'Reports',monetization:'Monetization',settings:'Settings'})[name];$('#side').classList.remove('open');}
-document.addEventListener('DOMContentLoaded',async()=>{$('#login-form').addEventListener('submit',login);document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));$('#user-search').addEventListener('input',drawUsers);$('#reports-filter').addEventListener('change',drawReports);$('#refresh-monetization').addEventListener('click',loadMonetization);$('#refresh-marketplace').addEventListener('click',loadMarketplaceAdmin);$('#refresh-account-audit').addEventListener('click',loadAccountAudit);$('#menu').addEventListener('click',()=>$('#side').classList.toggle('open'));document.addEventListener('click',e=>{const brandReview=e.target.closest('[data-brand-queue]');if(brandReview){reviewBrandQueue(brandReview.dataset.brandQueue,brandReview.dataset.id,brandReview.dataset.next,brandReview);return;}const supportReply=e.target.closest('[data-support-reply]');if(supportReply){replyCreatorSupport(supportReply.dataset.supportReply,false);return;}const supportResolve=e.target.closest('[data-support-resolve]');if(supportResolve){replyCreatorSupport(supportResolve.dataset.supportResolve,true);return;}const review=e.target.closest('[data-market-review]');if(review){reviewMarketplace(review.dataset.marketKind,review.dataset.marketId,review.dataset.marketReview==='approve'?'approved':'rejected',review);return;}const account=e.target.closest('[data-account-toggle]');if(account){setAccountStatus(account.dataset.accountToggle,account.dataset.nextStatus,account);return;}const b=e.target.closest('[data-delete]');if(b)removePost(b.dataset.delete);const save=e.target.closest('[data-save-report]');if(save)saveReport(save.dataset.saveReport,save);const remove=e.target.closest('[data-report-delete]');if(remove)deleteReportedPost(remove.dataset.reportDelete,remove);});$('#logout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});const {data:{session}}=await db.auth.getSession();if(session){try{if(await isAdmin(session.user))await enter(session.user);else await db.auth.signOut();}catch(e){status(e.message,true);}}});
+
+async function loadCreatorPayouts(){
+ const body=$('#creator-payout-table');if(!body)return;
+ body.innerHTML='<tr><td colspan="6" class="empty">Loading payout requests…</td></tr>';
+ const {data,error}=await db.rpc('get_admin_creator_payout_requests');
+ if(error){body.innerHTML='<tr><td colspan="6" class="empty">'+esc(error.message)+'</td></tr>';status('Payout queue could not be loaded: '+error.message,true);return;}
+ const rows=Array.isArray(data)?data:[];
+ body.innerHTML=rows.map(x=>{
+  const amount=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(x.amount_paise)/100);
+  let actions='';
+  if(x.status==='pending')actions='<button class="action" data-payout-action="approve" data-payout-id="'+esc(x.id)+'">Approve</button> <button class="action danger" data-payout-action="reject" data-payout-id="'+esc(x.id)+'">Reject</button>';
+  else if(x.status==='approved')actions='<button class="action" data-payout-action="paid" data-payout-id="'+esc(x.id)+'">Mark paid</button> <button class="action danger" data-payout-action="reject" data-payout-id="'+esc(x.id)+'">Reject</button>';
+  return '<tr><td><b>'+esc(x.creator_name)+'</b><br><small>@'+esc(x.username||'—')+'</small><br><small>'+esc(x.creator_id)+'</small></td><td><b>'+esc(amount)+'</b></td><td>'+esc(x.status)+'</td><td>'+new Date(x.requested_at).toLocaleString()+'</td><td>'+esc(x.payout_reference||x.rejection_reason||'—')+'</td><td>'+actions+'</td></tr>';
+ }).join('')||'<tr><td colspan="6" class="empty">No creator payout requests yet.</td></tr>';
+ status('Creator payout queue updated. Remember: marking paid records an external transfer; it does not send money.');
+}
+async function updateCreatorPayout(id,action,button){
+ let reference=null,reason=null;
+ if(action==='paid'){reference=prompt('Enter the actual bank / UPI transfer reference (UTR / transaction ID):','');if(reference===null)return;if(!reference.trim()){status('Payment reference is required.',true);return;}if(!confirm('Confirm that this payout was already transferred outside DILORA LIVE?'))return;}
+ if(action==='reject'){reason=prompt('Reason for rejecting this payout (optional):','');if(reason===null)return;if(!confirm('Reject this payout request?'))return;}
+ if(action==='approve'&&!confirm('Approve this payout request and reserve its amount?'))return;
+ button.disabled=true;
+ const {data,error}=await db.rpc('admin_update_creator_payout',{p_request_id:id,p_new_status:action==='paid'?'paid':action==='reject'?'rejected':'approved',p_reference:reference,p_reason:reason});
+ button.disabled=false;
+ if(error){status(error.message,true);return;}
+ status(data?'Payout request updated.':'Payout request was not found.',!data);
+ await loadCreatorPayouts();
+}
+
+function page(name){document.querySelectorAll('.section').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));document.querySelectorAll('.nav').forEach(x=>x.classList.toggle('active',x.dataset.page===name));if(name==='reports')loadReports();if(name==='users')loadAccountAudit();if(name==='monetization')loadMonetization();if(name==='payouts')loadCreatorPayouts();if(name==='marketplace'){loadMarketplaceAdmin();loadBrandAdminQueues();}$('#page-title').textContent=({overview:'Dashboard',users:'User Management',posts:'Post Management',creators:'Creators',marketplace:'Marketplace Review',reports:'Reports',monetization:'Monetization',payouts:'Creator Payouts',settings:'Settings'})[name];$('#side').classList.remove('open');}
+document.addEventListener('DOMContentLoaded',async()=>{$('#login-form').addEventListener('submit',login);document.querySelectorAll('.nav').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));$('#user-search').addEventListener('input',drawUsers);$('#reports-filter').addEventListener('change',drawReports);$('#refresh-monetization').addEventListener('click',loadMonetization);$('#refresh-payouts')?.addEventListener('click',loadCreatorPayouts);$('#refresh-marketplace').addEventListener('click',loadMarketplaceAdmin);$('#refresh-account-audit').addEventListener('click',loadAccountAudit);$('#menu').addEventListener('click',()=>$('#side').classList.toggle('open'));document.addEventListener('click',e=>{const payoutAction=e.target.closest('[data-payout-action]');if(payoutAction){updateCreatorPayout(payoutAction.dataset.payoutId,payoutAction.dataset.payoutAction,payoutAction);return;}const brandReview=e.target.closest('[data-brand-queue]');if(brandReview){reviewBrandQueue(brandReview.dataset.brandQueue,brandReview.dataset.id,brandReview.dataset.next,brandReview);return;}const supportReply=e.target.closest('[data-support-reply]');if(supportReply){replyCreatorSupport(supportReply.dataset.supportReply,false);return;}const supportResolve=e.target.closest('[data-support-resolve]');if(supportResolve){replyCreatorSupport(supportResolve.dataset.supportResolve,true);return;}const review=e.target.closest('[data-market-review]');if(review){reviewMarketplace(review.dataset.marketKind,review.dataset.marketId,review.dataset.marketReview==='approve'?'approved':'rejected',review);return;}const account=e.target.closest('[data-account-toggle]');if(account){setAccountStatus(account.dataset.accountToggle,account.dataset.nextStatus,account);return;}const b=e.target.closest('[data-delete]');if(b)removePost(b.dataset.delete);const save=e.target.closest('[data-save-report]');if(save)saveReport(save.dataset.saveReport,save);const remove=e.target.closest('[data-report-delete]');if(remove)deleteReportedPost(remove.dataset.reportDelete,remove);});$('#logout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});const {data:{session}}=await db.auth.getSession();if(session){try{if(await isAdmin(session.user))await enter(session.user);else await db.auth.signOut();}catch(e){status(e.message,true);}}});
