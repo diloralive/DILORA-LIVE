@@ -995,36 +995,19 @@ async function loadCreatorUSDEarnings(){
   }
 }
 async function loadMemberWallet(){
-  const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status');
-  if(!currentUser||!stats||!history)return;
-  stats.innerHTML='<div class="studio-stat"><b>…</b><small>Available virtual coins</small></div><div class="studio-stat"><b>…</b><small>Gift points received</small></div><div class="studio-stat"><b>…</b><small>Recent transactions</small></div>';
-  history.innerHTML='<tr><td colspan="4">Loading wallet activity…</td></tr>';
-  if(note)note.textContent='';
-  const earningsTask=loadCreatorUSDEarnings();
-  try{
-    const [{data:walletData,error:walletError},{data:rows,error:ledgerError}]=await Promise.all([
-      supabase.functions.invoke('live-gifts',{body:{action:'wallet'}}),
-      supabase.from('creator_coin_transactions').select('id,transaction_type,coins,wallet_balance_after,created_at').eq('actor_id',currentUser.id).order('created_at',{ascending:false}).limit(100)
-    ]);
-    if(walletError)throw walletError;
-    if(walletData?.error)throw new Error(walletData.error);
-    if(ledgerError)throw ledgerError;
-    const wallet=walletData?.wallet||{};
-    const coins=Number(wallet.coins)||0,received=Number(wallet.received_coins)||0,transactions=rows||[];
-    stats.innerHTML='<div class="studio-stat"><b>'+coins.toLocaleString()+'</b><small>Available virtual coins</small></div><div class="studio-stat"><b>'+received.toLocaleString()+'</b><small>Gift points received</small></div><div class="studio-stat"><b>'+transactions.length.toLocaleString()+'</b><small>Recent transactions</small></div>';
-    const labels={live_gift_sent:'Live gift sent',live_gift_received:'Live gift received',fan_support_sent:'Fan support sent',fan_support_received:'Fan support received'};
-    history.innerHTML=transactions.map(item=>{
-      const incoming=String(item.transaction_type||'').endsWith('_received');
-      const amount=(incoming?'+':'−')+Number(item.coins||0).toLocaleString();
-      return '<tr><td>'+escapeHTML(labels[item.transaction_type]||'Coin transaction')+'</td><td><b>'+amount+'</b></td><td>'+(item.wallet_balance_after===null?'—':Number(item.wallet_balance_after).toLocaleString())+'</td><td>'+new Date(item.created_at).toLocaleString()+'</td></tr>';
-    }).join('')||'<tr><td colspan="4">No wallet transactions yet. Your coin activity will appear here.</td></tr>';
-  }catch(error){
-    stats.innerHTML='<div class="studio-stat"><b>—</b><small>Available virtual coins</small></div><div class="studio-stat"><b>—</b><small>Gift points received</small></div><div class="studio-stat"><b>—</b><small>Recent transactions</small></div>';
-    history.innerHTML='<tr><td colspan="4">Wallet data could not be loaded.</td></tr>';
-    if(note)note.textContent='Wallet error: '+(error.message||'Please try again.');
-  }
-  await earningsTask;
+ const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status');
+ if(!currentUser||!stats||!history)return;
+ const money=p=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(Number(p)/100);
+ stats.textContent='Loading verified wallet…';
+ try{
+  const {data,error}=await supabase.rpc('get_my_verified_wallet');
+  if(error||!data)throw error||new Error('Unavailable');
+  stats.innerHTML=[[data.net_verified_paise,'Net verified earnings'],[data.verified_credits_paise,'Verified credits'],[data.reversals_paise,'Invalid earnings deducted']].map(([v,l])=>'<div class="studio-stat"><b>'+escapeHTML(money(v))+'</b><small>'+escapeHTML(l)+'</small></div>').join('')+'<div class="studio-stat"><b>—</b><small>Available for payout</small></div>';
+  history.innerHTML='<tr><td colspan="4">Payment history is not connected.</td></tr>';
+  if(note)note.textContent='Verified ad receipts only. Payout is not connected; this balance is not withdrawable.';
+ }catch(e){stats.textContent='Verified wallet unavailable';history.innerHTML='<tr><td colspan="4">Please retry.</td></tr>';if(note)note.textContent='No balance is estimated.';}
 }
+
 function showView(name){
   document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
