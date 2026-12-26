@@ -13,7 +13,7 @@ Deno.serve(async (req: Request) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   if (!serviceKey || !supabaseUrl) return json({ error: "Server configuration unavailable" }, 503);
-  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token) return json({ error: "Sign in required" }, 401);
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
   const { data: authData, error: authError } = await admin.auth.getUser(token);
