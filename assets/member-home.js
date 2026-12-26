@@ -1355,34 +1355,48 @@ function showReelCameraOptions(kind){
  if(kind==='music'){openReelMusicPage();return;}
  box.innerHTML='<div class="reel-camera-option-row">'+(options[kind]||[]).map(([value,label])=>'<button type="button" data-reel-option="'+value+'" data-reel-kind="'+kind+'">'+label+'</button>').join('')+'</div>';
 }
+let reelAudioTab='music',reelAudioRequest=0;
+const reelAudioCategories={music:[['instrumental music','Instrumental'],['dance music','Dance'],['Indian music','Indian'],['electronic music','Electronic']],songs:[['Hindi songs','Hindi'],['Assamese songs','Assamese'],['Bengali songs','Bengali'],['English songs','English'],['Punjabi songs','Punjabi'],['folk songs','Folk']]};
+function setReelAudioTab(tab){
+ if(!reelAudioCategories[tab])return;
+ reelAudioTab=tab;
+ window.__diloraMusicPreview?.pause();window.__diloraMusicPreview=null;
+ document.querySelectorAll('[data-audio-tab]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.audioTab===tab)));
+ const categories=$('#reel-audio-categories');categories.replaceChildren();
+ reelAudioCategories[tab].forEach(([query,label])=>{const b=document.createElement('button');b.type='button';b.dataset.musicQuery=query;b.textContent=label;categories.appendChild(b);});
+ const query=tab==='songs'?'Hindi songs':'instrumental music';$('#reel-music-search').value=query;searchReelMusic(query);
+}
+document.addEventListener('click',e=>{const tab=e.target.closest('[data-audio-tab]');if(tab)setReelAudioTab(tab.dataset.audioTab);});
 async function openReelMusicPage(query='instrumental music'){
  $('#reel-music-page').hidden=false;$('#reel-camera-effect-rail').hidden=true;$('#reel-camera-tools-bottom').hidden=true;
- $('#reel-music-search').value=query;await searchReelMusic(query);
+ setReelAudioTab('music');
 }
 function closeReelMusicPage(){
  $('#reel-music-page').hidden=true;$('#reel-camera-effect-rail').hidden=false;$('#reel-camera-tools-bottom').hidden=false;
 }
 async function searchReelMusic(query){
- const list=$('#reel-music-list');list.innerHTML='<p>Searching open-license music…</p>';
+ const request=++reelAudioRequest;const list=$('#reel-music-list');list.innerHTML='<p>Searching open-license '+(reelAudioTab==='songs'?'songs':'music')+'…</p>';
  try{
   const params=new URLSearchParams({action:'query',generator:'search',gsrsearch:'filetype:audio '+query,gsrnamespace:'6',gsrlimit:'24',prop:'imageinfo',iiprop:'url|mime|extmetadata',format:'json',origin:'*'});
   const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params.toString());
   if(!response.ok)throw new Error('Music library is temporarily unavailable.');
-  const data=await response.json(),pages=Object.values(data.query?.pages||{});
+  const data=await response.json();if(request!==reelAudioRequest)return;const pages=Object.values(data.query?.pages||{});
   const tracks=pages.map(p=>{const info=p.imageinfo?.[0]||{},meta=info.extmetadata||{};return {title:(p.title||'').replace(/^File:/,''),url:info.url,mime:info.mime||'',license:(meta.LicenseShortName?.value||'Licence details unavailable').replace(/<[^>]*>/g,''),artist:(meta.Artist?.value||'Unknown artist').replace(/<[^>]*>/g,'').replace(/&amp;/g,'&'),description:(meta.UsageTerms?.value||'').replace(/<[^>]*>/g,'')}}).filter(t=>t.url&&t.mime.startsWith('audio/'));
   if(!tracks.length){list.innerHTML='<p>No matching audio files found. Try another search.</p>';return;}
   list.innerHTML=tracks.map((t,i)=>'<article class="reel-music-item"><div class="reel-music-track-info"><b>'+escapeHTML(t.title)+'</b><small>'+escapeHTML(t.artist.slice(0,110))+'</small><small>Licence: '+escapeHTML(t.license)+'</small></div><div class="reel-music-track-actions"><button type="button" data-music-preview="'+i+'">Listen</button><button type="button" data-music-use="'+i+'">Use</button><button type="button" data-music-download="'+i+'">Download</button></div></article>').join('');
   window.__diloraReelMusicResults=tracks;
- }catch(error){list.innerHTML='<p>'+escapeHTML(error.message||'Could not load music.')+'</p>';}
+ }catch(error){if(request===reelAudioRequest)list.innerHTML='<p>'+escapeHTML(error.message||'Could not load music.')+'</p>';}
 }
 async function downloadReelMusic(index){
  const track=window.__diloraReelMusicResults?.[index];if(!track)return;
+ const button=$('#reel-music-list')?.querySelector('[data-music-download="'+index+'"]');if(button){button.disabled=true;button.textContent='Downloading…';}
  try{
   const response=await fetch(track.url,{mode:'cors'});if(!response.ok)throw new Error('Download unavailable.');
   const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download=track.title.replace(/[^a-z0-9._-]/gi,'_');document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
- }catch(error){message($('#reel-camera-status'),'Download failed. Open the track link from Wikimedia Commons and save it there.',true);window.open(track.url,'_blank','noopener');}
+   if(button)button.textContent='Download started';
+ }catch(error){if(button){button.disabled=false;button.textContent='Retry download';}message($('#reel-camera-status'),'Download failed. Check your connection and try again.',true);}
 }
 async function useReelMusic(index){
  const track=window.__diloraReelMusicResults?.[index];if(!track)return;
