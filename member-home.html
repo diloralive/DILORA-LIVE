@@ -5,7 +5,7 @@
 <title>DILORA LIVE | Your Community</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/styles.css?v=41">
 <link rel="stylesheet" href="assets/dilora-mobile-premium.css?v=5">
-<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=118"></script>
+<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=119"></script>
 <link rel="stylesheet" href="assets/dilora-home-compact.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-premium3.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-refine4.css?v=1">
@@ -106,7 +106,7 @@
       </form>
       <div id="feed-list" class="feed-list"><div class="empty-state">Loading your community feed…</div></div>
     </section>
-    <section id="view-reels" class="social-view" hidden><div class="section-title"><div><h2>Reels</h2><p>Short videos from the DILORA community.</p></div><div class="section-actions"><button class="button button-small" id="reels-refresh" type="button">↻ Refresh</button><button class="button button-small" id="reel-upload-trigger" type="button">＋ Upload Reel</button></div><input id="reel-upload-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov,.webm" hidden></div><p id="reel-upload-status" class="inline-status" aria-live="polite"></p>
+    <section id="view-reels" class="social-view" hidden><div class="section-title"><div><h2>Reels</h2><p>Short videos from the DILORA community.</p></div><div class="section-actions"><button class="button button-small" id="reels-refresh" type="button">↻ Refresh</button><button class="button button-small" id="reel-upload-trigger" type="button">＋ Upload Reel</button></div><input id="reel-upload-file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.m4v,.mov,.webm" hidden></div><label style="display:block;margin:10px 0"><input type="checkbox" id="reel-rights-confirm"> I confirm I own or have permission to use all video and audio in this Reel, including background music. I understand copyrighted audio may be removed.</label><p id="reel-upload-status" class="inline-status" aria-live="polite"></p>
 <div class="reel-create-actions"><button class="button" id="reel-camera-open" type="button">📷 Create Reel with Camera</button><span>Record, add music and effects, then edit before publishing.</span></div>
 <div class="reel-camera-modal" id="reel-camera-modal" hidden role="dialog" aria-modal="true" aria-label="Create a Reel">
  <div class="reel-camera-panel reel-camera-fullscreen">
@@ -211,7 +211,7 @@
     <section id="view-profile" class="social-view" hidden>
       <div class="section-title"><div><h2>My Profile</h2><p>Manage how people see you on DILORA LIVE.</p></div></div>
       <form id="profile-form" class="profile-edit-card">
-        <div class="profile-avatar large" id="profile-avatar">D</div>
+        <div class="profile-avatar large" id="profile-avatar">D</div><label class="button button-small">Change profile photo<input id="creator-photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></label><small>JPG, PNG or WebP, maximum 5 MB.</small>
         <div class="field"><label for="profile-full-name">Display name</label><input id="profile-full-name" maxlength="60" required></div>
         <div class="field"><label for="profile-bio">Creator bio <small>(up to 280 characters)</small></label><textarea id="profile-bio" maxlength="280" rows="3" placeholder="Tell the DILORA community about yourself…"></textarea><small class="profile-help">A short introduction helps people discover your content.</small></div>
         <div class="field"><label for="profile-location">Location</label><input id="profile-location" maxlength="80" placeholder="City, State"></div>
