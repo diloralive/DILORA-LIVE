@@ -112,8 +112,16 @@ let reelGallerySourceFile=null,reelGalleryVideo=null,reelGalleryObjectUrl='',ree
 const initials = name => (name || 'D').trim().split(/\s+/).slice(0,2).map(part=>part[0] || '').join('').toUpperCase() || 'D';
 const message = (node, text, error=false) => { if(node){node.textContent=text;node.classList.toggle('error',error);} };
 
-function showCreatorPhoto(url){
- if(!url)return;
+const avatarBucket=supabase.storage.from('creator-avatars');
+const avatarCache=new Map();
+async function avatarSigned(path){
+ if(!path||!currentUser)return null;
+ const cached=avatarCache.get(path);if(cached&&cached.until>Date.now())return cached.url;
+ const {data,error}=await avatarBucket.createSignedUrl(path,3600);if(error)return null;
+ avatarCache.set(path,{url:data.signedUrl,until:Date.now()+3000000});return data.signedUrl;
+}
+async function showCreatorPhoto(path){
+ const url=await avatarSigned(path);if(!url)return;
  ['#profile-avatar','#sidebar-avatar','#composer-avatar'].forEach(sel=>{const el=$(sel);if(!el)return;const img=document.createElement('img');img.src=url;img.alt='Profile photo';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';el.replaceChildren(img);});
 }
 document.addEventListener('change',async event=>{
@@ -121,26 +129,33 @@ document.addEventListener('change',async event=>{
  const input=event.target,file=input.files?.[0],status=$('#profile-status');if(!file)return;
  const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[file.type];
  if(!ext||file.size>5*1024*1024){message(status,'Choose JPG, PNG or WebP up to 5 MB.',true);input.value='';return;}
+ let path;
  try{
   message(status,'Uploading profile photo…');
-  const path=currentUser.id+'/avatar-'+crypto.randomUUID()+'.'+ext;
-  const {error}=await supabase.storage.from('post-media').upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;
-  const {data}=supabase.storage.from('post-media').getPublicUrl(path);
-  const result=await supabase.auth.updateUser({data:{avatar_url:data.publicUrl}});
-  if(result.error){await supabase.storage.from('post-media').remove([path]);throw result.error;}
-  currentUser=result.data.user;showCreatorPhoto(data.publicUrl);message(status,'Profile photo updated.');
- }catch(error){message(status,error.message||'Photo upload failed. Check storage permissions.',true);}
+  await createImageBitmap(file).then(img=>img.close());
+  path=currentUser.id+'/avatar-'+crypto.randomUUID()+'.'+ext;
+  const {error}=await avatarBucket.upload(path,file,{contentType:file.type,upsert:false});if(error)throw error;
+  const {data,error:profileError}=await supabase.from('profiles').update({avatar_url:path}).eq('id',currentUser.id).select('avatar_url').single();if(profileError)throw profileError;
+  currentProfile.avatar_url=data.avatar_url;await showCreatorPhoto(data.avatar_url);message(status,'Profile photo updated.');
+ }catch(error){if(path&&currentProfile?.avatar_url!==path)await avatarBucket.remove([path]);message(status,error.message||'Photo upload failed.',true);}
  finally{input.value='';}
 });
+let avatarLoading=false;
 async function loadCreatorAvatars(){
- try{const {data,error}=await supabase.from('profiles').select('id,avatar_url');if(error)throw error;const map=new Map((data||[]).map(p=>[p.id,p.avatar_url]).filter(p=>p[1]));
- document.querySelectorAll('[data-post], [data-reel-author]').forEach(el=>{const id=el.dataset.reelAuthor||el.querySelector('[data-safety-user]')?.dataset.safetyUser;if(!id||!map.has(id)||el.querySelector('[data-creator-avatar]'))return;const target=el.querySelector('.post-author .profile-avatar');if(!target)return;const img=document.createElement('img');img.dataset.creatorAvatar='';img.src=map.get(id);img.alt='Creator photo';img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';target.replaceChildren(img);});
- }catch(error){console.warn('Creator avatars unavailable:',error);}
+ if(avatarLoading||!currentUser)return;
+ const els=[...document.querySelectorAll('[data-post]')].filter(el=>!el.querySelector('[data-creator-avatar]'));
+ if(!els.length)return;avatarLoading=true;
+ try{
+ const ids=[...new Set(els.map(el=>el.querySelector('[data-safety-user]')?.dataset.safetyUser).filter(Boolean))];if(!ids.length)return;
+ const {data,error}=await supabase.from('profiles').select('id,avatar_url').in('id',ids);if(error)throw error;
+ const map=new Map((data||[]).map(p=>[p.id,p.avatar_url]));
+ for(const el of els){const id=el.querySelector('[data-safety-user]')?.dataset.safetyUser,path=map.get(id);if(!path)continue;const target=el.querySelector('.post-author .profile-avatar');if(!target||target.querySelector('[data-creator-avatar]'))continue;const url=await avatarSigned(path);if(!url)continue;const img=document.createElement('img');img.dataset.creatorAvatar='';img.src=url;img.alt='Creator photo';img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';target.replaceChildren(img);}
+ }catch(error){console.warn('Creator avatars unavailable:',error);}finally{avatarLoading=false;}
 }
 const avatarObserver=new MutationObserver(()=>{clearTimeout(window.__avatarTimer);window.__avatarTimer=setTimeout(loadCreatorAvatars,400);});
 document.addEventListener('DOMContentLoaded',()=>avatarObserver.observe(document.body,{childList:true,subtree:true}));
 async function loadProfile(){
-  const {data,error}=await supabase.from('profiles').select('id,full_name,username,bio,website,location,is_discoverable,is_private').eq('id',currentUser.id).single();
+  const {data,error}=await supabase.from('profiles').select('id,full_name,username,bio,website,location,is_discoverable,is_private,avatar_url').eq('id',currentUser.id).single();
   if(error) throw error;
   currentProfile=data;
   const name=data.full_name || currentUser.user_metadata?.full_name || 'Member';
@@ -153,7 +168,7 @@ async function loadProfile(){
   $('#sidebar-handle').textContent=handle;
   $('#sidebar-avatar').textContent=initials(name);
   $('#composer-avatar').textContent=initials(name);
-  $('#profile-avatar').textContent=initials(name);\n  showCreatorPhoto(currentUser.user_metadata?.avatar_url);
+  $('#profile-avatar').textContent=initials(name);\n  showCreatorPhoto(data.avatar_url);
   $('#profile-full-name').value=name;
   $('#profile-bio').value=data.bio || '';
   $('#profile-location').value=data.location || '';
@@ -1313,7 +1328,7 @@ async function loadReels(reset=true){
   const profilePromise=rows.length?supabase.from('profiles').select('id,full_name,username,avatar_url').in('id',[...new Set(rows.map(v=>v.user_id))]):Promise.resolve({data:[]});
   const [visibleVideos,profileResult]=await Promise.all([Promise.all(rows.map(signPostMedia)),profilePromise]);
   const map=new Map((profileResult.data||[]).map(p=>[p.id,p]));
-  const markup=visibleVideos.filter(v=>v.media_url).map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card" data-reel-id="'+escapeHTML(v.id)+'" data-reel-author="'+escapeHTML(v.user_id)+'"><div class="reel-card-media"><video muted playsinline preload="none" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div>'+(p.avatar_url?'<img src="'+escapeHTML(p.avatar_url)+'" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover">':'')+'<b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p><button type="button" data-reel-copyright="'+escapeHTML(v.id)+'">Report copyright audio</button></div></article>';}).join('');
+  const markup=visibleVideos.filter(v=>v.media_url).map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card" data-reel-id="'+escapeHTML(v.id)+'" data-reel-author="'+escapeHTML(v.user_id)+'"><div class="reel-card-media"><video muted playsinline preload="none" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div>'+(p.avatar_url&&avatarCache.get(p.avatar_url)?.until>Date.now()?'<img src="'+escapeHTML(avatarCache.get(p.avatar_url).url)+'" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover">':'')+'<b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p><button type="button" data-reel-copyright="'+escapeHTML(v.id)+'">Report copyright audio</button></div></article>';}).join('');
   if(reset)box.innerHTML=markup||'<div class="empty-state">No Reels to show right now.</div>';
   else if(markup)box.insertAdjacentHTML('beforeend',markup);
   const hasMore=(videos||[]).length===REEL_PAGE_SIZE;
@@ -2300,7 +2315,7 @@ async function init(){
   $('#refresh-friends').addEventListener('click',async()=>{try{await loadFriendData();await loadFriendsCenter();}catch(error){message($('#friends-status'),error.message,true);}});
   ['friend-requests-incoming','friend-requests-outgoing','friends-list'].forEach(id=>$('#'+id).addEventListener('click',async event=>{const button=event.target.closest('[data-friend-action]');if(!button)return;await handleFriendAction(button.dataset.friendAction,button.dataset.friendRequest,null);}));
   $('#followers-list').addEventListener('click',handleFollowBackClick);
-  $('#reel-upload-trigger').addEventListener('click',()=>$('#reel-upload-file').click());
+  $('#reel-upload-trigger').addEventListener('click',()=>{if(requireReelRights())$('#reel-upload-file').click();});
   $('#reel-camera-open').addEventListener('click',openReelCamera);
   const studioButton=document.createElement('button');studioButton.type='button';studioButton.id='reel-camera-studio-tools';studioButton.textContent='✦ Studio';$('#reel-camera-tools-bottom').appendChild(studioButton);studioButton.addEventListener('click',openReelCreatorTools);
   $('#reel-tools-close').addEventListener('click',closeReelCreatorTools);
@@ -2496,4 +2511,4 @@ window.diloraReelAction = async (action, postId, authorId, content) => {
  return window.diloraReelAction('state',postId,authorId);
 };
 
-document.addEventListener('click',async event=>{const b=event.target.closest('[data-reel-copyright]');if(!b)return;event.stopPropagation();const details=window.prompt('Describe the copyright audio issue. Rights owners: include work title and contact details.');if(!details?.trim())return;b.disabled=true;try{const result=await supabase.from('content_reports').insert({reporter_id:currentUser.id,target_type:'post',target_id:b.dataset.reelCopyright,reason:'Copyright',details:'Audio: '+details.trim()});if(result.error)throw result.error;window.alert('Report submitted for review.');}catch(error){window.alert('Report could not be submitted: '+error.message);}finally{b.disabled=false;}});
+document.addEventListener('click',async event=>{const b=event.target.closest('[data-reel-copyright]');if(!b)return;event.stopPropagation();const details=window.prompt('Describe the copyright audio issue. Rights owners: include work title and contact details.');if(!details?.trim())return;b.disabled=true;try{const result=await supabase.from('content_reports').insert({reporter_id:currentUser.id,target_type:'post',target_id:b.dataset.reelCopyright,reason:'Copyright',details:'Audio: '+details.trim().slice(0,1000)});if(result.error)throw result.error;window.alert('Report submitted for review.');}catch(error){window.alert('Report could not be submitted: '+error.message);}finally{b.disabled=false;}});
