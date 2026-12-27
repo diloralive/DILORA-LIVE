@@ -251,3 +251,32 @@ async function placementRPC(action,campaign,surface=null){const {data,error}=awa
 async function loadPlacements(){const select=$('#placement-campaign'), box=$('#placement-controls'), msg=$('#placement-message');const id=select.value;box.replaceChildren();if(!id){msg.textContent='Select a draft campaign.';return;}try{placementRows=await placementRPC('list',id);if(select.value!==id)return;for(const surface of ['feed','reels','video','live']){const item=placementRows.find(x=>x.surface===surface);const label=document.createElement('label');const input=document.createElement('input');input.type='checkbox';input.checked=!!item;input.dataset.surface=surface;input.disabled=!!item?.enabled;label.append(input,document.createTextNode(' '+surface+' — '+(item?.enabled?'enabled':'not delivering')));box.append(label,document.createElement('br'));}msg.textContent='Draft placements are disabled for delivery.';}catch(e){msg.textContent=e.message;}}
 function refreshPlacementCampaigns(){const select=$('#placement-campaign'),old=select.value;select.replaceChildren(new Option('Select draft campaign',''));for(const c of adRows.filter(x=>x.status==='draft'))select.add(new Option(c.name,c.id));select.value=old;loadPlacements();}
 document.addEventListener('DOMContentLoaded',()=>{const select=$('#placement-campaign');if(!select)return;document.querySelector('[data-page="ad-foundation"]').addEventListener('click',async()=>{await loadCampaigns();refreshPlacementCampaigns();});$('#ad-foundation-refresh').addEventListener('click',async()=>{await loadCampaigns();refreshPlacementCampaigns();});$('#ad-campaign-form').addEventListener('submit',async()=>{await loadCampaigns();refreshPlacementCampaigns();});select.addEventListener('change',loadPlacements);$('#placement-controls').addEventListener('change',async e=>{const input=e.target;if(!input.dataset.surface)return;input.disabled=true;try{await placementRPC(input.checked?'add':'remove',select.value,input.dataset.surface);await loadPlacements();}catch(err){$('#placement-message').textContent=err.message;input.checked=!input.checked;}finally{input.disabled=false;}});});
+
+let walletReviewBusy=false;
+async function loadVerifiedWithdrawalReview(){
+ const body=$('#wallet-review-list'),msg=$('#wallet-review-status');if(!body||walletReviewBusy)return;
+ walletReviewBusy=true;msg.textContent='Loading verified wallet requests…';
+ try{
+ const {data,error}=await db.rpc('admin_review_withdrawal',{p_action:'list'});if(error)throw error;
+ const rows=Array.isArray(data)?data:[];body.replaceChildren();
+ for(const x of rows){
+ const tr=document.createElement('tr');
+ const amount=new Intl.NumberFormat('en-IN',{style:'currency',currency:x.currency}).format(Number(x.amount_minor)/100);
+ for(const value of [x.user_id,amount,x.status,new Date(x.created_at).toLocaleString()]){const td=document.createElement('td');td.textContent=value;tr.append(td);}
+ const td=document.createElement('td');
+ if(x.status==='pending'){for(const action of ['approve','reject']){const b=document.createElement('button');b.type='button';b.className='action'+(action==='reject'?' danger':'');b.textContent=action==='approve'?'Approve':'Reject';b.addEventListener('click',()=>reviewVerifiedWithdrawal(x.id,action,b));td.append(b);}}
+ else td.textContent='Reviewed';tr.append(td);body.append(tr);
+ }
+ if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.textContent='No verified wallet withdrawal requests.';tr.append(td);body.append(tr);}
+ msg.textContent='Latest 100 requests. Paid processing is not enabled here.';
+ }catch(e){body.replaceChildren();msg.textContent='Could not load verified withdrawals: '+e.message;}
+ finally{walletReviewBusy=false;}
+}
+async function reviewVerifiedWithdrawal(id,action,button){
+ const msg=$('#wallet-review-status');let note=null;
+ if(action==='reject'){note=prompt('Enter rejection reason (required):');if(note===null)return;if(!note.trim()){msg.textContent='Rejection reason required.';return;}}
+ if(!confirm(action==='approve'?'Approve and keep funds reserved? This does not send money.':'Reject and release the reservation?'))return;
+ button.disabled=true;
+ try{const {error}=await db.rpc('admin_review_withdrawal',{p_action:action,p_id:id,p_note:note});if(error)throw error;await loadVerifiedWithdrawalReview();msg.textContent=action==='approve'?'Approved. No payment sent.':'Rejected; wallet reservation released.';}catch(e){msg.textContent='Review failed: '+e.message;}finally{button.disabled=false;}
+}
+document.addEventListener('DOMContentLoaded',()=>{document.querySelector('[data-page="payouts"]')?.addEventListener('click',loadVerifiedWithdrawalReview);$('#wallet-review-refresh')?.addEventListener('click',loadVerifiedWithdrawalReview);});
