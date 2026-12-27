@@ -78,7 +78,7 @@ const status = $('#member-status');
 const adaptivePlayers=new WeakMap();
 let adaptiveLibrary;
 function isAdaptiveManifest(value){
- try{const u=new URL(value,location.href);return u.protocol==='https:'&&/(^|\\.)(cloudflarestream\\.com|videodelivery\\.net)$/i.test(u.hostname)&&u.pathname.endsWith('/manifest/video.m3u8');}catch{return false;}
+ try{const u=new URL(value,location.href);return u.protocol==='https:'&&(['cloudflarestream.com','videodelivery.net'].some(host=>u.hostname===host||u.hostname.endsWith('.'+host)))&&u.pathname.endsWith('/manifest/video.m3u8');}catch{return false;}
 }
 function loadAdaptiveLibrary(){
  if(!adaptiveLibrary)adaptiveLibrary=import('https://esm.sh/hls.js@1.5.18').then(m=>m.default).catch(error=>{adaptiveLibrary=null;throw error;});
@@ -356,7 +356,7 @@ async function applySafetyAction(userId,action){
   await loadFollowing();
   if(!$('#view-safety').hidden)await loadSafetySettings();
 }
-const FEED_PAGE_SIZE=6; // Smaller initial and incremental batches for low-memory mobile devices.
+const FEED_PAGE_SIZE=4; // Smaller initial and incremental batches for low-memory mobile devices.
 const feedPageState=new Map();
 
 const feedPostCache=new Map();
@@ -1397,7 +1397,7 @@ async function viewStory(story,person){
  viewer.hidden=false;
 }
 let reelOffset=0;
-const REEL_PAGE_SIZE=6;
+const REEL_PAGE_SIZE=4;
 let reelLoading=false;
 let reelHasMore=true;
 async function loadReels(reset=true){
@@ -1413,9 +1413,9 @@ async function loadReels(reset=true){
   reelOffset+=((videos||[]).length);
   const rows=(videos||[]).filter(v=>!mutedUserIds.has(v.user_id));
   const profilePromise=rows.length?supabase.from('profiles').select('id,full_name,username,avatar_url').in('id',[...new Set(rows.map(v=>v.user_id))]):Promise.resolve({data:[]});
-  const [visibleVideos,profileResult]=await Promise.all([Promise.all(rows.map(signPostMedia)),profilePromise]);
-  const map=new Map((profileResult.data||[]).map(p=>[p.id,p]));
-  const markup=visibleVideos.filter(v=>v.media_url).map(v=>{const p=map.get(v.user_id)||{};return '<article class="reel-card" data-reel-id="'+escapeHTML(v.id)+'" data-reel-author="'+escapeHTML(v.user_id)+'"><div class="reel-card-media"><video muted playsinline preload="none" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div>'+(p.avatar_url&&avatarCache.get(p.avatar_url)?.until>Date.now()?'<img src="'+escapeHTML(avatarCache.get(p.avatar_url).url)+'" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover">':'')+'<b>'+escapeHTML(p.full_name||'DILORA Member')+'</b><small>@'+escapeHTML(p.username||'member')+'</small><p>'+escapeHTML(v.content||'')+'</p><button type="button" data-reel-copyright="'+escapeHTML(v.id)+'">Report copyright audio</button></div></article>';}).join('');
+  const visibleVideos=await Promise.all(rows.map(signPostMedia));
+  const markup=visibleVideos.filter(v=>v.media_url).map(v=>'<article class="reel-card" data-reel-id="'+escapeHTML(v.id)+'" data-reel-author="'+escapeHTML(v.user_id)+'"><div class="reel-card-media"><video muted playsinline preload="none" '+(v.thumbnail_url?'poster="'+escapeHTML(v.thumbnail_url)+'" ':'')+'src="'+escapeHTML(v.media_url)+'"></video><button class="reel-open-fullscreen" type="button" aria-label="Play Reel full screen">▶<span>Play full screen</span></button></div><div class="reel-card-author"><b class="reel-author-name">DILORA Member</b><small class="reel-author-handle">@member</small><p>'+escapeHTML(v.content||'')+'</p><button type="button" data-reel-copyright="'+escapeHTML(v.id)+'">Report copyright audio</button></div></article>').join('');
+  profilePromise.then(result=>{if(result.error){console.warn('Reel creator details unavailable:',result.error);return;}const map=new Map((result.data||[]).map(p=>[p.id,p]));box.querySelectorAll('.reel-card').forEach(card=>{const p=map.get(card.dataset.reelAuthor);if(!p)return;const name=card.querySelector('.reel-author-name'),handle=card.querySelector('.reel-author-handle');if(name)name.textContent=p.full_name||'DILORA Member';if(handle)handle.textContent='@'+(p.username||'member');});}).catch(error=>console.warn('Reel creator details unavailable:',error));
   if(reset)box.innerHTML=markup||'<div class="empty-state">No Reels to show right now.</div>';
   else if(markup)box.insertAdjacentHTML('beforeend',markup);
   const hasMore=(videos||[]).length===REEL_PAGE_SIZE;
@@ -1428,6 +1428,33 @@ async function loadReels(reset=true){
  }finally{reelLoading=false;}
 }
 
+let activeReelOverlay=null;
+function closeReelOverlay(){
+ const overlay=activeReelOverlay;if(!overlay)return;
+ activeReelOverlay=null;
+ const video=overlay.querySelector('video');if(video){video.pause();video.removeAttribute('src');video.load();}
+ if(document.fullscreenElement===overlay&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+ overlay.remove();document.body.classList.remove('dilora-reel-open');
+}
+function openReelOverlay(card){
+ const source=card.querySelector('video');if(!source?.src)return;
+ closeReelOverlay();
+ const overlay=document.createElement('div');overlay.className='dilora-reel-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Reel video');
+ overlay.style.cssText='position:fixed;inset:0;z-index:100000;background:#000;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
+ const video=document.createElement('video');video.src=source.currentSrc||source.src;video.controls=true;video.autoplay=true;video.playsInline=true;video.preload='auto';video.muted=false;video.style.cssText='width:100%;height:100%;max-height:100dvh;object-fit:contain;background:#000';
+ const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Close Reel');close.style.cssText='position:absolute;z-index:2;top:max(12px,env(safe-area-inset-top));right:14px;width:44px;height:44px;border:0;border-radius:50%;background:#222c;color:#fff;font-size:30px';
+ const note=document.createElement('div');note.textContent='Loading video…';note.style.cssText='position:absolute;bottom:20px;left:12px;right:12px;text-align:center;color:white;font:14px system-ui;pointer-events:none';
+ video.addEventListener('playing',()=>note.remove(),{once:true});video.addEventListener('error',()=>{note.textContent='Video load nahi hua. Network check karke dobara try karein.';});
+ close.addEventListener('click',closeReelOverlay);overlay.addEventListener('click',e=>{if(e.target===overlay)closeReelOverlay();});
+ overlay.append(video,close,note);document.body.appendChild(overlay);document.body.classList.add('dilora-reel-open');activeReelOverlay=overlay;
+ const play=video.play();if(play?.catch)play.catch(()=>{note.textContent='Video play karne ke liye Play button dabayein.';video.controls=true;});
+ if(overlay.requestFullscreen)overlay.requestFullscreen().catch(()=>{});
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('.reel-open-fullscreen');if(!button)return;
+ event.preventDefault();event.stopPropagation();const card=button.closest('.reel-card');if(card)openReelOverlay(card);
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&activeReelOverlay)closeReelOverlay();});
 window.diloraLoadMoreReels=async()=>{if(!reelHasMore)return {hasMore:false};try{const result=await loadReels(false);return result||{hasMore:reelHasMore};}catch(error){return {hasMore:false,error:true};}};
 
 
