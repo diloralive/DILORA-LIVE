@@ -1667,8 +1667,9 @@ async function uploadReel(){
  try{
   await uploadLargeVideo(file,path,normalized,$('#reel-upload-status'));
   uploaded=true;
-  const {data}=supabase.storage.from('post-media').getPublicUrl(path);
-  const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:caption.trim(),media_url:data.publicUrl,media_type:'video'});
+  // Store the Supabase object path, not a public URL or an expiring signed URL.
+  // Playback resolves this path through the private post-media bucket and RLS.
+  const {error}=await supabase.from('posts').insert({user_id:currentUser.id,content:caption.trim(),media_url:path,media_type:'video'});
   if(error)throw error;saved=true;input.value='';$('#reel-rights-confirm').checked=false;message($('#reel-upload-status'),'Your Reel has been uploaded.');await loadReels();await loadFeed();
  }catch(error){if(uploaded&&!saved)try{await supabase.storage.from('post-media').remove([path]);}catch{}message($('#reel-upload-status'),error.message||'Reel upload failed.',true);}
  finally{button.disabled=false;}
