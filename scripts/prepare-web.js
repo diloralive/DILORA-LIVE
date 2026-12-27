@@ -10,6 +10,8 @@ const files = [
   'member-home.html',
   'admin.html',
   'creator.html',
+  'offline.html',
+  'verify-statement.html',
   'manifest.webmanifest',
   'sw.js'
 ];
