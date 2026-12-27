@@ -315,7 +315,13 @@ payoutReportForm?.addEventListener('submit',async ev=>{
  const csv=el('button','Export CSV'),excel=el('button','Export Excel-compatible (.xls)');csv.type=excel.type='button';
  csv.addEventListener('click',()=>download('\uFEFF'+exportRows.map(row=>row.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8','csv'));
  excel.addEventListener('click',()=>{const rows=exportRows.map(row=>'<Row>'+row.map(v=>'<Cell><Data ss:Type="String">'+xml(v)+'</Data></Cell>').join('')+'</Row>').join('');download('<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Payout report"><Table>'+rows+'</Table></Worksheet></Workbook>','application/vnd.ms-excel','xls');});
- controls.append(csv,document.createTextNode(' '),excel);out.prepend(controls);
+ controls.append(csv,document.createTextNode(' '),excel);
+ for(const kind of ['xlsx','pdf']){
+  const button=el('button',kind==='xlsx'?'Export XLSX':'Export PDF');button.type='button';
+  button.addEventListener('click',async()=>{button.disabled=true;try{const {exportNative}=await import('./payout-export.js');await exportNative(kind,exportRows,'dilora-payout-report-'+data.start+'-to-'+data.end);note.textContent=kind.toUpperCase()+' export prepared.';}catch{note.textContent=kind.toUpperCase()+' export failed. Check internet and try again.';}finally{button.disabled=false;}});
+  controls.append(document.createTextNode(' '),button);
+ }
+ out.prepend(controls);
  note.textContent='Report loaded. Daily/monthly rows use request dates and current status; recent export is limited to 100. Excel export is legacy .xls. Paid means recorded status, not independent bank confirmation.';
  }catch{note.textContent='Report unavailable. Check admin access and date range.';}finally{button.disabled=false;}
 });
