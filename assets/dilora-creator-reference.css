@@ -17,3 +17,24 @@ body.social-page #view-studio .studio-note{font-size:11px!important;color:#59468
 body.social-page #view-studio .studio-activity-chart{min-height:110px!important;border-radius:9px!important;background:#f8f4ff!important}
 body.social-page #view-studio .studio-table-wrap{overflow:auto!important}
 }
+
+
+/* Creator dashboard: readable light surfaces and dark text, including dynamic content */
+@media(max-width:760px){
+body.social-page #view-studio{background:#f3effa!important;color:#24123d!important}
+body.social-page #view-studio .dl-creator-hero{background:linear-gradient(125deg,#4c168e,#8224b8)!important;color:#fff!important}
+body.social-page #view-studio .dl-creator-hero *{color:#fff!important}
+body.social-page #view-studio .studio-toolbar,
+body.social-page #view-studio .studio-panel,
+body.social-page #view-studio .studio-stat,
+body.social-page #view-studio .academy-reward-card,
+body.social-page #view-studio .growth-card{background:#fff!important;color:#24123d!important}
+body.social-page #view-studio :is(h2,h3,h4,h5,p,small,label,td,th,span,b,strong,li,.empty-state,.inline-status){color:#24123d!important}
+body.social-page #view-studio :is(input,textarea,select){background:#f5effa!important;color:#24123d!important;border:1px solid #b8a2d0!important}
+body.social-page #view-studio ::placeholder{color:#645473!important;opacity:1!important}
+body.social-page #view-studio button{background:#5b218e!important;color:#fff!important;border-color:#5b218e!important}
+body.social-page #view-studio .studio-stat b{color:#5913a0!important}
+body.social-page #view-studio .studio-stat small,body.social-page #view-studio .studio-note{color:#50405f!important}
+body.social-page #view-studio .studio-activity-chart{background:#f5effa!important;color:#24123d!important}
+body.social-page #view-studio .studio-table-wrap{background:#fff!important}
+}
