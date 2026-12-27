@@ -1092,8 +1092,13 @@ async function loadMemberWallet(){
  }finally{if(current())refresh.disabled=false;}
 }
 
+let activeSocialView=null;
 function showView(name){
-  document.querySelectorAll('.social-view').forEach(view=>view.hidden=view.id!=='view-'+name);
+  const target=document.getElementById('view-'+name);
+  if(!target)return;
+  if(activeSocialView===name&&!target.hidden)return;
+  activeSocialView=name;
+  document.querySelectorAll('.social-view').forEach(view=>view.hidden=view!==target);
   document.querySelectorAll('.social-nav-item').forEach(button=>button.classList.toggle('active',button.dataset.view===name));
   if(name==='profile'){loadFeed('#my-posts',true);loadProfileStats();}
   if(name==='saved')loadFeed('#saved-posts',false,true);
