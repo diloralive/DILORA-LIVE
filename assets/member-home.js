@@ -81,7 +81,7 @@ function isAdaptiveManifest(value){
  try{const u=new URL(value,location.href);return u.protocol==='https:'&&(['cloudflarestream.com','videodelivery.net'].some(host=>u.hostname===host||u.hostname.endsWith('.'+host)))&&u.pathname.endsWith('/manifest/video.m3u8');}catch{return false;}
 }
 function loadAdaptiveLibrary(){
- if(!adaptiveLibrary)adaptiveLibrary=import('https://esm.sh/hls.js@1.5.18').then(m=>m.default).catch(error=>{adaptiveLibrary=null;throw error;});
+ if(!adaptiveLibrary)adaptiveLibrary=import('https://cdn.jsdelivr.net/npm/hls.js@1.5.18/+esm').then(m=>m.default||m.Hls).catch(()=>import('https://esm.sh/hls.js@1.5.18').then(m=>m.default)).catch(error=>{adaptiveLibrary=null;throw error;});
  return adaptiveLibrary;
 }
 document.addEventListener('play',event=>{
@@ -97,8 +97,11 @@ document.addEventListener('play',event=>{
   const player=new Hls({enableWorker:true,lowLatencyMode:false,capLevelToPlayerSize:true});
   state.player=player;
   player.on(Hls.Events.MEDIA_ATTACHED,()=>{if(adaptivePlayers.get(video)===state)video.play().catch(()=>{});});
+  let recoveredMedia=false,recoveredNetwork=false;
   player.on(Hls.Events.ERROR,(_,data)=>{
    if(!data.fatal)return;
+   if(data.type===Hls.ErrorTypes.MEDIA_ERROR&&!recoveredMedia){recoveredMedia=true;player.recoverMediaError();return;}
+   if(data.type===Hls.ErrorTypes.NETWORK_ERROR&&!recoveredNetwork){recoveredNetwork=true;player.startLoad();return;}
    video.dataset.playbackError='stream';
    player.destroy();adaptivePlayers.delete(video);
   });
@@ -1453,17 +1456,17 @@ function closeReelOverlay(){
  overlay.remove();document.body.classList.remove('dilora-reel-open');
 }
 function openReelOverlay(card){
- const source=card.querySelector('video');if(!source?.src)return;
+ const source=card.querySelector('video');const sourceUrl=source?.getAttribute('src')||source?.currentSrc||source?.src;if(!sourceUrl){window.alert('Reel video URL abhi available nahi hai. Dobara refresh karein.');return;}
  closeReelOverlay();
  const overlay=document.createElement('div');overlay.className='dilora-reel-overlay';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Reel video');
  overlay.style.cssText='position:fixed;inset:0;z-index:100000;background:#000;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)';
- const video=document.createElement('video');video.src=source.currentSrc||source.src;video.controls=true;video.autoplay=true;video.playsInline=true;video.preload='auto';video.muted=false;video.style.cssText='width:100%;height:100%;max-height:100dvh;object-fit:contain;background:#000';
+ const video=document.createElement('video');video.setAttribute('playsinline','');video.setAttribute('webkit-playsinline','');video.src=sourceUrl;video.poster=source.getAttribute('poster')||'';video.controls=true;video.autoplay=true;video.playsInline=true;video.preload='auto';video.muted=true;video.style.cssText='width:100%;height:100%;max-height:100dvh;object-fit:contain;background:#000';
  const close=document.createElement('button');close.type='button';close.textContent='×';close.setAttribute('aria-label','Close Reel');close.style.cssText='position:absolute;z-index:2;top:max(12px,env(safe-area-inset-top));right:14px;width:44px;height:44px;border:0;border-radius:50%;background:#222c;color:#fff;font-size:30px';
  const note=document.createElement('div');note.textContent='Loading video…';note.style.cssText='position:absolute;bottom:20px;left:12px;right:12px;text-align:center;color:white;font:14px system-ui;pointer-events:none';
- video.addEventListener('playing',()=>note.remove(),{once:true});video.addEventListener('error',()=>{note.textContent='Video load nahi hua. Network check karke dobara try karein.';});
+ video.addEventListener('playing',()=>note.remove(),{once:true});video.addEventListener('error',()=>{note.textContent='Video load nahi hua. Network ya video format check karein.';});video.addEventListener('waiting',()=>{note.textContent='Video buffering…';});video.addEventListener('stalled',()=>{note.textContent='Network slow hai. Video dobara load ho raha hai…';});
  close.addEventListener('click',closeReelOverlay);overlay.addEventListener('click',e=>{if(e.target===overlay)closeReelOverlay();});
  overlay.append(video,close,note);document.body.appendChild(overlay);document.body.classList.add('dilora-reel-open');activeReelOverlay=overlay;
- const play=video.play();if(play?.catch)play.catch(()=>{note.textContent='Video play karne ke liye Play button dabayein.';video.controls=true;});
+ video.load();const play=video.play();if(play?.catch)play.catch(()=>{note.textContent='Play button dabakar video shuru karein.';video.controls=true;});
  if(overlay.requestFullscreen)overlay.requestFullscreen().catch(()=>{});
 }
 document.addEventListener('click',event=>{
