@@ -89,6 +89,7 @@ function watchTick(){
 ['playing','seeked'].forEach(type=>document.addEventListener(type,e=>watchStart(e.target),true));
 ['pause','ended','seeking','waiting','stalled','emptied'].forEach(type=>document.addEventListener(type,e=>watchFlush(e.target),true));
 document.addEventListener('visibilitychange',()=>{for(const video of [...watchActive.keys()])watchFlush(video);if(!document.hidden)watchTick();});
+window.addEventListener('pagehide',()=>{for(const video of [...watchActive.keys()])watchFlush(video);});
 setInterval(watchTick,5000);
 window.diloraWatchDiagnostics=()=>{watchTick();return Array.from(watchDiagnostics,([contentId,seconds])=>({contentId,seconds:Math.round(seconds)}));};
 let currentUser = null;
