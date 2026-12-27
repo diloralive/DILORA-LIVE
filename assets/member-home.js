@@ -38,6 +38,7 @@ async function resolveExternalVideo(value){
   return url.href;
  }catch{return '';}
 }
+const signingMediaRequests=new Map();
 async function getPrivateMediaUrl(value,bucket){
  if(!value)return null;
  if(externalVideoRef.test(value))return resolveExternalVideo(value);
@@ -47,16 +48,23 @@ async function getPrivateMediaUrl(value,bucket){
  const key=bucket+'/'+path;
  const cached=signedMediaCache.get(key);
  if(cached&&cached.expires>Date.now()+60000)return cached.url;
- const {data,error}=await supabase.storage.from(bucket).createSignedUrl(path,3600);
- if(error){signedMediaCache.delete(key);console.warn('Private media unavailable:',error.message);return '';}
- signedMediaCache.set(key,{url:data.signedUrl,expires:Date.now()+3500000});
- return data.signedUrl;
+ if(signingMediaRequests.has(key))return signingMediaRequests.get(key);
+ const request=supabase.storage.from(bucket).createSignedUrl(path,3600).then(({data,error})=>{
+  if(error){signedMediaCache.delete(key);console.warn('Private media unavailable:',error.message);return '';}
+  signedMediaCache.set(key,{url:data.signedUrl,expires:Date.now()+3500000});
+  return data.signedUrl;
+ }).finally(()=>signingMediaRequests.delete(key));
+ signingMediaRequests.set(key,request);
+ return request;
 }
 async function signPostMedia(post){
- return {...post,
-  media_url:post.media_url?await getPrivateMediaUrl(post.media_url.startsWith('live-replays/')?post.media_url.slice('live-replays/'.length):post.media_url,post.media_url.startsWith('live-replays/')?'live-replays':'post-media'):null,
-  thumbnail_url:post.thumbnail_url?await getPrivateMediaUrl(post.thumbnail_url,'post-media'):null
- };
+ const mediaValue=post.media_url||'';
+ const replay=mediaValue.startsWith('live-replays/');
+ const [media_url,thumbnail_url]=await Promise.all([
+  mediaValue?getPrivateMediaUrl(replay?mediaValue.slice('live-replays/'.length):mediaValue,replay?'live-replays':'post-media'):null,
+  post.thumbnail_url?getPrivateMediaUrl(post.thumbnail_url,'post-media'):null
+ ]);
+ return {...post,media_url,thumbnail_url};
 }
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 let liveKitModulePromise=null;
@@ -452,22 +460,24 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   if(feedPageState.get(container.id)?.generation!==state.generation)return;
   if(error){if(!append)container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';moreButton.hidden=false;moreButton.disabled=false;moreButton.textContent='Retry loading';return;}
   const pagePosts=(posts||[]).filter(post=>!mutedUserIds.has(post.user_id));
-  const signedPage=await Promise.all(pagePosts.map(signPostMedia));
+  const userIds=[...new Set(pagePosts.map(post=>post.user_id))];
+  const postIds=pagePosts.map(post=>post.id);
+  // Start media signing and post metadata queries together instead of waiting for
+  // every signed URL before even requesting profiles, likes, comments and saves.
+  const signedPagePromise=Promise.all(pagePosts.map(signPostMedia));
+  const metadataPromise=Promise.all([
+    userIds.length?supabase.from('profiles').select('id,full_name,username,is_private').in('id',userIds):Promise.resolve({data:[]}),
+    postIds.length?supabase.from('post_likes').select('post_id,user_id').in('post_id',postIds):Promise.resolve({data:[]}),
+    postIds.length?supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}).limit(60):Promise.resolve({data:[]}),
+    postIds.length?supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds):Promise.resolve({data:[]})
+  ]);
+  const [signedPage,metadata]=await Promise.all([signedPagePromise,metadataPromise]);
+  const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}]=metadata;
   if(feedPageState.get(container.id)?.generation!==state.generation)return;
   postsCache=(append?(feedPostCache.get(container.id)||[]):[]).concat(signedPage);
   feedPostCache.set(container.id,postsCache);
   state.offset+=(posts||[]).length;
   feedPageState.set(container.id,state);
-  if(!postsCache.length){container.innerHTML='<div class="empty-state">'+(linkedPostId?'Post unavailable or you do not have permission to view it.':'No posts to show right now. Muted and blocked accounts are hidden from your feed.')+'</div>';}
-  const userIds=[...new Set(pagePosts.map(post=>post.user_id))];
-  const postIds=pagePosts.map(post=>post.id);
-  const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}] = await Promise.all([
-    userIds.length?supabase.from('profiles').select('id,full_name,username,is_private').in('id',userIds):Promise.resolve({data:[]}),
-    postIds.length?supabase.from('post_likes').select('post_id,user_id').in('post_id',postIds):Promise.resolve({data:[]}),
-    postIds.length?supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}):Promise.resolve({data:[]}),
-    postIds.length?supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds):Promise.resolve({data:[]})
-  ]);
-  if(feedPageState.get(container.id)?.generation!==state.generation)return;
   const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
   const likeRows=likes||[], commentRows=comments||[];
   if(!append)bookmarkedPostIds=new Set();
