@@ -1034,7 +1034,8 @@ async function loadMemberWallet(){
  const cell=(row,value)=>{const td=document.createElement('td');td.textContent=value;row.append(td);};
  refresh.disabled=true;stats.textContent='Loading wallet…';history.replaceChildren();note.textContent='';
  try{
-  const {data:w,error}=await supabase.rpc('get_my_creator_wallet');
+  const [{data:w,error},{data:cancelled,error:cancelError}]=await Promise.all([supabase.rpc('get_my_creator_wallet'),supabase.rpc('get_my_cancelled_withdrawal_ids')]);
+  if(cancelError)throw cancelError;const cancelledIds=new Set(cancelled||[]);
   if(error||!w)throw error||new Error('Wallet unavailable');
   const currency=String(w.currency||'INR');
   stats.replaceChildren();
@@ -1059,11 +1060,13 @@ async function loadMemberWallet(){
   });
   const rows=Array.isArray(w.withdrawal_history)?w.withdrawal_history:[];
   for(const x of rows){
-   const row=document.createElement('tr');cell(row,'Withdrawal request');cell(row,money(x.amount_minor,currency));cell(row,String(x.status||'Unknown'));
-   const d=new Date(x.created_at);cell(row,Number.isNaN(d.getTime())?'—':d.toLocaleString('en-IN'));history.append(row);
+   const row=document.createElement('tr');cell(row,'Withdrawal request');cell(row,money(x.amount_minor,currency));const isCancelled=cancelledIds.has(x.id);const labels={pending:'Pending review',approved:'Approved · Awaiting payment',paid:'Paid',rejected:'Rejected'};cell(row,isCancelled?'Cancelled':(labels[x.status]||'Unknown'));
+   const d=new Date(x.created_at);cell(row,Number.isNaN(d.getTime())?'—':d.toLocaleString('en-IN'));
+   if(x.status==='pending'&&typeof x.id==='string'){const action=document.createElement('button');action.type='button';action.textContent='Cancel withdrawal';action.addEventListener('click',async()=>{if(!window.confirm('Cancel this pending withdrawal request?'))return;action.disabled=true;try{let result=await supabase.rpc('cancel_my_creator_withdrawal',{p_request:x.id});if(result.error)result=await supabase.rpc('cancel_my_creator_withdrawal',{p_request:x.id});if(result.error)throw result.error;await loadMemberWallet();note.textContent='Withdrawal cancelled. Wallet refreshed.';}catch{note.textContent='Cancellation not confirmed. Refresh and try again.';action.disabled=false;}});row.lastElementChild.append(document.createTextNode(' '),action);}
+   history.append(row);
   }
   if(!rows.length){const row=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.textContent='No withdrawal requests yet.';row.append(td);history.append(row);}
-  note.textContent='Only verified platform revenue is shown. Holding period: '+Number(w.holding_days??30)+' days. Payout requests are not enabled on this screen.';
+  note.textContent='Only verified platform revenue is shown. Holding period: '+Number(w.holding_days??30)+' days. Withdrawal requests are reviewed before payment; approval does not mean money has been transferred.';
  }catch(e){
   stats.textContent='Wallet unavailable';const row=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.textContent='Unable to load withdrawal history. Please retry.';row.append(td);history.replaceChildren(row);note.textContent='No balance is estimated. Sign in and try again.';
  }finally{refresh.disabled=false;}
