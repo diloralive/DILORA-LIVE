@@ -2231,7 +2231,22 @@ async function leaveLive(){
   const leave=$('#live-leave');if(leave){leave.disabled=true;leave.textContent='Leave live';}
   const share=$('#live-room-share');if(share)share.hidden=true;
   const stage=$('#live-stage');if(stage){stage.querySelectorAll('.live-tile,audio').forEach(node=>node.remove());if(!stage.querySelector('.live-placeholder')){const placeholder=document.createElement('div');placeholder.className='live-placeholder';placeholder.textContent='Your live video will appear here.';stage.append(placeholder);}const fullscreen=$('#live-fullscreen');if(fullscreen)fullscreen.disabled=true;}
-  if(endingHost)message($('#live-status'),'Your live has ended. All viewers were disconnected.');
+  if(endingHost){
+    message($('#live-status'),'Live ended. Checking whether your replay is ready to publish…');
+    if(replayClaimBusy){message($('#live-status'),'Live ended. Replay processing may still be pending; keep the app online to check again.');}
+    else{
+      try{
+        replayClaimBusy=true;
+        const {data,error}=await supabase.rpc('claim_ready_live_replays');
+        if(error)throw error;
+        if(Array.isArray(data)&&data.length){
+          message($('#live-status'),'Your replay was published. Refreshing Home Feed…');
+          try{await loadFeed();}catch(feedError){console.warn('Feed refresh failed',feedError);message($('#live-status'),'Replay published. Home Feed could not refresh; try refreshing manually.');}
+        }else message($('#live-status'),'Live ended. Replay is not ready yet or recording was unavailable. We will check again while the app is open.');
+      }catch(error){console.warn('Replay claim failed',error);message($('#live-status'),'Live ended, but replay publishing could not be confirmed. We will retry while the app is open.',true);}
+      finally{replayClaimBusy=false;}
+    }
+  }
 }
 
 
