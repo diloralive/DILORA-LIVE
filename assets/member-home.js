@@ -376,9 +376,9 @@ const feedPageState=new Map();
 const feedPostCache=new Map();
 let creatorVideoAutoplay=false;
 let feedVideoObserver=null;
-function creatorMediaPreferenceKey(){return 'dilora_creator_video_autoplay_'+(currentUser?.id||'guest');}
+function creatorMediaPreferenceKey(){return 'dilora_creator_video_autoplay_v2_'+(currentUser?.id||'guest');}
 function setupCreatorMediaPreferences(){
-  creatorVideoAutoplay=localStorage.getItem(creatorMediaPreferenceKey())==='true';
+  creatorVideoAutoplay=localStorage.getItem(creatorMediaPreferenceKey())!=='false';
   const toggle=$('#creator-video-autoplay');
   if(toggle){toggle.checked=creatorVideoAutoplay;toggle.addEventListener('change',()=>{
     creatorVideoAutoplay=toggle.checked;
@@ -390,10 +390,10 @@ function setupCreatorMediaPreferences(){
   if('IntersectionObserver' in window){
     feedVideoObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{
       const video=entry.target;
-      if(!creatorVideoAutoplay||document.hidden||!entry.isIntersecting||entry.intersectionRatio<0.6){video.pause();return;}
-      video.muted=true;video.playsInline=true;
+      if(!creatorVideoAutoplay||document.hidden||!entry.isIntersecting||entry.intersectionRatio<0.25){video.pause();return;}
+      video.muted=true;video.defaultMuted=true;video.setAttribute('muted','');video.playsInline=true;video.setAttribute('playsinline','');
       const attempt=video.play();if(attempt&&attempt.catch)attempt.catch(()=>{});
-    }),{threshold:[0,0.6,1]});
+    }),{threshold:[0,0.25,0.6,1]});
   }
   observeFeedVideos();
 }
@@ -500,7 +500,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
     const saved=false;
     const postUrl='https://diloralive.github.io/DILORA-LIVE/member-home.html#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
-    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="none" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'" ':'')+'src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
+    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" muted autoplay controls playsinline preload="metadata" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'" ':'')+'src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
