@@ -1412,17 +1412,27 @@ async function openReelCamera(){
  const modal=$('#reel-camera-modal');modal.hidden=false;document.body.classList.add('reel-camera-open');
  $('#reel-music-page').hidden=true;$('#reel-record-review').hidden=true;await startReelCamera();
 }
+let reelCameraRequest=0;
 async function startReelCamera(){
+ const request=++reelCameraRequest; let acquired=null;
  try{
   stopReelCameraStream();
   if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera is unavailable. Check Android camera permission and use the installed app.');
   const constraints={audio:{echoCancellation:true,noiseSuppression:true},video:{facingMode:{ideal:reelCameraFacing},width:{ideal:1080},height:{ideal:1920},frameRate:{ideal:30,max:30}}};
-  reelCameraStream=await navigator.mediaDevices.getUserMedia(constraints);
+  acquired=await navigator.mediaDevices.getUserMedia(constraints);
+  if(request!==reelCameraRequest){acquired.getTracks().forEach(t=>t.stop());return;}
+  reelCameraStream=acquired;
   const video=$('#reel-camera-preview');video.srcObject=reelCameraStream;video.style.filter=reelCameraFilter;video.style.objectFit='contain';video.style.transform='none';await video.play();
+  if(request!==reelCameraRequest)return;
   const track=reelCameraStream.getVideoTracks()[0];try{const caps=track?.getCapabilities?.();if(caps?.zoom&&caps.zoom.min!=null)await track.applyConstraints({advanced:[{zoom:caps.zoom.min}]});}catch(e){console.debug('Minimum zoom unavailable',e);}const settings=track?.getSettings?.()||{};
+  if(request!==reelCameraRequest)return;
+  video.style.transform=(settings.facingMode||reelCameraFacing)==='user'?'scaleX(-1)':'none';
   message($('#reel-camera-status'),'Camera ready · '+(settings.width||video.videoWidth)+' × '+(settings.height||video.videoHeight));
   $('#reel-camera-top-status').textContent='Live camera';
  }catch(error){
+  if(request!==reelCameraRequest){if(acquired)acquired.getTracks().forEach(t=>t.stop());return;}
+  if(acquired)acquired.getTracks().forEach(t=>t.stop());
+  if(reelCameraStream===acquired)reelCameraStream=null;
   const name=error?.name||'';
   const detail=name==='NotAllowedError'||name==='SecurityError'?'Camera permission denied. Android Settings → Apps → DILORA LIVE → Permissions → Camera and Microphone → Allow.':(error.message||'Camera could not start.');
   message($('#reel-camera-status'),detail,true);
@@ -1435,6 +1445,7 @@ function stopReelCameraStream(){
  if(reelCameraAudioContext){reelCameraAudioContext.close().catch(()=>{});reelCameraAudioContext=null;}
 }
 function closeReelCamera(){
+ ++reelCameraRequest;
  clearTimeout(reelCameraMaxTimer);reelCameraMaxTimer=null;
  if(reelCameraRecorder&&reelCameraRecorder.state!=='inactive')reelCameraRecorder.stop();
  stopReelCameraStream();$('#reel-camera-preview').srcObject=null;$('#reel-camera-modal').hidden=true;document.body.classList.remove('reel-camera-open');
@@ -1528,10 +1539,12 @@ async function recordReelFromCamera(){
  if(!reelCameraStream){message($('#reel-camera-status'),'Camera is not ready.',true);return;}
  if(!window.MediaRecorder){message($('#reel-camera-status'),'Video recording is not supported on this device.',true);return;}
  const button=$('#reel-camera-record');button.disabled=true;
+ const cameraRequest=reelCameraRequest;
  try{
   const countdown=$('#reel-camera-countdown');
   for(let n=reelCameraTimer;n>0;n--){countdown.textContent=String(n);countdown.hidden=false;await new Promise(resolve=>setTimeout(resolve,1000));}
   countdown.hidden=true;
+  if(cameraRequest!==reelCameraRequest||!reelCameraStream)return;
   const video=$('#reel-camera-preview');
   const sourceW=video.videoWidth||1080,sourceH=video.videoHeight||1920;
   const cropRatio=9/16,sourceRatio=sourceW/sourceH;
@@ -2345,7 +2358,7 @@ async function init(){
   $('#reel-camera-record').addEventListener('click',()=>{if(reelCameraRecorder&&reelCameraRecorder.state==='recording'){clearTimeout(reelCameraMaxTimer);reelCameraMaxTimer=null;reelCameraRecorder.stop();$('#reel-camera-record').classList.remove('recording');}else recordReelFromCamera();});
   $('#reel-camera-modal').addEventListener('click',event=>{
    const effect=event.target.closest('[data-reel-effect]');if(effect){setReelCameraFilter(effect.dataset.reelEffect);return;}
-   const tool=event.target.closest('[data-reel-tool]');if(tool){const kind=tool.dataset.reelTool;if(kind==='flip'){reelCameraFacing=reelCameraFacing==='user'?'environment':'user';startReelCamera();}else showReelCameraOptions(kind);return;}
+   const tool=event.target.closest('[data-reel-tool]');if(tool){const kind=tool.dataset.reelTool;if(kind==='flip'){if(reelCameraRecorder&&reelCameraRecorder.state!=='inactive')return;reelCameraFacing=reelCameraFacing==='user'?'environment':'user';startReelCamera();}else showReelCameraOptions(kind);return;}
    const option=event.target.closest('[data-reel-option]');if(option){const kind=option.dataset.reelKind,value=option.dataset.reelOption;if(kind==='timer')reelCameraTimer=Number(value);if(kind==='speed'){reelCameraSpeed=Number(value);$('#reel-camera-preview').playbackRate=reelCameraSpeed;}return;}
    const preview=event.target.closest('[data-music-preview]');if(preview){const track=window.__diloraReelMusicResults?.[Number(preview.dataset.musicPreview)];if(track){window.__diloraMusicPreview?.pause();window.__diloraMusicPreview=new Audio(track.url);window.__diloraMusicPreview.play().catch(()=>message($('#reel-camera-status'),'Preview could not play on this device.',true));}return;}
    const download=event.target.closest('[data-music-download]');if(download){downloadReelMusic(Number(download.dataset.musicDownload));return;}
