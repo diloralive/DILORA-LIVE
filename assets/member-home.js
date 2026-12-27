@@ -144,7 +144,7 @@ function watchTick(){
 ['pause','ended','seeking','waiting','stalled','emptied'].forEach(type=>document.addEventListener(type,e=>watchFlush(e.target),true));
 document.addEventListener('visibilitychange',()=>{for(const video of [...watchActive.keys()])watchFlush(video);if(!document.hidden)watchTick();});
 window.addEventListener('pagehide',()=>{for(const video of [...watchActive.keys()])watchFlush(video);});
-setInterval(watchTick,5000);
+// Watch diagnostics are flushed on playback/visibility/page lifecycle events; avoid polling the entire DOM.
 window.diloraWatchDiagnostics=()=>{watchTick();return Array.from(watchDiagnostics,([contentId,seconds])=>({contentId,seconds:Math.round(seconds)}));};
 let currentUser = null;
 let currentProfile = null;
@@ -238,7 +238,7 @@ async function loadCreatorAvatars(){
  const ids=[...new Set(els.map(el=>el.querySelector('[data-safety-user]')?.dataset.safetyUser).filter(Boolean))];if(!ids.length)return;
  const {data,error}=await supabase.from('profiles').select('id,avatar_url').in('id',ids);if(error)throw error;
  const map=new Map((data||[]).map(p=>[p.id,p.avatar_url]));
- for(const el of els){const id=el.querySelector('[data-safety-user]')?.dataset.safetyUser,path=map.get(id);if(!path)continue;const target=el.querySelector('.post-author .profile-avatar');if(!target||target.querySelector('[data-creator-avatar]'))continue;const url=await avatarSigned(path);if(!url)continue;const img=document.createElement('img');img.dataset.creatorAvatar='';img.src=url;img.alt='Creator photo';img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';target.replaceChildren(img);}
+ await Promise.all(els.map(async el=>{const id=el.querySelector('[data-safety-user]')?.dataset.safetyUser,path=map.get(id);if(!path)return;const target=el.querySelector('.post-author .profile-avatar');if(!target||target.querySelector('[data-creator-avatar]'))return;const url=await avatarSigned(path);if(!url||!target.isConnected)return;const img=document.createElement('img');img.dataset.creatorAvatar='';img.src=url;img.alt='Creator photo';img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover';target.replaceChildren(img);}));
  }catch(error){console.warn('Creator avatars unavailable:',error);}finally{avatarLoading=false;}
 }
 const avatarObserver=new MutationObserver(()=>{clearTimeout(window.__avatarTimer);window.__avatarTimer=setTimeout(loadCreatorAvatars,400);});
@@ -2355,7 +2355,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories(),loadStoryHighlights()]);}catch(error){message(status,error.message,true);}
+  try{await Promise.all([loadProfile(),loadFollowing(),loadSafetyLists()]);await loadFeed();const defer=window.requestIdleCallback||((callback)=>setTimeout(callback,1200));defer(()=>{if(!document.hidden){loadStories();loadStoryHighlights();loadFollowRequests().catch(error=>console.warn('Follow requests unavailable:',error));}});}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;const state=feedPageState.get(button.dataset.feedLoadMore);loadFeed(target,target==='#my-posts',target==='#saved-posts',!!state);});
   document.addEventListener('click',event=>{
