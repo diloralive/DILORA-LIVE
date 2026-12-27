@@ -11,10 +11,18 @@ function memberDestination(){
  return 'member-home.html'+(match?location.hash:'');
 }
 // Keep the existing device session across app restarts; only sign out explicitly.
-const { data: existingSession } = await supabase.auth.getSession();
-if (existingSession.session && location.pathname.endsWith('/member.html')) {
-  location.replace(memberDestination());
+async function restoreMemberSession(){
+  try {
+    const { data: existingSession, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!existingSession.session) return;
+    const { data, error } = await supabase.auth.getUser();
+    if (!error && data.user && location.pathname.endsWith('/member.html')) location.replace(memberDestination());
+  } catch (error) {
+    console.warn('Session restore unavailable', error);
+  }
 }
+await restoreMemberSession();
 
 const setMessage = (form, message, isError = false) => {
   const note = form.querySelector('[data-form-message]');
