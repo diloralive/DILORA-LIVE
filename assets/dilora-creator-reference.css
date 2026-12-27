@@ -1,0 +1,19 @@
+@media(max-width:760px){
+body.social-page #view-studio{padding:12px 10px 24px!important;background:#f7f3ff!important;color:#25076a!important}
+body.social-page #view-studio .dl-creator-hero{padding:17px 16px!important;border-radius:15px!important;background:linear-gradient(125deg,#6900e7,#a100e9 58%,#ed2dcc)!important;color:white!important;box-shadow:0 4px 12px #6200ad30!important;margin-bottom:12px!important}
+body.social-page #view-studio .dl-creator-hero small{font-size:11px!important;font-weight:800!important;letter-spacing:1px!important}
+body.social-page #view-studio .dl-creator-hero h2{margin:3px 0!important;font-size:23px!important;color:#fff!important}
+body.social-page #view-studio .dl-creator-hero strong{font-size:13px!important}
+body.social-page #view-studio .dl-creator-original-title{display:none!important}
+body.social-page #view-studio .studio-toolbar{display:flex!important;flex-wrap:wrap!important;gap:7px!important;padding:10px!important;background:#fff!important;border:1px solid #eadff9!important;border-radius:12px!important;margin-bottom:10px!important}
+body.social-page #view-studio .studio-toolbar select,body.social-page #view-studio .studio-toolbar button{border-radius:8px!important;padding:6px 8px!important;font-size:11px!important}
+body.social-page #view-studio .studio-stats{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+body.social-page #view-studio .studio-stat{padding:12px 9px!important;background:#fff!important;border:1px solid #e9dcf8!important;border-radius:12px!important;box-shadow:0 2px 6px #41008012!important;color:#310b80!important}
+body.social-page #view-studio .studio-stat b{font-size:20px!important;color:#6c00d9!important}
+body.social-page #view-studio .studio-stat small{font-size:11px!important;color:#3b2470!important}
+body.social-page #view-studio .studio-panel{background:#fff!important;color:#27096a!important;border:1px solid #eadff8!important;border-radius:14px!important;padding:12px!important;margin:10px 0!important;box-shadow:0 2px 7px #39008012!important}
+body.social-page #view-studio .studio-panel h3{font-size:16px!important;color:#300681!important;margin:0 0 5px!important}
+body.social-page #view-studio .studio-note{font-size:11px!important;color:#594681!important}
+body.social-page #view-studio .studio-activity-chart{min-height:110px!important;border-radius:9px!important;background:#f8f4ff!important}
+body.social-page #view-studio .studio-table-wrap{overflow:auto!important}
+}
