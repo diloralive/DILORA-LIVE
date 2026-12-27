@@ -31,7 +31,7 @@ async function resolveExternalVideo(value){
  if(error||typeof data?.url!=='string'||!Number.isFinite(data?.expiresAt))return '';
  try{
   const url=new URL(data.url);
-  if(url.protocol!=='https:'||url.username||url.password||url.port||!/^([a-z0-9-]+\\.)*cloudflarestream\\.com$|^([a-z0-9-]+\\.)*videodelivery\\.net$/i.test(url.hostname))return '';
+  if(url.protocol!=='https:'||url.username||url.password||url.port||!/^([a-z0-9-]+\.)*cloudflarestream\.com$|^([a-z0-9-]+\.)*videodelivery\.net$/i.test(url.hostname))return '';
   if(data.expiresAt<=Date.now()+60000||data.expiresAt>Date.now()+86400000)return '';
   externalVideoCache.set(key,{url:url.href,expires:data.expiresAt});
   if(externalVideoCache.size>100)externalVideoCache.delete(externalVideoCache.keys().next().value);
