@@ -5,7 +5,7 @@
 <title>DILORA LIVE | Your Community</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="assets/styles.css?v=41">
 <link rel="stylesheet" href="assets/dilora-mobile-premium.css?v=5">
-<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=121"></script>
+<script src="assets/app.js" defer></script><script type="module" src="assets/member-home.js?v=122"></script>
 <link rel="stylesheet" href="assets/dilora-home-compact.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-premium3.css?v=1">
 <link rel="stylesheet" href="assets/dilora-home-refine4.css?v=1">
@@ -13,7 +13,20 @@
 <link rel="stylesheet" href="assets/dilora-four-nav.css?v=4">
 <link rel="stylesheet" href="assets/dilora-home-experience-v2.css?v=12">
 <style>.live-quick-controls{display:flex;gap:8px;flex-wrap:wrap;position:sticky;bottom:8px;z-index:12;padding:10px;margin:8px 0;background:#181326;border-radius:14px}.live-quick-controls[hidden]{display:none}.live-quick-controls button{flex:1;min-width:70px;border:1px solid #ffffff30;border-radius:10px;padding:12px 8px;color:#fff;background:#302842;font-weight:700}.live-quick-controls .live-quick-end{background:#c92740;border-color:#ef6174}.live-quick-controls button:disabled{opacity:.45}.live-quick-controls button:focus-visible{outline:3px solid #fff;outline-offset:2px}</style>
-</head>
+<style>
+body.live-active #live-stage{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;max-width:none!important;max-height:none!important;z-index:9999!important;background:#000!important;border:0!important;border-radius:0!important;overflow:hidden!important;margin:0!important}
+body.live-active #live-stage .live-tile{position:absolute!important;inset:0!important;width:100%!important;height:100%!important}
+body.live-active #live-stage video{width:100%!important;height:100%!important;object-fit:cover!important}
+body.live-active #live-screen-actions{position:absolute;inset:0;pointer-events:none;z-index:5}
+body.live-active #live-screen-actions button{pointer-events:auto}
+body.live-active .live-screen-top{position:absolute;top:max(16px,env(safe-area-inset-top));left:16px;right:16px;display:flex;justify-content:space-between}
+body.live-active .live-screen-bottom{position:absolute;right:12px;bottom:max(85px,calc(env(safe-area-inset-bottom) + 65px));display:flex;flex-direction:column;gap:10px}
+body.live-active #live-screen-end{background:#dc2626;color:white;border:0;border-radius:24px;padding:12px 20px}
+body.live-active .dilora-stage-tools{position:absolute;z-index:8;bottom:max(16px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;justify-content:center;gap:8px;pointer-events:auto}
+body.live-active .dilora-stage-tools button{background:#252525dd;color:white;border:1px solid #ffffff33;border-radius:24px;padding:12px 15px;font-size:13px;min-height:48px}
+body.live-active .dilora-stage-tools button:disabled{opacity:.4}
+body.live-active .dilora-stage-status{position:absolute;z-index:9;top:max(65px,calc(env(safe-area-inset-top) + 48px));left:16px;right:16px;color:white;text-align:center;pointer-events:none}
+</style></head>
 <body class="social-page">
 <header class="social-header">
   <a class="brand" href="index.html"><img class="brand-logo" src="assets/dilora-logo.svg" alt="DILORA LIVE"><span class="brand-name">DILORA <b>LIVE</b></span></a>
@@ -395,7 +408,7 @@
         <div id="live-host-controls" class="live-host-controls" hidden><button id="live-mic-toggle" type="button" aria-pressed="true">Mute microphone</button><button id="live-camera-toggle" type="button" aria-pressed="true">Turn camera off</button></div>
         <section id="live-guest-invites" class="live-pro-card"><div class="live-pro-heading"><div><h3>🎙️ Multi-Guest Live</h3><p>Invite a member to join your stream on camera and microphone.</p></div></div><form id="live-invite-form" class="live-pro-form" hidden><input id="live-invite-username" maxlength="60" placeholder="Creator username" autocomplete="off"><button class="button button-small" type="submit">Invite guest</button></form><p id="live-invite-status" class="inline-status" aria-live="polite"></p><div id="live-invite-list" class="live-pro-list"><p class="live-empty">Your guest invitations will appear here.</p></div></section>
         <section id="live-host-moderation" class="live-host-moderation" hidden><h3>Manage viewers</h3><div id="live-participant-list" class="live-participant-list" hidden></div><h3 class="live-blocked-heading">Blocked viewers</h3><div id="live-blocked-list" class="live-participant-list"><p class="live-empty">No blocked viewers.</p></div></section>
-        <div id="live-stage" class="live-stage"><button id="live-fullscreen" class="live-fullscreen-button" type="button" disabled aria-label="View live in full screen" title="Full screen">⛶ Full screen</button><div class="live-placeholder">Your live video will appear here.</div><div id="live-screen-actions" class="live-screen-actions" hidden><div class="live-screen-top"><span id="live-screen-title">● LIVE</span><button type="button" id="live-screen-end" aria-label="End or leave live">End / Leave</button></div><div class="live-screen-bottom"><button type="button" id="live-screen-like">♥ Like</button><button type="button" id="live-screen-follow">＋ Follow</button><button type="button" id="live-screen-share">↗ Share</button><button type="button" id="live-screen-emoji">😍 Emoji</button></div></div></div>
+        <div id="live-stage" class="live-stage"><p class="dilora-stage-status" id="dilora-stage-status" role="status"></p><div class="dilora-stage-tools"><button type="button" id="dilora-stage-mic">Mic</button><button type="button" id="dilora-stage-camera">Camera</button><button type="button" id="dilora-stage-flip">Flip</button><button type="button" id="dilora-stage-chat">Chat</button></div><button id="live-fullscreen" class="live-fullscreen-button" type="button" disabled aria-label="View live in full screen" title="Full screen">⛶ Full screen</button><div class="live-placeholder">Your live video will appear here.</div><div id="live-screen-actions" class="live-screen-actions" hidden><div class="live-screen-top"><span id="live-screen-title">● LIVE</span><button type="button" id="live-screen-end" aria-label="End or leave live">End / Leave</button></div><div class="live-screen-bottom"><button type="button" id="live-screen-like">♥ Like</button><button type="button" id="live-screen-follow">＋ Follow</button><button type="button" id="live-screen-share">↗ Share</button><button type="button" id="live-screen-emoji">😍 Emoji</button></div></div></div>
         <div id="live-quick-controls" class="live-quick-controls" hidden aria-label="Live controls"><button type="button" id="live-quick-mic">🎙 Mic</button><button type="button" id="live-quick-camera">📷 Camera</button><button type="button" id="live-quick-chat">💬 Chat</button><button type="button" id="live-quick-end" class="live-quick-end">End live</button></div>
         <div id="live-reactions" class="live-reactions" aria-label="Send a live reaction"><span>Send a reaction</span><button type="button" data-live-reaction="❤️" aria-label="Send heart reaction">❤️</button><button type="button" data-live-reaction="👏" aria-label="Send applause reaction">👏</button><button type="button" data-live-reaction="😂" aria-label="Send laughing reaction">😂</button><button type="button" data-live-reaction="🔥" aria-label="Send fire reaction">🔥</button><button type="button" data-live-reaction="😍" aria-label="Send love eyes reaction">😍</button></div>
         
