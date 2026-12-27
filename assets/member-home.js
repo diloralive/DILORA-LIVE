@@ -431,12 +431,14 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
     moreButton.hidden=true;
     container.insertAdjacentElement('afterend',moreButton);
   }
-  const state=feedPageState.get(container.id)||{offset:0};
-  if(!append){state.offset=0;container.innerHTML='<div class="empty-state">Loading posts…</div>';moreButton.hidden=true;}
+  const previous=feedPageState.get(container.id);
+  if(append&&(!previous||moreButton.disabled))return;
+  const state=append?{...previous}:{offset:0,generation:(previous?.generation||0)+1};
+  if(!append){feedPageState.set(container.id,state);container.innerHTML='<div class="empty-state">Loading posts…</div>';moreButton.hidden=true;}
   moreButton.disabled=true;
   moreButton.textContent='Loading…';
   const linkedPostId=target==='#feed-list'&&!ownOnly&&!savedOnly&&!append?location.hash.match(/^#post-([0-9a-f-]{36})$/i)?.[1]:null;
-  let query=supabase.from('posts').select('id,user_id,content,media_url,media_type,thumbnail_url,remix_of,created_at').order('created_at',{ascending:false}).range(state.offset,state.offset+FEED_PAGE_SIZE-1);
+  let query=supabase.from('posts').select('id,user_id,content,media_url,media_type,thumbnail_url,remix_of,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).range(state.offset,state.offset+FEED_PAGE_SIZE-1);
   if(linkedPostId)query=query.eq('id',linkedPostId);
   if(ownOnly)query=query.eq('user_id',currentUser.id);
   if(savedOnly){
@@ -447,9 +449,11 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
     query=query.in('id',ids);
   }
   const {data:posts,error}=await query;
+  if(feedPageState.get(container.id)?.generation!==state.generation)return;
   if(error){if(!append)container.innerHTML='<div class="empty-state">Feed load nahi hua: '+escapeHTML(error.message)+'</div>';moreButton.hidden=false;moreButton.disabled=false;moreButton.textContent='Retry loading';return;}
   const pagePosts=(posts||[]).filter(post=>!mutedUserIds.has(post.user_id));
   const signedPage=await Promise.all(pagePosts.map(signPostMedia));
+  if(feedPageState.get(container.id)?.generation!==state.generation)return;
   postsCache=(append?(feedPostCache.get(container.id)||[]):[]).concat(signedPage);
   feedPostCache.set(container.id,postsCache);
   state.offset+=(posts||[]).length;
@@ -463,6 +467,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
     postIds.length?supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}):Promise.resolve({data:[]}),
     postIds.length?supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds):Promise.resolve({data:[]})
   ]);
+  if(feedPageState.get(container.id)?.generation!==state.generation)return;
   const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
   const likeRows=likes||[], commentRows=comments||[];
   if(!append)bookmarkedPostIds=new Set();
@@ -2284,7 +2289,7 @@ async function init(){
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
   try{await loadProfile();await Promise.all([loadFollowing(),loadSafetyLists(),loadFollowRequests()]);await Promise.all([loadFeed(),loadStories(),loadStoryHighlights()]);}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
-  document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;loadFeed(target,target==='#my-posts',target==='#saved-posts',true);});
+  document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;const state=feedPageState.get(button.dataset.feedLoadMore);loadFeed(target,target==='#my-posts',target==='#saved-posts',!!state);});
   document.addEventListener('click',event=>{
     const photo=event.target.closest('#feed-list .feed-post img.post-media, #my-posts .feed-post img.post-media, #saved-posts .feed-post img.post-media');
     if(!photo)return;
