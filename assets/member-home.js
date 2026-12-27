@@ -531,6 +531,8 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
       const cached=feedPostCache.get(container.id)||[];
       const index=cached.findIndex(item=>item.id===signed.id);
       if(index>=0){cached[index]=signed;feedPostCache.set(container.id,cached);}
+      const globalIndex=postsCache.findIndex(item=>item.id===signed.id);
+      if(globalIndex>=0)postsCache[globalIndex]=signed;
       observeFeedVideos();
     }catch(error){console.warn('Post media could not be loaded:',error);}
   })).catch(error=>console.warn('Feed media loading incomplete:',error));
