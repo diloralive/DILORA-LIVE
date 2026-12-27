@@ -66,6 +66,37 @@ const supabase = createClient('https://trxwzrdwessbcqfujswm.supabase.co','sb_pub
 const $ = (selector, root=document) => root.querySelector(selector);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const status = $('#member-status');
+// Adaptive HLS: native playback first, pinned hls.js only on demand.
+const adaptivePlayers=new WeakMap();
+let adaptiveLibrary;
+function isAdaptiveManifest(value){
+ try{const u=new URL(value,location.href);return u.protocol==='https:'&&/(^|\\.)(cloudflarestream\\.com|videodelivery\\.net)$/i.test(u.hostname)&&u.pathname.endsWith('/manifest/video.m3u8');}catch{return false;}
+}
+function loadAdaptiveLibrary(){
+ if(!adaptiveLibrary)adaptiveLibrary=import('https://esm.sh/hls.js@1.5.18').then(m=>m.default).catch(error=>{adaptiveLibrary=null;throw error;});
+ return adaptiveLibrary;
+}
+document.addEventListener('play',event=>{
+ const video=event.target;
+ if(!(video instanceof HTMLVideoElement)||!isAdaptiveManifest(video.getAttribute('src')||'')||video.canPlayType('application/vnd.apple.mpegurl'))return;
+ if(adaptivePlayers.has(video))return;
+ const source=video.getAttribute('src');
+ const state={source,player:null};adaptivePlayers.set(video,state);
+ video.pause();video.removeAttribute('src');video.load();
+ loadAdaptiveLibrary().then(Hls=>{
+  if(adaptivePlayers.get(video)!==state||!video.isConnected)return;
+  if(!Hls?.isSupported()){video.dataset.playbackError='unsupported';return;}
+  const player=new Hls({enableWorker:true,lowLatencyMode:false,capLevelToPlayerSize:true});
+  state.player=player;
+  player.on(Hls.Events.MEDIA_ATTACHED,()=>{if(adaptivePlayers.get(video)===state)video.play().catch(()=>{});});
+  player.on(Hls.Events.ERROR,(_,data)=>{
+   if(!data.fatal)return;
+   video.dataset.playbackError='stream';
+   player.destroy();adaptivePlayers.delete(video);
+  });
+  player.attachMedia(video);player.loadSource(source);
+ }).catch(()=>{adaptivePlayers.delete(video);video.dataset.playbackError='library';});
+},true);
 function isSocialContentVideo(video){
  return video.matches('.post-media,#reels-list video,#reel-fullscreen-video,#story-viewer-content video');
 }
