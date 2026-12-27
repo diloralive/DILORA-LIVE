@@ -17,8 +17,31 @@ function getStorageObjectPath(value,bucket){
  }catch(error){}
  return value.includes('://')?null:(value.startsWith('/')?value.slice(1):value);
 }
+// Opaque Cloudflare Stream references are resolved only by an authenticated server.
+// Existing Supabase object paths continue to use their original signed-URL flow.
+const externalVideoRef=/^cfstream:([0-9a-f]{32})$/i;
+const externalVideoCache=new Map();
+async function resolveExternalVideo(value){
+ const match=externalVideoRef.exec(value);
+ if(!match)return null;
+ const key=match[1].toLowerCase();
+ const cached=externalVideoCache.get(key);
+ if(cached&&cached.expires>Date.now()+60000)return cached.url;
+ const {data,error}=await supabase.functions.invoke('resolve-video-playback',{body:{videoId:key}});
+ if(error||typeof data?.url!=='string'||!Number.isFinite(data?.expiresAt))return '';
+ try{
+  const url=new URL(data.url);
+  if(url.protocol!=='https:'||url.username||url.password||url.port||!/^([a-z0-9-]+\\.)*cloudflarestream\\.com$|^([a-z0-9-]+\\.)*videodelivery\\.net$/i.test(url.hostname))return '';
+  if(data.expiresAt<=Date.now()+60000||data.expiresAt>Date.now()+86400000)return '';
+  externalVideoCache.set(key,{url:url.href,expires:data.expiresAt});
+  if(externalVideoCache.size>100)externalVideoCache.delete(externalVideoCache.keys().next().value);
+  return url.href;
+ }catch{return '';}
+}
 async function getPrivateMediaUrl(value,bucket){
  if(!value)return null;
+ if(externalVideoRef.test(value))return resolveExternalVideo(value);
+ if(value.startsWith('cfstream:'))return '';
  const path=getStorageObjectPath(value,bucket);
  if(!path){return value;}
  const key=bucket+'/'+path;
