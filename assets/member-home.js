@@ -476,23 +476,22 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   const pagePosts=(posts||[]).filter(post=>!mutedUserIds.has(post.user_id));
   const userIds=[...new Set(pagePosts.map(post=>post.user_id))];
   const postIds=pagePosts.map(post=>post.id);
-  // Render the feed as soon as media and creator names are ready. Likes,
-  // comments and saved-state load afterward so slow metadata cannot freeze the screen.
-  const signedPagePromise=Promise.all(pagePosts.map(signPostMedia));
+  // Render post text and creator names first. Private media signing runs in
+  // the background so one slow storage request cannot hold the entire feed.
   const profilesPromise=userIds.length?supabase.from('profiles').select('id,full_name,username,is_private').in('id',userIds):Promise.resolve({data:[]});
   const socialMetaPromise=Promise.all([
     postIds.length?supabase.from('post_likes').select('post_id,user_id').in('post_id',postIds):Promise.resolve({data:[]}),
     postIds.length?supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}).limit(60):Promise.resolve({data:[]}),
     postIds.length?supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds):Promise.resolve({data:[]})
   ]);
-  const [signedPage,profileResult]=await Promise.all([signedPagePromise,profilesPromise]);
+  const profileResult=await profilesPromise;
   if(feedPageState.get(container.id)?.generation!==state.generation)return;
-  postsCache=(append?(feedPostCache.get(container.id)||[]):[]).concat(signedPage);
+  postsCache=(append?(feedPostCache.get(container.id)||[]):[]).concat(pagePosts);
   feedPostCache.set(container.id,postsCache);
   state.offset+=(posts||[]).length;
   feedPageState.set(container.id,state);
   const profileMap=new Map((profileResult.data||[]).map(p=>[p.id,p]));
-  const markup=signedPage.map(post=>{
+  const markup=pagePosts.map(post=>{
     const author=profileMap.get(post.user_id)||{full_name:'DILORA Member',username:'member'};
     const postLikes=[];
     const postComments=[];
@@ -500,7 +499,7 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
     const saved=false;
     const postUrl='https://diloralive.github.io/DILORA-LIVE/member-home.html#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
-    const media=post.media_url?(post.media_type==='video'?'<video class="post-media" muted autoplay controls playsinline preload="metadata" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'" ':'')+'src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
+    const media=post.media_url?'<div class="post-media-loading" data-post-media="'+escapeHTML(post.id)+'" aria-label="Loading post media">Loading media…</div>':'';
     const commentsMarkup=postComments.slice(-3).map(comment=>{
       const person=profileMap.get(comment.user_id)||{};
       return '<div class="comment-line"><b>'+escapeHTML(person.username?'@'+person.username:'Member')+'</b> '+escapeHTML(comment.content)+'</div>';
@@ -510,12 +509,37 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   if(append){if(markup)container.insertAdjacentHTML('beforeend',markup);}
   else container.innerHTML=markup||'<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';
   observeFeedVideos();
+  // Resolve each post's signed media independently after its card is visible.
+  Promise.all(pagePosts.map(async rawPost=>{
+    try{
+      const signed=await signPostMedia(rawPost);
+      if(feedPageState.get(container.id)?.generation!==state.generation)return;
+      const article=container.querySelector('[data-post="'+rawPost.id+'"]');
+      const slot=article?.querySelector('[data-post-media]');
+      if(!slot||!signed.media_url){if(slot)slot.remove();return;}
+      let media;
+      if(signed.media_type==='video'){
+        media=document.createElement('video');
+        media.className='post-media';media.muted=true;media.defaultMuted=true;media.autoplay=true;media.controls=true;media.playsInline=true;media.preload='metadata';
+        media.setAttribute('muted','');media.setAttribute('autoplay','');media.setAttribute('playsinline','');
+        if(signed.thumbnail_url)media.poster=signed.thumbnail_url;
+        media.src=signed.media_url;
+      }else{
+        media=document.createElement('img');media.className='post-media';media.alt='Post image';media.loading='lazy';media.src=signed.media_url;
+      }
+      slot.replaceWith(media);
+      const cached=feedPostCache.get(container.id)||[];
+      const index=cached.findIndex(item=>item.id===signed.id);
+      if(index>=0){cached[index]=signed;feedPostCache.set(container.id,cached);}
+      observeFeedVideos();
+    }catch(error){console.warn('Post media could not be loaded:',error);}
+  })).catch(error=>console.warn('Feed media loading incomplete:',error));
   socialMetaPromise.then(([likesResult,commentsResult,bookmarksResult])=>{
     if(feedPageState.get(container.id)?.generation!==state.generation)return;
     const likes=likesResult.data||[],comments=commentsResult.data||[],bookmarks=bookmarksResult.data||[];
     if(!append)bookmarkedPostIds=new Set();
     bookmarks.forEach(row=>bookmarkedPostIds.add(row.post_id));
-    signedPage.forEach(post=>{
+    pagePosts.forEach(post=>{
       const article=container.querySelector('[data-post="'+post.id+'"]');if(!article)return;
       const postLikes=likes.filter(row=>row.post_id===post.id),postComments=comments.filter(row=>row.post_id===post.id);
       const likeButton=article.querySelector('[data-like]');
