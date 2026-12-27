@@ -501,4 +501,23 @@ document.addEventListener('DOMContentLoaded',()=>{
  }));
 });
 </script>
+<style>
+#dilora-live-overlay{display:none}body.live-active #dilora-live-overlay{display:block;position:fixed;inset:0;z-index:10001;pointer-events:none;color:white;font:600 14px system-ui,sans-serif}
+#dilora-live-overlay button{pointer-events:auto;color:white;background:#15101caa;border:1px solid #ffffff55;border-radius:28px;min-height:48px;padding:0 16px;font:inherit;touch-action:manipulation}
+#dilora-live-overlay button:focus-visible{outline:2px solid white}
+#dilora-live-overlay .dl-top{position:absolute;top:max(14px,env(safe-area-inset-top));left:14px;right:14px;display:flex;align-items:center;gap:10px}
+#dilora-live-overlay .dl-badge{background:#d92b70;border-radius:20px;padding:8px 15px}
+#dilora-live-overlay .dl-bottom{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:12px;right:12px;display:flex;gap:7px;justify-content:center}
+#dilora-live-overlay .dl-end{background:#bd2348}#dilora-live-overlay .dl-chat{position:absolute;left:16px;bottom:max(84px,calc(env(safe-area-inset-bottom) + 70px));max-width:72%;text-shadow:0 1px 4px black;white-space:pre-wrap;overflow-wrap:anywhere}
+body.live-active #live-screen-actions,body.live-active .dilora-stage-tools,body.live-active #live-quick-controls{display:none!important}
+body.live-active #live-stage{z-index:10000!important}
+</style>
+<div id="dilora-live-overlay" aria-label="Live broadcast controls">
+<div class="dl-top"><span class="dl-badge">● LIVE</span><span id="dl-count" aria-live="polite"></span></div>
+<div id="dl-chat" class="dl-chat" aria-live="polite"></div>
+<div class="dl-bottom"><button type="button" data-target="dilora-stage-mic">Mic</button><button type="button" data-target="dilora-stage-camera">Camera</button><button type="button" data-target="dilora-stage-flip">Flip</button><button type="button" data-target="dilora-stage-chat">Chat</button><button type="button" class="dl-end" data-target="live-screen-end">End / Leave</button></div>
+</div>
+<script>
+(()=>{const overlay=document.getElementById('dilora-live-overlay');const count=document.getElementById('live-participant-count');const chat=document.getElementById('live-chat-messages');const sync=()=>{document.getElementById('dl-count').textContent=count?.textContent||'';document.getElementById('dl-chat').textContent=chat?.lastElementChild?.textContent||'';for(const b of overlay.querySelectorAll('button[data-target]')){const target=document.getElementById(b.dataset.target);if(target&&target.hasAttribute('aria-pressed'))b.setAttribute('aria-pressed',target.getAttribute('aria-pressed'));}};overlay.addEventListener('click',e=>{const b=e.target.closest('button[data-target]');if(!b)return;const target=document.getElementById(b.dataset.target);if(target&&!target.disabled)target.click();else document.getElementById('live-status')?.setAttribute('role','alert');setTimeout(sync,250);});new MutationObserver(sync).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['aria-pressed']});sync();})();
+</script>
 </body></html>
