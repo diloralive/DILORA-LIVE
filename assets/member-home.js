@@ -1042,6 +1042,21 @@ async function loadMemberWallet(){
    const card=document.createElement('div'),amount=document.createElement('b'),small=document.createElement('small');
    card.className='studio-stat';amount.textContent=money(value,currency);small.textContent=label;card.append(amount,small);stats.append(card);
   }
+  const form=document.createElement('form'),input=document.createElement('input'),button=document.createElement('button');
+  input.type='number';input.min='1';input.step='0.01';input.required=true;input.placeholder='Withdrawal amount (₹)';input.setAttribute('aria-label','Withdrawal amount');
+  button.type='submit';button.textContent='Request withdrawal';form.append(input,button);stats.append(form);
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();const amount=Math.round(Number(input.value)*100);
+   if(!Number.isSafeInteger(amount)||amount<100){note.textContent='Enter at least ₹1.';return;}
+   if(!crypto.randomUUID){note.textContent='Secure request unavailable on this device.';return;}
+   button.disabled=true;const requestId=crypto.randomUUID();
+   try{
+    let result=await supabase.rpc('request_my_creator_withdrawal',{p_amount_minor:amount,p_request_id:requestId});
+    if(result.error)result=await supabase.rpc('request_my_creator_withdrawal',{p_amount_minor:amount,p_request_id:requestId});
+    if(result.error)throw result.error;
+    await loadMemberWallet();note.textContent='Withdrawal request submitted for review. No money has been transferred.';
+   }catch(err){note.textContent='Request not confirmed. Refresh wallet before retrying.';button.disabled=false;}
+  });
   const rows=Array.isArray(w.withdrawal_history)?w.withdrawal_history:[];
   for(const x of rows){
    const row=document.createElement('tr');cell(row,'Withdrawal request');cell(row,money(x.amount_minor,currency));cell(row,String(x.status||'Unknown'));
