@@ -2100,7 +2100,7 @@ async function connectLiveRoom(roomName, role){
   let hostMediaNotice='';
   if(role==='host'||role==='guest'){
     try{
-      const tracks=await createLocalTracks({audio:true,video:{facingMode:'user'}});
+      const tracks=await createLocalTracks({audio:true,video:{facingMode:'user',width:{ideal:640,max:1280},height:{ideal:960,max:1280},frameRate:{ideal:24,max:30}}});
       if(liveRoom!==room){tracks.forEach(t=>t.stop());return;}
       liveLocalTracks=tracks;
     }catch(videoError){
