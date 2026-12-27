@@ -1032,7 +1032,12 @@ async function submitCreatorSupportTicket(event){
  catch(error){brandHubMsg('creator-support-status',error.message,true);}finally{button.disabled=false;}
 }
 
+let walletLoadVersion=0;
+let walletPendingRequest=null;
 async function loadMemberWallet(){
+ const version=++walletLoadVersion; const walletUser=currentUser?.id;
+ if(walletPendingRequest?.user!==walletUser)walletPendingRequest=null;
+ const current=()=>version===walletLoadVersion&&currentUser?.id===walletUser;
  const stats=$('#wallet-balance-stats'),history=$('#wallet-transaction-history'),note=$('#wallet-status'),refresh=$('#wallet-refresh');
  if(!currentUser||!stats||!history)return;
  const money=(v,c)=>{try{return new Intl.NumberFormat('en-IN',{style:'currency',currency:c}).format(Number(v||0)/100);}catch{return String(v||0)+' '+c;}};
@@ -1040,6 +1045,7 @@ async function loadMemberWallet(){
  refresh.disabled=true;stats.textContent='Loading wallet…';history.replaceChildren();note.textContent='';
  try{
   const [{data:w,error},{data:cancelled,error:cancelError}]=await Promise.all([supabase.rpc('get_my_creator_wallet'),supabase.rpc('get_my_cancelled_withdrawal_ids')]);
+  if(!current())return;
   if(cancelError)throw cancelError;const cancelledIds=new Set(cancelled||[]);
   if(error||!w)throw error||new Error('Wallet unavailable');
   const currency=String(w.currency||'INR');
@@ -1049,32 +1055,41 @@ async function loadMemberWallet(){
    card.className='studio-stat';amount.textContent=money(value,currency);small.textContent=label;card.append(amount,small);stats.append(card);
   }
   const form=document.createElement('form'),input=document.createElement('input'),button=document.createElement('button');
-  input.type='number';input.min='1';input.step='0.01';input.required=true;input.placeholder='Withdrawal amount (₹)';input.setAttribute('aria-label','Withdrawal amount');
+  input.type='text';input.inputMode='decimal';input.required=true;input.placeholder='Withdrawal amount (₹)';input.value=walletPendingRequest?.value||'';input.setAttribute('aria-label','Withdrawal amount');
   button.type='submit';button.textContent='Request withdrawal';form.append(input,button);stats.append(form);
   form.addEventListener('submit',async e=>{
-   e.preventDefault();const amount=Math.round(Number(input.value)*100);
-   if(!Number.isSafeInteger(amount)||amount<100){note.textContent='Enter at least ₹1.';return;}
-   if(!crypto.randomUUID){note.textContent='Secure request unavailable on this device.';return;}
-   button.disabled=true;const requestId=crypto.randomUUID();
+   e.preventDefault();if(!current())return;
+   const value=input.value.trim();const match=/^(\d+)(?:\.(\d{1,2}))?$/.exec(value);
+   if(!match){note.textContent='Enter a valid rupee amount with up to 2 decimal places.';return;}
+   const minor=BigInt(match[1])*100n+BigInt((match[2]||'').padEnd(2,'0'));
+   if(minor<100n||minor>BigInt(Number.MAX_SAFE_INTEGER)){note.textContent='Enter at least ₹1 within the supported amount range.';return;}
+   const amount=Number(minor);
+   if(walletPendingRequest&&walletPendingRequest.amount!==amount){note.textContent='Resolve the previous unconfirmed request before entering a different amount.';return;}
+   if(!walletPendingRequest&&amount>Number(w.available_minor)){note.textContent='Amount exceeds available balance.';return;}
+   if(!walletPendingRequest&&typeof crypto.randomUUID!=='function'){note.textContent='Secure request unavailable on this device.';return;}
+   if(!walletPendingRequest)walletPendingRequest={user:walletUser,amount,value,id:crypto.randomUUID()};
+   const requestId=walletPendingRequest.id;button.disabled=true;input.readOnly=true;
    try{
-    let result=await supabase.rpc('request_my_creator_withdrawal',{p_amount_minor:amount,p_request_id:requestId});
-    if(result.error)result=await supabase.rpc('request_my_creator_withdrawal',{p_amount_minor:amount,p_request_id:requestId});
+    const result=await supabase.rpc('request_my_creator_withdrawal',{p_amount_minor:amount,p_request_id:requestId});
     if(result.error)throw result.error;
-    await loadMemberWallet();note.textContent='Withdrawal request submitted for review. No money has been transferred.';
-   }catch(err){note.textContent='Request not confirmed. Refresh wallet before retrying.';button.disabled=false;}
+    if(walletPendingRequest?.id===requestId)walletPendingRequest=null;
+    if(!current())return;
+    await loadMemberWallet();if(version+1===walletLoadVersion)note.textContent='Withdrawal request submitted for review. No money has been transferred.';
+   }catch(err){if(!current())return;note.textContent='Request not confirmed. Retry the same amount to reuse the same request ID.';button.disabled=false;}
   });
   const rows=Array.isArray(w.withdrawal_history)?w.withdrawal_history:[];
   for(const x of rows){
    const row=document.createElement('tr');cell(row,'Withdrawal request');cell(row,money(x.amount_minor,currency));const isCancelled=cancelledIds.has(x.id);const labels={pending:'Pending review',approved:'Approved · Awaiting payment',paid:'Paid',rejected:'Rejected'};cell(row,isCancelled?'Cancelled':(labels[x.status]||'Unknown'));
    const d=new Date(x.created_at);cell(row,Number.isNaN(d.getTime())?'—':d.toLocaleString('en-IN'));
-   if(x.status==='pending'&&typeof x.id==='string'){const action=document.createElement('button');action.type='button';action.textContent='Cancel withdrawal';action.addEventListener('click',async()=>{if(!window.confirm('Cancel this pending withdrawal request?'))return;action.disabled=true;try{let result=await supabase.rpc('cancel_my_creator_withdrawal',{p_request:x.id});if(result.error)result=await supabase.rpc('cancel_my_creator_withdrawal',{p_request:x.id});if(result.error)throw result.error;await loadMemberWallet();note.textContent='Withdrawal cancelled. Wallet refreshed.';}catch{note.textContent='Cancellation not confirmed. Refresh and try again.';action.disabled=false;}});row.lastElementChild.append(document.createTextNode(' '),action);}
+   if(x.status==='pending'&&typeof x.id==='string'){const action=document.createElement('button');action.type='button';action.textContent='Cancel withdrawal';action.addEventListener('click',async()=>{if(!window.confirm('Cancel this pending withdrawal request?'))return;action.disabled=true;try{let result=await supabase.rpc('cancel_my_creator_withdrawal',{p_request:x.id});if(result.error)result=await supabase.rpc('cancel_my_creator_withdrawal',{p_request:x.id});if(result.error)throw result.error;if(!current())return;await loadMemberWallet();if(version+1===walletLoadVersion)note.textContent='Withdrawal cancelled. Wallet refreshed.';}catch{note.textContent='Cancellation not confirmed. Refresh and try again.';action.disabled=false;}});row.lastElementChild.append(document.createTextNode(' '),action);}
    history.append(row);
   }
   if(!rows.length){const row=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.textContent='No withdrawal requests yet.';row.append(td);history.append(row);}
   note.textContent='Only verified platform revenue is shown. Holding period: '+Number(w.holding_days??30)+' days. Withdrawal requests are reviewed before payment; approval does not mean money has been transferred.';
  }catch(e){
+  if(!current())return;
   stats.textContent='Wallet unavailable';const row=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.textContent='Unable to load withdrawal history. Please retry.';row.append(td);history.replaceChildren(row);note.textContent='No balance is estimated. Sign in and try again.';
- }finally{refresh.disabled=false;}
+ }finally{if(current())refresh.disabled=false;}
 }
 
 function showView(name){
