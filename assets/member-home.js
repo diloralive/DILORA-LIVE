@@ -462,32 +462,28 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   const pagePosts=(posts||[]).filter(post=>!mutedUserIds.has(post.user_id));
   const userIds=[...new Set(pagePosts.map(post=>post.user_id))];
   const postIds=pagePosts.map(post=>post.id);
-  // Start media signing and post metadata queries together instead of waiting for
-  // every signed URL before even requesting profiles, likes, comments and saves.
+  // Render the feed as soon as media and creator names are ready. Likes,
+  // comments and saved-state load afterward so slow metadata cannot freeze the screen.
   const signedPagePromise=Promise.all(pagePosts.map(signPostMedia));
-  const metadataPromise=Promise.all([
-    userIds.length?supabase.from('profiles').select('id,full_name,username,is_private').in('id',userIds):Promise.resolve({data:[]}),
+  const profilesPromise=userIds.length?supabase.from('profiles').select('id,full_name,username,is_private').in('id',userIds):Promise.resolve({data:[]});
+  const socialMetaPromise=Promise.all([
     postIds.length?supabase.from('post_likes').select('post_id,user_id').in('post_id',postIds):Promise.resolve({data:[]}),
     postIds.length?supabase.from('comments').select('id,post_id,user_id,content,created_at').in('post_id',postIds).order('created_at',{ascending:true}).limit(60):Promise.resolve({data:[]}),
     postIds.length?supabase.from('post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds):Promise.resolve({data:[]})
   ]);
-  const [signedPage,metadata]=await Promise.all([signedPagePromise,metadataPromise]);
-  const [{data:profiles},{data:likes},{data:comments},{data:bookmarks}]=metadata;
+  const [signedPage,profileResult]=await Promise.all([signedPagePromise,profilesPromise]);
   if(feedPageState.get(container.id)?.generation!==state.generation)return;
   postsCache=(append?(feedPostCache.get(container.id)||[]):[]).concat(signedPage);
   feedPostCache.set(container.id,postsCache);
   state.offset+=(posts||[]).length;
   feedPageState.set(container.id,state);
-  const profileMap=new Map((profiles||[]).map(p=>[p.id,p]));
-  const likeRows=likes||[], commentRows=comments||[];
-  if(!append)bookmarkedPostIds=new Set();
-  (bookmarks||[]).forEach(row=>bookmarkedPostIds.add(row.post_id));
+  const profileMap=new Map((profileResult.data||[]).map(p=>[p.id,p]));
   const markup=signedPage.map(post=>{
     const author=profileMap.get(post.user_id)||{full_name:'DILORA Member',username:'member'};
-    const postLikes=likeRows.filter(row=>row.post_id===post.id);
-    const postComments=commentRows.filter(row=>row.post_id===post.id);
-    const liked=postLikes.some(row=>row.user_id===currentUser.id);
-    const saved=bookmarkedPostIds.has(post.id);
+    const postLikes=[];
+    const postComments=[];
+    const liked=false;
+    const saved=false;
     const postUrl='https://diloralive.github.io/DILORA-LIVE/member-home.html#post-'+encodeURIComponent(post.id);
     const shareText=(post.content||'See this post on DILORA LIVE').slice(0,500);
     const media=post.media_url?(post.media_type==='video'?'<video class="post-media" controls playsinline preload="none" '+(post.thumbnail_url?'poster="'+escapeHTML(post.thumbnail_url)+'" ':'')+'src="'+escapeHTML(post.media_url)+'"></video>':'<img class="post-media" loading="lazy" src="'+escapeHTML(post.media_url)+'" alt="Post image">'):'';
@@ -500,6 +496,26 @@ async function loadFeed(target='#feed-list', ownOnly=false, savedOnly=false, app
   if(append){if(markup)container.insertAdjacentHTML('beforeend',markup);}
   else container.innerHTML=markup||'<div class="empty-state">No posts to show right now. Muted and blocked accounts are hidden from your feed.</div>';
   observeFeedVideos();
+  socialMetaPromise.then(([likesResult,commentsResult,bookmarksResult])=>{
+    if(feedPageState.get(container.id)?.generation!==state.generation)return;
+    const likes=likesResult.data||[],comments=commentsResult.data||[],bookmarks=bookmarksResult.data||[];
+    if(!append)bookmarkedPostIds=new Set();
+    bookmarks.forEach(row=>bookmarkedPostIds.add(row.post_id));
+    signedPage.forEach(post=>{
+      const article=container.querySelector('[data-post="'+post.id+'"]');if(!article)return;
+      const postLikes=likes.filter(row=>row.post_id===post.id),postComments=comments.filter(row=>row.post_id===post.id);
+      const likeButton=article.querySelector('[data-like]');
+      if(likeButton){
+        const liked=postLikes.some(row=>row.user_id===currentUser.id);
+        likeButton.classList.toggle('is-liked',liked);
+        likeButton.firstChild.textContent=liked?'♥ ':'♡ ';
+        const count=likeButton.querySelector('span');if(count)count.textContent=postLikes.length;
+      }
+      const commentCount=article.querySelector('.post-action-static');if(commentCount)commentCount.textContent='▢ '+postComments.length+' Comments';
+      const commentsBox=article.querySelector('.post-comments');
+      if(commentsBox)commentsBox.innerHTML=postComments.slice(-3).map(comment=>'<div class="comment-line"><b>Member</b> '+escapeHTML(comment.content)+'</div>').join('');
+    });
+  }).catch(error=>console.warn('Feed engagement details unavailable:',error));
   const hasMore=!linkedPostId&&(posts||[]).length===FEED_PAGE_SIZE;
   moreButton.hidden=!hasMore;
   moreButton.disabled=false;
