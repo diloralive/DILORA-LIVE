@@ -29,8 +29,12 @@
       button.classList.toggle('active', button.dataset.mobileView === view);
     });
     showDrawer(false);
-    if(view==='reels' && matchMedia('(max-width: 800px)').matches){reelAutoOpen=true;reelOpenedForView=false;requestAnimationFrame(()=>{if(reelAutoOpen&&getReels().length){reelOpenedForView=true;openReel(0);}});} else {reelAutoOpen=false;reelOpenedForView=false;if(player&&!player.hidden)closeReel();}
-    if (view === 'feed') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if(view==='reels' && matchMedia('(max-width: 800px)').matches){
+      reelAutoOpen=true;reelOpenedForView=false;
+      if(player){player.hidden=false;player.dataset.playback='loading';document.body.classList.add('reel-playing');}
+      requestAnimationFrame(()=>{if(reelAutoOpen&&getReels().length){reelOpenedForView=true;openReel(0);}});
+    } else {reelAutoOpen=false;reelOpenedForView=false;if(player&&!player.hidden)closeReel();}
+    if (view === 'feed') window.scrollTo({ top: 0, behavior: 'instant' });
   }
   function openWallet() { navigate('wallet'); }
 
@@ -69,7 +73,7 @@
     player.setAttribute('aria-label', 'Playing reel ' + (reelIndex + 1) + ' of ' + reelSources.length);
     $('[data-reel-close]')?.focus();
     playerVideo.load();
-    try { await playerVideo.play(); if(token!==reelOpenToken)return; } catch (_) { if(token===reelOpenToken)player.setAttribute('data-playback','paused'); }
+    try { await playerVideo.play(); if(token!==reelOpenToken)return;player.dataset.playback='playing'; } catch (_) { if(token===reelOpenToken)player.setAttribute('data-playback','paused'); }
   }
   function closeReel() {
     if (!player || !playerVideo || player.hidden) return;
