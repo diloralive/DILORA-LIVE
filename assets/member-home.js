@@ -348,7 +348,7 @@ async function applySafetyAction(userId,action){
   await loadFollowing();
   if(!$('#view-safety').hidden)await loadSafetySettings();
 }
-const FEED_PAGE_SIZE=12;
+const FEED_PAGE_SIZE=6; // Smaller initial and incremental batches for low-memory mobile devices.
 const feedPageState=new Map();
 
 const feedPostCache=new Map();
