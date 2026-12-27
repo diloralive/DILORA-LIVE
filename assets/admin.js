@@ -280,3 +280,22 @@ async function reviewVerifiedWithdrawal(id,action,button){
  try{const {error}=await db.rpc('admin_review_withdrawal',{p_action:action,p_id:id,p_note:note});if(error)throw error;await loadVerifiedWithdrawalReview();msg.textContent=action==='approve'?'Approved. No payment sent.':'Rejected; wallet reservation released.';}catch(e){msg.textContent='Review failed: '+e.message;}finally{button.disabled=false;}
 }
 document.addEventListener('DOMContentLoaded',()=>{document.querySelector('[data-page="payouts"]')?.addEventListener('click',loadVerifiedWithdrawalReview);$('#wallet-review-refresh')?.addEventListener('click',loadVerifiedWithdrawalReview);});
+
+
+const payoutReportForm=document.getElementById('verified-payout-report-form');
+payoutReportForm?.addEventListener('submit',async ev=>{
+ ev.preventDefault();const note=document.getElementById('verified-payout-report-status'),out=document.getElementById('verified-payout-report-output'),button=payoutReportForm.querySelector('button');
+ const start=document.getElementById('payout-report-start').value,end=document.getElementById('payout-report-end').value,creator=document.getElementById('payout-report-creator').value.trim();
+ if(creator&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(creator)){note.textContent='Enter a valid creator UUID.';return;}
+ button.disabled=true;note.textContent='Loading…';out.replaceChildren();
+ const el=(tag,value)=>{const n=document.createElement(tag);n.textContent=String(value??'—');return n;};
+ const money=(v,c)=>{try{return new Intl.NumberFormat('en-IN',{style:'currency',currency:c}).format(Number(v)/100);}catch{return String(v)+' '+c;}};
+ const table=(title,columns,rows)=>{const section=el('section',''),heading=el('h3',title),t=el('table',''),head=el('thead',''),hr=el('tr',''),body=el('tbody','');for(const [label] of columns)hr.append(el('th',label));head.append(hr);t.append(head);for(const item of rows){const tr=el('tr','');for(const [,fn] of columns)tr.append(el('td',fn(item)));body.append(tr);}if(!rows.length){const tr=el('tr',''),td=el('td','No records in this range.');td.colSpan=columns.length;tr.append(td);body.append(tr);}t.append(body);section.append(heading,t);out.append(section);};
+ try{const {data,error}=await db.rpc('admin_verified_payout_report',{p_start:start||null,p_end:end||null,p_creator:creator||null});if(error)throw error;
+ table('Withdrawal totals by currency',[['Currency',x=>x.currency],['Requests',x=>x.requests],...['pending','approved','paid','rejected','cancelled'].map(k=>[k,x=>money(x[k+'_minor'],x.currency)])],data.summary||[]);
+ table('Verified earnings',[['Currency',x=>x.currency],['Earnings',x=>money(x.verified_earnings_minor,x.currency)]],data.earnings||[]);
+ for(const [key,title,dateKey] of [['daily','Daily withdrawals','report_date'],['monthly','Monthly withdrawals','report_month']])table(title,[['Date',x=>x[dateKey]],['Currency',x=>x.currency],['Requests',x=>x.requests],['Requested amount',x=>money(x.amount_minor,x.currency)]],data[key]||[]);
+ table('Recent requests (maximum 100)',[['Creator UUID',x=>x.user_id],['Amount',x=>money(x.amount_minor,x.currency)],['Status',x=>x.display_status],['Requested',x=>x.created_at]],data.recent||[]);
+ note.textContent='Report loaded. Paid means recorded status, not independent bank confirmation.';
+ }catch{note.textContent='Report unavailable. Check admin access and date range.';}finally{button.disabled=false;}
+});
