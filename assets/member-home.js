@@ -1275,9 +1275,12 @@ async function loadStories(reset=true){
   const {data,error}=await supabase.from('stories').select('id,user_id,media_url,media_type,caption,created_at,expires_at').gt('expires_at',new Date().toISOString()).order('created_at',{ascending:false}).range(start,start+STORY_PAGE_SIZE-1);
   if(error)throw error;
   storyOffset+=(data||[]).length;
-  const signedStories=await Promise.all((data||[]).map(async story=>({...story,media_url:await getPrivateMediaUrl(story.media_url,'stories-media')})));
-  const ids=[...new Set(signedStories.map(x=>x.user_id))];
-  const {data:people}=ids.length?await supabase.from('profiles').select('id,full_name,username').in('id',ids):{data:[]};
+  const ids=[...new Set((data||[]).map(x=>x.user_id))];
+  const [signedStories,peopleResult]=await Promise.all([
+   Promise.all((data||[]).map(async story=>({...story,media_url:await getPrivateMediaUrl(story.media_url,'stories-media')}))),
+   ids.length?supabase.from('profiles').select('id,full_name,username').in('id',ids):Promise.resolve({data:[]})
+  ]);
+  const people=peopleResult.data||[];
   const map=new Map((people||[]).map(x=>[x.id,x]));
   const markup=signedStories.map(story=>{const p=map.get(story.user_id)||{};const mediaPreview=story.media_type==='video'?'<video muted playsinline preload="metadata" src="'+escapeHTML(story.media_url)+'"></video>':'<img loading="lazy" src="'+escapeHTML(story.media_url)+'" alt="">';return '<button class="story-item '+(story.media_type==='video'?'has-video':'has-image')+'" type="button" data-story="'+story.id+'"><span class="story-thumb">'+mediaPreview+'</span><small>'+escapeHTML(p.username?'@'+p.username:'Member')+'</small></button>';}).join('');
   strip.insertAdjacentHTML('beforeend',markup);
@@ -2365,7 +2368,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{await Promise.all([loadProfile(),loadFollowing(),loadSafetyLists()]);await loadFeed();const defer=window.requestIdleCallback||((callback)=>setTimeout(callback,1200));defer(()=>{if(!document.hidden){loadStories();loadStoryHighlights();loadFollowRequests().catch(error=>console.warn('Follow requests unavailable:',error));}});}catch(error){message(status,error.message,true);}
+  try{const safetyReady=loadSafetyLists();const profileReady=loadProfile();const followingReady=loadFollowing();await safetyReady;await loadFeed();const defer=window.requestIdleCallback||((callback)=>setTimeout(callback,1200));defer(()=>{if(!document.hidden){loadStories();loadStoryHighlights();loadFollowRequests().catch(error=>console.warn('Follow requests unavailable:',error));}});Promise.allSettled([profileReady,followingReady]).then(results=>{for(const result of results)if(result.status==='rejected')console.warn('Profile or following data unavailable:',result.reason);});}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;const state=feedPageState.get(button.dataset.feedLoadMore);loadFeed(target,target==='#my-posts',target==='#saved-posts',!!state);});
   document.addEventListener('click',event=>{
