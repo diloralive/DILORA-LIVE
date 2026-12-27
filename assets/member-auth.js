@@ -6,10 +6,14 @@ const supabase = createClient(
   { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: window.localStorage } }
 );
 
+function memberDestination(){
+ const match=location.hash.match(/^#post-([0-9a-f-]{36})$/i);
+ return 'member-home.html'+(match?location.hash:'');
+}
 // Keep the existing device session across app restarts; only sign out explicitly.
 const { data: existingSession } = await supabase.auth.getSession();
 if (existingSession.session && location.pathname.endsWith('/member.html')) {
-  location.replace('member-home.html');
+  location.replace(memberDestination());
 }
 
 const setMessage = (form, message, isError = false) => {
@@ -39,7 +43,7 @@ document.querySelectorAll('[data-member-panel="signup"]').forEach(form => {
       });
       if (error) throw error;
       if (data.session) {
-        location.href = 'member-home.html';
+        location.href = memberDestination();
       } else {
         setMessage(form, `Aapka username ban gaya: @${generatedUsername}. Ab email inbox me verification link open karein, phir login karein.`);
       }
@@ -62,7 +66,7 @@ document.querySelectorAll('[data-member-panel="login"]').forEach(form => {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) throw error;
-      location.href = 'member-home.html';
+      location.href = memberDestination();
     } catch (error) {
       setMessage(form, error.message || 'Login nahi ho paya.', true);
     } finally {
