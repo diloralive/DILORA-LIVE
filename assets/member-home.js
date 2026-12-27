@@ -2183,7 +2183,7 @@ async function rsvpCommunityEvent(id,response){
 
 async function init(){
   const {data:{session}}=await supabase.auth.getSession();
-  if(!session){location.replace('member.html');return;}
+  if(!session){const postHash=/^#post-[0-9a-f-]{36}$/i.test(location.hash)?location.hash:'';location.replace('member.html'+postHash);return;}
   currentUser=session.user;
   setupCreatorMediaPreferences();
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
