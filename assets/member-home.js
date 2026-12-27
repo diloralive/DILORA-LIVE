@@ -1368,7 +1368,7 @@ async function loadStories(reset=true){
   const storyMap=new Map(signedStories.map(story=>[story.id,story]));
   strip.querySelectorAll('[data-story]').forEach(button=>{if(button.dataset.storyBound)return;button.dataset.storyBound='1';button.addEventListener('click',()=>{const story=storyMap.get(button.dataset.story);if(story)viewStory(story,map.get(story.user_id));});});
   const hasMore=(data||[]).length===STORY_PAGE_SIZE;
-  if(more){more.hidden=!hasMore;more.disabled=false;more.textContent='Load more stories';}
+  if(more){more.hidden=false;more.disabled=!hasMore;more.textContent=hasMore?'See More':'No more stories';}
   if(reset&&!signedStories.length)strip.insertAdjacentHTML('beforeend','<small class="story-error">No active stories right now.</small>');
  }catch(error){
   if(reset)strip.insertAdjacentHTML('beforeend','<small class="story-error">'+escapeHTML(error.message||'Stories unavailable')+'</small>');
