@@ -1741,7 +1741,7 @@ async function selectChatPeer(peer){
  chatPeer=peer;$('#chat-peer').textContent=(peer.full_name||'DILORA Member')+' · @'+peer.username;
  await loadChat();
  if(chatPoll)clearInterval(chatPoll);
- chatPoll=setInterval(()=>{if(chatPeer&&!$('#view-messages').hidden)loadChat();},8000);
+ chatPoll=setInterval(()=>{if(!document.hidden&&chatPeer&&!$('#view-messages').hidden)loadChat();},8000);
 }
 async function loadChat(){
  if(!chatPeer)return;
@@ -2170,7 +2170,7 @@ async function claimReadyLiveReplays(){
  finally{replayClaimBusy=false;}
 }
 claimReadyLiveReplays();
-setInterval(claimReadyLiveReplays,60000);
+setInterval(()=>{if(!document.hidden)claimReadyLiveReplays();},60000);
 async function startLive(){
   const roomName='dilora-'+currentUser.id;
   const button=$('#live-start');if(button)button.disabled=true;
@@ -2623,5 +2623,5 @@ document.addEventListener('click',async event=>{const b=event.target.closest('[d
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
  document.getElementById('live-stage')?.addEventListener('loadedmetadata',sync,true);
  document.getElementById('live-stage')?.addEventListener('play',sync,true);
- setInterval(()=>{if(document.body.classList.contains('live-active'))sync();},1500);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&document.body.classList.contains('live-active'))sync();});
 }
