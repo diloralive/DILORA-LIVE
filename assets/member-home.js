@@ -718,7 +718,8 @@ async function sharePost(button){
   }
 }
 async function handleFeedClick(event){
-  const commentButton=event.target.closest('[data-open-comments]'); if(commentButton){commentButton.closest('.feed-post')?.querySelector('.comment-form input')?.focus();return;}\n  const shareButton=event.target.closest('[data-share]');
+  const commentButton=event.target.closest('[data-open-comments]'); if(commentButton){commentButton.closest('.feed-post')?.querySelector('.comment-form input')?.focus();return;}
+  const shareButton=event.target.closest('[data-share]');
   const bookmarkButton=event.target.closest('[data-bookmark]');
   const likeButton=event.target.closest('[data-like]');
   const followButton=event.target.closest('[data-follow]');
