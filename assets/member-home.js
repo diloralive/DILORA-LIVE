@@ -1975,7 +1975,15 @@ async function requestLiveExit(){
   liveExitPending=true;const buttons=[$('#live-quick-end'),$('#live-screen-end'),$('#live-leave')].filter(Boolean);buttons.forEach(b=>b.disabled=true);
   try{await leaveLive();}finally{liveExitPending=false;buttons.forEach(b=>b.disabled=!liveRoom);syncLiveQuickControls();}
 }
+let liveConnectBusy=false;
 async function connectLive(roomName, role){
+ if(liveConnectBusy)throw new Error('Live connection is already in progress.');
+ liveConnectBusy=true;
+ try{return await connectLiveRoom(roomName,role);}
+ catch(error){if(liveRoom){const failed=liveRoom;liveRoom=null;try{await failed.disconnect();}catch{}}liveLocalTracks.forEach(t=>{try{t.stop();}catch{}});liveLocalTracks=[];throw error;}
+ finally{liveConnectBusy=false;}
+}
+async function connectLiveRoom(roomName, role){
   const liveStatus=$('#live-status'), stage=$('#live-stage');
   if(liveRoom) await leaveLive();
   message(liveStatus,'Connecting to live room…');
@@ -2033,10 +2041,12 @@ async function connectLive(roomName, role){
     addLiveSystemMessage((participant.name||'A viewer')+' left the live.');
   });
   room.on(RoomEvent.Reconnecting,()=>{
+    if(liveRoom!==room)return;
     message(liveStatus,'Connection interrupted. Trying to reconnect…');
     setLiveChatEnabled(false);
   });
   room.on(RoomEvent.Reconnected,()=>{
+    if(liveRoom!==room)return;
     message(liveStatus,'Connection restored.');
     setLiveChatEnabled(true);
     updateLiveParticipantCount();
@@ -2060,6 +2070,7 @@ async function connectLive(roomName, role){
     message(liveStatus,'Live connection ended. Please reconnect.',true);
   });
   await room.connect(data.url,data.token);
+  if(liveRoom!==room){await room.disconnect();throw new Error('Live connection was closed.');}
   document.body.classList.add('live-active');
   const screenActions=$('#live-screen-actions');if(screenActions)screenActions.hidden=false;
   const screenTitle=$('#live-screen-title');if(screenTitle)screenTitle.textContent='● LIVE · '+(role==='host'?'You are live':'Watching live');
@@ -2074,16 +2085,21 @@ async function connectLive(roomName, role){
   let hostMediaNotice='';
   if(role==='host'||role==='guest'){
     try{
-      liveLocalTracks=await createLocalTracks({audio:true,video:{facingMode:'user'}});
+      const tracks=await createLocalTracks({audio:true,video:{facingMode:'user'}});
+      if(liveRoom!==room){tracks.forEach(t=>t.stop());return;}
+      liveLocalTracks=tracks;
     }catch(videoError){
       try{
-        liveLocalTracks=await createLocalTracks({audio:true,video:false});
+        const tracks=await createLocalTracks({audio:true,video:false});
+        if(liveRoom!==room){tracks.forEach(t=>t.stop());return;}
+        liveLocalTracks=tracks;
         hostMediaNotice='Camera unavailable or permission denied. You are live with audio only.';
       }catch(audioError){
         liveLocalTracks=[];
         hostMediaNotice='Camera and microphone are unavailable. You joined the room without broadcasting media.';
       }
     }
+    if(liveRoom!==room)return;
     for(const track of liveLocalTracks){
       try{await room.localParticipant.publishTrack(track);addTrack(track,room.localParticipant,true);}
       catch(publishError){try{track.stop();}catch{};liveLocalTracks=liveLocalTracks.filter(item=>item!==track);}
@@ -2142,14 +2158,18 @@ claimReadyLiveReplays();
 setInterval(claimReadyLiveReplays,60000);
 async function startLive(){
   const roomName='dilora-'+currentUser.id;
+  const button=$('#live-start');if(button)button.disabled=true;
   try{await connectLive(roomName,'host');}
-  catch(error){message($('#live-status'),error.message||'Could not start live.',true);await leaveLive();}
+  catch(error){message($('#live-status'),error.message||'Could not start live.',true);}
+  finally{if(button)button.disabled=false;}
 }
 async function joinLive(){
   const roomName=$('#live-room-code').value.trim();
   if(!roomName){message($('#live-status'),'Enter the room code shared by the host.',true);return;}
+  const button=$('#live-join');if(button)button.disabled=true;
   try{await connectLive(roomName,'viewer');}
-  catch(error){message($('#live-status'),error.message||'Could not join live.',true);await leaveLive();}
+  catch(error){message($('#live-status'),error.message||'Could not join live.',true);}
+  finally{if(button)button.disabled=false;}
 }
 
 async function toggleLiveMicrophone(){
