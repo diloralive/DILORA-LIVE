@@ -738,10 +738,20 @@ async function handleFeedClick(event){
   if(likeButton){
     const postId=likeButton.dataset.like;
     const existing=likeButton.classList.contains('is-liked');
+    const countNode=likeButton.querySelector('span');
+    const previousCount=Number(countNode?.textContent||0);
     likeButton.disabled=true;
+    likeButton.classList.toggle('is-liked',!existing);
+    if(likeButton.firstChild)likeButton.firstChild.textContent=!existing?'♥ ':'♡ ';
+    if(countNode)countNode.textContent=String(Math.max(0,previousCount+(existing?-1:1)));
     const result=existing?await supabase.from('post_likes').delete().eq('post_id',postId).eq('user_id',currentUser.id):await supabase.from('post_likes').insert({post_id:postId,user_id:currentUser.id});
-    if(result.error){message(status,result.error.message,true);likeButton.disabled=false;}
-    else await loadFeed(likeButton.closest('#my-posts')?'#my-posts':'#feed-list',likeButton.closest('#my-posts')!==null);
+    if(result.error){
+      likeButton.classList.toggle('is-liked',existing);
+      if(likeButton.firstChild)likeButton.firstChild.textContent=existing?'♥ ':'♡ ';
+      if(countNode)countNode.textContent=String(previousCount);
+      message(status,result.error.message,true);
+    }
+    likeButton.disabled=false;
   }
   if(followButton){
     const id=followButton.dataset.follow;followButton.disabled=true;
@@ -775,8 +785,23 @@ async function handleComment(event){
   const form=event.target.closest('[data-comment]');if(!form)return;
   event.preventDefault();
   const input=form.elements.comment;const content=input.value.trim();if(!content)return;
+  const submit=form.querySelector('button[type="submit"]');if(submit)submit.disabled=true;
   const {error}=await supabase.from('comments').insert({post_id:form.dataset.comment,user_id:currentUser.id,content});
-  if(error) message(status,error.message,true);else{input.value='';await loadFeed(form.closest('#my-posts')?'#my-posts':'#feed-list',form.closest('#my-posts')!==null);}
+  if(error){message(status,error.message,true);}
+  else{
+    input.value='';
+    const article=form.closest('.feed-post');
+    const commentsBox=article?.querySelector('.post-comments');
+    if(commentsBox){
+      const line=document.createElement('div');line.className='comment-line';
+      const author=document.createElement('b');author.textContent='You';
+      line.append(author,document.createTextNode(' '+content));commentsBox.appendChild(line);
+      while(commentsBox.children.length>3)commentsBox.firstElementChild.remove();
+    }
+    const countNode=article?.querySelector('.post-action-static');
+    if(countNode){const match=countNode.textContent.match(/(\d+)/);const count=Number(match?.[1]||0)+1;countNode.textContent='▢ '+count+' Comments';}
+  }
+  if(submit)submit.disabled=false;
 }
 async function loadFriendData(){
   const {data,error}=await supabase.from('friend_requests').select('id,requester_id,recipient_id,status,created_at,responded_at').or('requester_id.eq.'+currentUser.id+',recipient_id.eq.'+currentUser.id).order('created_at',{ascending:false}).limit(500);
@@ -2451,7 +2476,7 @@ async function init(){
   const accountState=await supabase.from('account_status').select('status,reason').eq('user_id',currentUser.id).maybeSingle();
   if(accountState.error)throw accountState.error;
   if(accountState.data?.status==='suspended'){await supabase.auth.signOut();document.body.innerHTML='<main style="max-width:560px;margin:12vh auto;padding:28px;font:16px system-ui;text-align:center"><h1>Account suspended</h1><p>This DILORA LIVE account is currently suspended by an administrator.</p><p>'+escapeHTML(accountState.data.reason||'Please contact platform support for more information.')+'</p><a href="member.html">Return to sign in</a></main>';return;}
-  try{const safetyReady=loadSafetyLists().catch(error=>console.warn('Safety lists unavailable; feed startup continues:',error));const profileReady=loadProfile();const followingReady=loadFollowing();await loadFeed();const defer=window.requestIdleCallback||((callback)=>setTimeout(callback,1200));defer(()=>{if(!document.hidden){loadStories();loadStoryHighlights();loadFollowRequests().catch(error=>console.warn('Follow requests unavailable:',error));}});Promise.allSettled([safetyReady,profileReady,followingReady]).then(results=>{for(const result of results)if(result.status==='rejected')console.warn('Profile or following data unavailable:',result.reason);});}catch(error){message(status,error.message,true);}
+  try{const safetyReady=loadSafetyLists().catch(error=>console.warn('Safety lists unavailable; feed startup continues:',error));const profileReady=loadProfile();const followingReady=loadFollowing();const feedReady=loadFeed().catch(error=>message(status,error.message||'Feed load nahi hua.',true));const defer=window.requestIdleCallback||((callback)=>setTimeout(callback,1200));defer(()=>{if(!document.hidden){loadStories();loadStoryHighlights();loadFollowRequests().catch(error=>console.warn('Follow requests unavailable:',error));}});Promise.allSettled([safetyReady,profileReady,followingReady,feedReady]).then(results=>{for(const result of results)if(result.status==='rejected')console.warn('Profile or following data unavailable:',result.reason);});}catch(error){message(status,error.message,true);}
   document.querySelectorAll('.social-nav-item').forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
   document.addEventListener('click',event=>{const button=event.target.closest('[data-feed-load-more]');if(!button)return;const target='#'+button.dataset.feedLoadMore;const state=feedPageState.get(button.dataset.feedLoadMore);loadFeed(target,target==='#my-posts',target==='#saved-posts',!!state);});
   document.addEventListener('click',event=>{
