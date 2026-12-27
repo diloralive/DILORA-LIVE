@@ -56,6 +56,41 @@ document.addEventListener('play',event=>{
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)document.querySelectorAll('.post-media,#reels-list video,#story-viewer-content video').forEach(video=>video.pause());
 });
+// Local playback diagnostics only: never use these client observations for payouts.
+const watchDiagnostics = new Map();
+const watchActive = new Map();
+function watchPostId(video){
+ const reel=video.closest('[data-reel-id]');
+ const post=video.closest('[data-post]');
+ const id=reel?.dataset.reelId||post?.dataset.post;
+ return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||'')?id:null;
+}
+function watchFlush(video){
+ const state=watchActive.get(video);
+ if(!state)return;
+ watchActive.delete(video);
+ const id=watchPostId(video);
+ const elapsed=Math.min(15,Math.max(0,(performance.now()-state)/1000));
+ if(!id||!video.isConnected||!elapsed)return;
+ const previous=watchDiagnostics.get(id)||0;
+ if(!watchDiagnostics.has(id)&&watchDiagnostics.size>=100)watchDiagnostics.delete(watchDiagnostics.keys().next().value);
+ watchDiagnostics.set(id,previous+elapsed);
+}
+function watchStart(video){
+ if(!(video instanceof HTMLVideoElement)||!watchPostId(video)||document.hidden||video.paused||video.ended||video.seeking||video.readyState<3||watchActive.has(video))return;
+ const rect=video.getBoundingClientRect();
+ if(rect.width<=0||rect.height<=0||rect.bottom<=0||rect.top>=innerHeight||rect.right<=0||rect.left>=innerWidth)return;
+ watchActive.set(video,performance.now());
+}
+function watchTick(){
+ for(const video of [...watchActive.keys()]){watchFlush(video);watchStart(video);}
+ document.querySelectorAll('.post-media,#reels-list video,#reel-fullscreen-video').forEach(watchStart);
+}
+['playing','seeked'].forEach(type=>document.addEventListener(type,e=>watchStart(e.target),true));
+['pause','ended','seeking','waiting','stalled','emptied'].forEach(type=>document.addEventListener(type,e=>watchFlush(e.target),true));
+document.addEventListener('visibilitychange',()=>{for(const video of [...watchActive.keys()])watchFlush(video);if(!document.hidden)watchTick();});
+setInterval(watchTick,5000);
+window.diloraWatchDiagnostics=()=>{watchTick();return Array.from(watchDiagnostics,([contentId,seconds])=>({contentId,seconds:Math.round(seconds)}));};
 let currentUser = null;
 let currentProfile = null;
 let postsCache = [];
