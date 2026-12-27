@@ -1423,9 +1423,9 @@ function drawReelCameraFrame(){
  const video=$('#reel-camera-preview');if(!reelCameraCanvas||!video.videoWidth){reelCameraCanvasFrame=requestAnimationFrame(drawReelCameraFrame);return;}
  const ctx=reelCameraCanvas.getContext('2d',{alpha:false});const w=reelCameraCanvas.width,h=reelCameraCanvas.height;
  ctx.save();ctx.clearRect(0,0,w,h);const beauty= reelBeautyEnabled?Number($('#reel-beauty-level')?.value||0):0;ctx.filter=[reelCameraFilter,beauty?'brightness('+(1+beauty/500)+') saturate('+(1+beauty/180)+') contrast(.98)':''].filter(Boolean).join(' ');
- const scale=Math.max(w/video.videoWidth,h/video.videoHeight),sw=w/scale,sh=h/scale,sx=(video.videoWidth-sw)/2,sy=(video.videoHeight-sh)/2;
+ const scale=Math.min(w/video.videoWidth,h/video.videoHeight),sw=video.videoWidth*scale,sh=video.videoHeight*scale,sx=(w-sw)/2,sy=(h-sh)/2;
  /* Record the actual camera orientation; do not mirror saved video. */
- ctx.drawImage(video,sx,sy,sw,sh,0,0,w,h);ctx.restore();drawReelGreenScreen(ctx,w,h);if(reelTemplateText){ctx.save();ctx.fillStyle='rgba(10,10,18,.68)';ctx.fillRect(0,h-150,w,100);ctx.fillStyle='#fff';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.fillText(reelTemplateText.slice(0,34),w/2,h-88);ctx.restore();}reelCameraCanvasFrame=requestAnimationFrame(drawReelCameraFrame);
+ ctx.drawImage(video,sx,sy,sw,sh);ctx.restore();drawReelGreenScreen(ctx,w,h);if(reelTemplateText){ctx.save();ctx.fillStyle='rgba(10,10,18,.68)';ctx.fillRect(0,h-150,w,100);ctx.fillStyle='#fff';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.fillText(reelTemplateText.slice(0,34),w/2,h-88);ctx.restore();}reelCameraCanvasFrame=requestAnimationFrame(drawReelCameraFrame);
 }
 async function recordReelFromCamera(){
  if(!reelCameraStream){message($('#reel-camera-status'),'Camera is not ready.',true);return;}
@@ -1531,8 +1531,18 @@ async function createGalleryReelClip(){
    recorder.onerror=()=>reject(new Error('Could not trim this video.'));
    recorder.onstop=()=>resolve();
   });
-  video.pause();video.currentTime=reelGalleryStart;
-  await new Promise((resolve,reject)=>{const done=()=>{video.removeEventListener('seeked',done);resolve();};video.addEventListener('seeked',done,{once:true});setTimeout(()=>reject(new Error('Could not seek to selected start point.')),5000);});
+  video.pause();
+  const start=Math.max(0,reelGalleryStart);
+  if(Math.abs(video.currentTime-start)>0.02){
+   await new Promise((resolve,reject)=>{
+    let timeout;
+    const cleanup=()=>{clearTimeout(timeout);video.removeEventListener('seeked',done);video.removeEventListener('error',fail);};
+    const done=()=>{cleanup();resolve();};
+    const fail=()=>{cleanup();reject(new Error('Could not seek to selected start point.'));};
+    video.addEventListener('seeked',done,{once:true});video.addEventListener('error',fail,{once:true});
+    timeout=setTimeout(fail,5000);video.currentTime=start;
+   });
+  }
   recorder.start(200);await video.play();
   timer=setTimeout(()=>{if(recorder.state==='recording')recorder.stop();video.pause();},duration*1000);
   await stopped;clearTimeout(timer);
