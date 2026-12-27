@@ -2575,3 +2575,53 @@ window.diloraReelAction = async (action, postId, authorId, content) => {
 };
 
 document.addEventListener('click',async event=>{const b=event.target.closest('[data-reel-copyright]');if(!b)return;event.stopPropagation();const details=window.prompt('Describe the copyright audio issue. Rights owners: include work title and contact details.');if(!details?.trim())return;b.disabled=true;try{const result=await supabase.from('content_reports').insert({reporter_id:currentUser.id,target_type:'post',target_id:b.dataset.reelCopyright,reason:'Copyright',details:'Audio: '+details.trim().slice(0,1000)});if(result.error)throw result.error;window.alert('Report submitted for review.');}catch(error){window.alert('Report could not be submitted: '+error.message);}finally{b.disabled=false;}});
+
+/* DILORA immersive live stage controls */
+{
+ const status=document.getElementById('dilora-stage-status');
+ const mic=document.getElementById('dilora-stage-mic');
+ const camera=document.getElementById('dilora-stage-camera');
+ const flip=document.getElementById('dilora-stage-flip');
+ const chat=document.getElementById('dilora-stage-chat');
+ const say=t=>{if(status)status.textContent=t};
+ let facing='user',flipping=false;
+ const sync=()=>{
+   const publisher=liveRoomRole==='host'||liveRoomRole==='guest';
+   if(!mic)return;
+   mic.hidden=camera.hidden=flip.hidden=!publisher;
+   mic.disabled=!liveLocalTracks.some(t=>t.kind==='audio');
+   camera.disabled=!liveLocalTracks.some(t=>t.kind==='video');
+   flip.disabled=flipping||camera.disabled||liveCameraOff;
+   mic.textContent=liveMicMuted?'Unmute':'Mic on';
+   camera.textContent=liveCameraOff?'Camera off':'Camera on';
+   mic.setAttribute('aria-pressed',String(!liveMicMuted));
+   camera.setAttribute('aria-pressed',String(!liveCameraOff));
+   const video=document.querySelector('#live-stage .live-tile video');
+   if(video)video.style.transform=publisher&&facing==='user'?'scaleX(-1)':'none';
+ };
+ mic?.addEventListener('click',async()=>{mic.disabled=true;try{await toggleLiveMicrophone();}finally{sync();}});
+ camera?.addEventListener('click',async()=>{camera.disabled=true;try{await toggleLiveCamera();}finally{sync();}});
+ flip?.addEventListener('click',async()=>{
+   if(flipping)return;
+   const track=liveLocalTracks.find(t=>t.kind==='video');
+   if(!track||typeof track.restartTrack!=='function'){say('Camera flip is not available on this device.');return;}
+   const room=liveRoom,next=facing==='user'?'environment':'user';flipping=true;sync();
+   try{
+     await track.restartTrack({facingMode:{exact:next}});
+     if(liveRoom!==room)return;
+     facing=next;say('');
+   }catch(error){say('Could not switch camera. Your previous camera may still be available.');}
+   finally{flipping=false;sync();}
+ });
+ chat?.addEventListener('click',()=>{
+   document.getElementById('live-fullscreen')?.click();
+   setTimeout(()=>{document.getElementById('live-chat-input')?.focus();},250);
+ });
+ document.addEventListener('click',e=>{
+   if(e.target.closest('#live-start,#live-join,#live-quick-end,#live-screen-end,#live-leave,#live-quick-mic,#live-quick-camera'))setTimeout(sync,300);
+ });
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+ document.getElementById('live-stage')?.addEventListener('loadedmetadata',sync,true);
+ document.getElementById('live-stage')?.addEventListener('play',sync,true);
+ setInterval(()=>{if(document.body.classList.contains('live-active'))sync();},1500);
+}
