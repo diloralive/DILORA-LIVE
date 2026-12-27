@@ -286,6 +286,7 @@ const payoutReportForm=document.getElementById('verified-payout-report-form');
 payoutReportForm?.addEventListener('submit',async ev=>{
  ev.preventDefault();const note=document.getElementById('verified-payout-report-status'),out=document.getElementById('verified-payout-report-output'),button=payoutReportForm.querySelector('button');
  const start=document.getElementById('payout-report-start').value,end=document.getElementById('payout-report-end').value,creator=document.getElementById('payout-report-creator').value.trim();
+ if(start&&end&&start>end){note.textContent='Start date must not be after end date.';out.replaceChildren();return;}
  if(creator&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(creator)){note.textContent='Enter a valid creator UUID.';return;}
  button.disabled=true;note.textContent='Loading…';out.replaceChildren();
  const el=(tag,value)=>{const n=document.createElement(tag);n.textContent=String(value??'—');return n;};
@@ -301,7 +302,7 @@ payoutReportForm?.addEventListener('submit',async ev=>{
  const put=(section,items,fn)=>{for(const x of items||[])exportRows.push([section,data.start,data.end,x.currency,...fn(x)]);};
 
  // Explicit rows preserve exact database minor-unit integers.
- for(const x of data.summary||[])for(const k of ['pending','approved','paid','rejected','cancelled'])exportRows.push(['Withdrawal totals',data.start,data.end,x.currency,k,x[k+'_minor'],x.requests,'']);
+ for(const x of data.summary||[]){for(const k of ['pending','approved','paid','rejected','cancelled'])exportRows.push(['Withdrawal totals',data.start,data.end,x.currency,k,x[k+'_minor'],'','']);exportRows.push(['Withdrawal totals',data.start,data.end,x.currency,'all_statuses','',x.requests,'']);}
  put('Verified earnings',data.earnings,x=>['verified_earnings',x.verified_earnings_minor,'','']);
  put('Daily withdrawals',data.daily,x=>['requested_amount',x.amount_minor,x.requests,x.report_date]);
  put('Monthly withdrawals',data.monthly,x=>['requested_amount',x.amount_minor,x.requests,x.report_month]);
@@ -311,10 +312,10 @@ payoutReportForm?.addEventListener('submit',async ev=>{
  const xml=v=>safe(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
  const download=(body,type,ext)=>{const url=URL.createObjectURL(new Blob([body],{type}));const link=document.createElement('a');link.href=url;link.download='dilora-payout-report-'+data.start+'-to-'+data.end+'.'+ext;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);};
  const controls=el('div','');
- const csv=el('button','Export CSV'),excel=el('button','Export Excel (.xls)');csv.type=excel.type='button';
+ const csv=el('button','Export CSV'),excel=el('button','Export Excel-compatible (.xls)');csv.type=excel.type='button';
  csv.addEventListener('click',()=>download('\uFEFF'+exportRows.map(row=>row.map(csvCell).join(',')).join('\r\n'),'text/csv;charset=utf-8','csv'));
  excel.addEventListener('click',()=>{const rows=exportRows.map(row=>'<Row>'+row.map(v=>'<Cell><Data ss:Type="String">'+xml(v)+'</Data></Cell>').join('')+'</Row>').join('');download('<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Payout report"><Table>'+rows+'</Table></Worksheet></Workbook>','application/vnd.ms-excel','xls');});
  controls.append(csv,document.createTextNode(' '),excel);out.prepend(controls);
- note.textContent='Report loaded. Paid means recorded status, not independent bank confirmation.';
+ note.textContent='Report loaded. Daily/monthly rows use request dates and current status; recent export is limited to 100. Excel export is legacy .xls. Paid means recorded status, not independent bank confirmation.';
  }catch{note.textContent='Report unavailable. Check admin access and date range.';}finally{button.disabled=false;}
 });
